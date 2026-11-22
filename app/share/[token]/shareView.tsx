@@ -1,41 +1,55 @@
 'use client'
 import { PublicFloorPlan2D } from "@/components/dashboard/PublicFloorPlan2d";
 import { DEFAULT_SCENE_CONFIG } from "@/components/workspace/lib/constants";
-import { ShareProject } from "@/components/workspace/lib/getShareProject";
+import type { ShareProject } from "@/components/workspace/lib/getShareProject";
 import SceneErrorBoundary from "@/components/workspace/objects/error-boundary";
 import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
 import { Floor, ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
 import { SceneJSON } from "@/types/workspace";
 import { Canvas } from "@react-three/fiber";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft, Footprints, Layers, MessageSquare, Settings2 } from "lucide-react";
+import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
+import { menuButton } from "@/components/ui/editor-menu-theme";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three"
 import Scene3D, { Scene3DHandle } from '@/components/workspace/3DScene'
-import type { SceneConfig } from "@/components/workspace/lib/scene-config"
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
 import { QualityControl } from '@/components/workspace/QualityControl'
 import { useSceneQuality } from '@/components/workspace/hooks/useSceneQuality'
 
-// ── Soft-UI (neumorphic) design tokens ──────────────────────────────────
-// Light gray surface, raised elements via a dual light/dark soft shadow,
-// pressed/active state via a subtle inset shadow instead of a hard fill.
-const NEU = {
-    surface: '#E8E9EC',
-    surfaceRaised: '#F1F2F4',
-    textDim: 'rgba(15,23,42,0.42)',
-    textDimmer: 'rgba(15,23,42,0.28)',
-    text: '#1E2434',
-    shadowRaised: '6px 6px 14px rgba(163,168,178,0.55), -6px -6px 14px rgba(255,255,255,0.85)',
-    shadowRaisedSm: '3px 3px 7px rgba(163,168,178,0.5), -3px -3px 7px rgba(255,255,255,0.85)',
-    shadowInset: 'inset 3px 3px 7px rgba(163,168,178,0.55), inset -3px -3px 7px rgba(255,255,255,0.8)',
-    shadowInsetLg: 'inset 4px 4px 10px rgba(163,168,178,0.5), inset -4px -4px 10px rgba(255,255,255,0.85)',
+const controlButton = menuButton + " border border-neutral-200 bg-white hover:bg-neutral-100";
+
+function ViewToggle<T extends string>({
+    label, value, onChange, options,
+}: {
+    label: string;
+    value: T;
+    onChange: (value: T) => void;
+    options: { value: T; label: string; title?: string }[];
+}) {
+    return (
+        <div role="group" aria-label={label} className="inline-flex rounded-xl border border-neutral-200 bg-neutral-100 p-0.5">
+            {options.map(option => (
+                <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={option.value === value}
+                    onClick={() => onChange(option.value)}
+                    title={option.title}
+                    className={menuButton + " min-h-8 rounded-[9px] text-xs aria-pressed:bg-white aria-pressed:text-neutral-950 aria-pressed:shadow-xs hover:text-neutral-950 " +
+                        (option.value === value ? "font-semibold" : "text-neutral-600")}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </div>
+    );
 }
 
-export default function ShareView({ token, initialData }: { token: string; initialData: ShareProject }) {
-    const [reviewsOpen, setReviewsOpen] = useState(false)
+export default function ShareView({ token, initialData }: { token?: string; initialData: ShareProject }) {
     const [quality] = useSceneQuality()
-    const searchParams = useSearchParams()
-    const viewId = searchParams.get('view')
 
     const data = initialData
 
@@ -66,7 +80,7 @@ export default function ShareView({ token, initialData }: { token: string; initi
     const projectFloorPlan: ProjectFloorPlan | null = converted?.projectFloorPlan ?? null
     const sceneConfig = converted?.sceneConfig! ?? DEFAULT_SCENE_CONFIG
 
-    const [View, setView] = useState<'2d' | '3d'>('3d')
+    const [view, setView] = useState<'2d' | '3d'>('3d')
     const [walkMode, setWalkMode] = useState(false)
 
     const [activeFloorId, setActiveFloorId] = useState<string>(
@@ -84,218 +98,142 @@ export default function ShareView({ token, initialData }: { token: string; initi
     const activeFloor = floors.find(f => f.id === activeFloorId) ?? floors[0] ?? null
     const fp = activeFloor?.state ?? null
 
-    function CubeLogo() {
-        return (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L21 6.5V17.5L12 22L3 17.5V6.5L12 2Z" stroke="#12213E" strokeWidth="1.6" strokeLinejoin="round" />
-                <path d="M12 2V22M3 6.5L12 11M21 6.5L12 11" stroke="#12213E" strokeWidth="1.6" strokeLinejoin="round" />
-            </svg>
-        )
-    }
+    const [panelOpen, setPanelOpen] = useState(false);
+    const walkButton = useRef<HTMLButtonElement>(null);
+    const panelButton = useRef<HTMLButtonElement>(null);
+    const panelTitle = token ? "Client reviews" : "View settings";
 
-    function WalkIcon() {
-        return (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="13" cy="4" r="1.6" />
-                <path d="M10.5 21l1.5-6 2 2 1 4M8 14l2-5 3 1 3 4M9 9l2.5-2.5" />
-            </svg>
-        )
-    }
+    const exitWalk = useCallback(() => {
+        setWalkMode(false);
+        walkButton.current?.focus({ preventScroll: true });
+    }, []);
 
-    function LayersIcon() {
-        return (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                <path d="M2 17l10 5 10-5" />
-                <path d="M2 12l10 5 10-5" />
-            </svg>
-        )
-    }
+    useEffect(() => {
+        if (!walkMode && !panelOpen) return;
 
-    // ── Soft-UI pill toggle group (used for View, and the viewMode row) ────
-    function NeuToggleGroup<T extends string>({
-        value, onChange, options,
-    }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; title?: string; icon?: React.ReactNode }[] }) {
-        return (
-            <div
-                style={{
-                    display: 'flex', alignItems: 'center', gap: 4, padding: 4,
-                    borderRadius: 999, background: NEU.surface, boxShadow: NEU.shadowInset,
-                }}
-            >
-                {options.map(opt => {
-                    const active = opt.value === value
-                    return (
-                        <button
-                            key={opt.value}
-                            onClick={() => onChange(opt.value)}
-                            title={opt.title}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: 6,
-                                height: 34, padding: '0 16px', borderRadius: 999, border: 'none',
-                                background: active ? NEU.surfaceRaised : 'transparent',
-                                boxShadow: active ? NEU.shadowRaisedSm : 'none',
-                                color: active ? NEU.text : NEU.textDim,
-                                fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-                                transition: 'background 150ms ease, box-shadow 150ms ease, color 150ms ease',
-                            }}
-                        >
-                            {opt.icon}
-                            {opt.label}
-                        </button>
-                    )
-                })}
-            </div>
-        )
-    }
+        function onEscape(event: KeyboardEvent) {
+            if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
+            event.preventDefault();
+            if (walkMode) {
+                exitWalk();
+                return;
+            }
+            setPanelOpen(false);
+            panelButton.current?.focus({ preventScroll: true });
+        }
 
-    // ── Soft-UI standalone pill button (Underlay / Walk Mode) ───────────────
-    function NeuButton({
-        active, onClick, children, title,
-    }: { active: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
-        return (
-            <button
-                onClick={onClick}
-                title={title}
-                style={{
-                    display: 'flex', alignItems: 'center', gap: 7,
-                    height: 40, padding: '0 18px', borderRadius: 999, border: 'none',
-                    background: NEU.surfaceRaised,
-                    boxShadow: active ? NEU.shadowInsetLg : NEU.shadowRaised,
-                    color: active ? NEU.text : NEU.textDim,
-                    fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
-                    transition: 'box-shadow 150ms ease, color 150ms ease',
-                }}
-            >
-                {children}
-            </button>
-        )
-    }
+        window.addEventListener("keydown", onEscape);
+        return () => window.removeEventListener("keydown", onEscape);
+    }, [walkMode, panelOpen, exitWalk]);
 
     return (
-        <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', fontFamily: 'system-ui' }}>
-            <div
-                style={{
-                    height: 72, display: 'flex', alignItems: 'center', padding: '0 22px', gap: 18,
-                    background: NEU.surface,
-                    boxShadow: '0 2px 10px rgba(163,168,178,0.35)',
-                    position: 'relative', zIndex: 5,
-                }}
-            >
-                <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', flexShrink: 0 }}>
-                    <img
-                        src={'/room-sketch-logo-removebg-preview.png'}
-                        style={{
-                            width: 34, height: 34, borderRadius: 12, display: 'flex',
-                            alignItems: 'center', justifyContent: 'center',
-                            background: NEU.surfaceRaised, boxShadow: NEU.shadowRaisedSm,
-                        }}
-                    />
-
-                    <span >roomsketch</span>
-                </a>
-
-                <div
-                    style={{
-                        width: 1, height: 26, flexShrink: 0,
-                        background: 'linear-gradient(180deg, rgba(163,168,178,0.5), rgba(255,255,255,0.7))',
-                    }}
-                />
-
-                <span style={{ fontSize: 14, color: NEU.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {data.project_name}
-                </span>
-
-                {floors.length > 1 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-                        <span
-                            style={{
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                width: 30, height: 30, borderRadius: 10,
-                                color: NEU.textDim, background: NEU.surfaceRaised, boxShadow: NEU.shadowRaisedSm,
-                            }}
-                        >
-                            <LayersIcon />
-                        </span>
-                        <select
-                            value={activeFloorId}
-                            onChange={(e) => setActiveFloorId(e.target.value)}
-                            style={{
-                                height: 36, padding: '0 12px', borderRadius: 999,
-                                border: 'none', background: NEU.surfaceRaised, boxShadow: NEU.shadowInset,
-                                fontSize: 12.5, fontWeight: 600, color: NEU.text, cursor: 'pointer',
-                                outline: 'none', appearance: 'none',
-                            }}
-                        >
-                            {[...floors]
-                                .sort((a, b) => a.order - b.order)
-                                .filter(f => f.visible !== false)
-                                .map(f => (
-                                    <option key={f.id} value={f.id}>{f.label}</option>
-                                ))}
-                        </select>
+        <div className="fixed inset-0 flex flex-col" style={{
+            background: dashboardTheme.canvas,
+            color: dashboardTheme.textPrimary,
+            fontFamily: dashboardTheme.font,
+        }}>
+            <header className="z-10 shrink-0 border-b border-neutral-200 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-3 py-2.5 sm:px-5">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                        <Link href={token ? "/" : "/community"} className={menuButton + " px-1"}>
+                            {token ? (
+                                <>
+                                    <Image src="/room-sketch-logo-removebg-preview.png" width={32} height={32} alt="" />
+                                    <span className="text-[17px] font-semibold tracking-[-0.04em]">roomsketch</span>
+                                </>
+                            ) : (
+                                <><ArrowLeft size={16} aria-hidden="true" /> Community</>
+                            )}
+                        </Link>
+                        <h1 title={data.project_name} className="min-w-0 truncate border-l border-neutral-200 pl-3 text-sm font-semibold sm:text-base">
+                            {data.project_name}
+                        </h1>
+                        {floors.length > 1 && (
+                            <div className="relative min-w-0 max-w-full">
+                                <Layers size={15} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-500" />
+                                <select
+                                    aria-label="Floor"
+                                    value={activeFloorId}
+                                    onChange={event => setActiveFloorId(event.target.value)}
+                                    className="min-h-10 max-w-full rounded-xl border border-neutral-200 bg-white pr-2 pl-9 text-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-neutral-900"
+                                >
+                                    {[...floors]
+                                        .sort((a, b) => a.order - b.order)
+                                        .filter(floor => floor.visible !== false)
+                                        .map(floor => (
+                                            <option key={floor.id} value={floor.id}>{floor.label}</option>
+                                        ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
-                )}
-
-                <div style={{ flex: 1 }} />
-
-                <NeuToggleGroup
-                    value={View}
-                    onChange={setView}
-                    options={[
-                        { value: '3d', label: '3D View' },
-                        { value: '2d', label: '2D Plan' },
-                    ]}
-                />
-
-                {View === '3d' && floors.length > 1 && (
-                    <NeuToggleGroup
-                        value={viewMode}
-                        onChange={setViewMode}
+                    <button type="button" ref={panelButton} onClick={() => setPanelOpen(open => !open)}
+                        aria-expanded={panelOpen} aria-controls="viewer-panel"
+                        className={controlButton + " aria-expanded:bg-neutral-100"}>
+                        {token ? <MessageSquare size={16} aria-hidden="true" /> : <Settings2 size={16} aria-hidden="true" />}
+                        {panelTitle}
+                    </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 px-3 py-2 sm:px-5">
+                    <ViewToggle
+                        label="Project view"
+                        value={view}
+                        onChange={next => {
+                            if (next === "2d") setWalkMode(false);
+                            setView(next);
+                        }}
                         options={[
-                            { value: 'single', label: 'Single', title: 'Only the selected floor' },
-                            { value: 'stacked', label: 'Stacked', title: 'All floors, others dimmed' },
-                            { value: 'stacked-full', label: 'Stacked (full)', title: 'All floors, full opacity' },
+                            { value: "3d", label: "3D View" },
+                            { value: "2d", label: "2D Plan" },
                         ]}
                     />
-                )}
 
-                {View === '3d' && viewMode === 'single' && (
-                    <NeuButton
-                        active={showUnderlay}
-                        onClick={() => setShowUnderlay(u => !u)}
-                        title="Show the floor directly below, faded"
-                    >
-                        Underlay
-                    </NeuButton>
-                )}
+                    {view === "3d" && floors.length > 1 && (
+                        <ViewToggle
+                            label="Floor display"
+                            value={viewMode}
+                            onChange={setViewMode}
+                            options={[
+                                { value: "single", label: "Single", title: "Only the selected floor" },
+                                { value: "stacked", label: "Stacked", title: "All floors, others dimmed" },
+                                { value: "stacked-full", label: "Stacked (full)", title: "All floors, full opacity" },
+                            ]}
+                        />
+                    )}
 
-                {View === '3d' && (
-                    <NeuButton active={walkMode} onClick={() => setWalkMode(w => !w)}>
-                        <WalkIcon />
-                        {walkMode ? 'Exit Walk Mode' : 'Walk Mode'}
-                    </NeuButton>
-                )}
-            </div>
+                    {view === "3d" && viewMode === "single" && (
+                        <button type="button" className={controlButton + " aria-pressed:bg-neutral-100"}
+                            aria-pressed={showUnderlay} onClick={() => setShowUnderlay(enabled => !enabled)}
+                            title="Show the floor directly below, faded">
+                            Underlay
+                        </button>
+                    )}
 
-            <button type="button" onClick={() => setReviewsOpen(open => !open)}
-                className="fixed bottom-4 right-4 z-20 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-900 shadow-lg"
-                aria-expanded={reviewsOpen}>{reviewsOpen ? 'Close reviews' : 'Client reviews'}</button>
-            {reviewsOpen && <aside aria-label="Client review panel"
-                className="fixed top-20 right-4 bottom-20 z-20 w-[min(360px,calc(100vw-32px))] space-y-4 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-lg">
-                <QualityControl />
-                <ProjectReviews token={token} floors={floors} activeFloorId={activeFloorId} />
-            </aside>}
-            <div style={{ flex: 1, position: 'relative' }}>
+                    {view === "3d" && fp && (
+                        <button type="button" ref={walkButton} aria-pressed={walkMode}
+                            onClick={() => walkMode ? exitWalk() : setWalkMode(true)}
+                            className={menuButton + " border border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700 sm:ml-auto"}>
+                            <Footprints size={15} aria-hidden="true" />
+                            {walkMode ? "Exit Walk Mode" : "Walk Mode"}
+                            {walkMode && <kbd aria-hidden="true" className="rounded border border-white/30 px-1 text-[10px] text-neutral-200">Esc</kbd>}
+                        </button>
+                    )}
+                </div>
+            </header>
+
+            <main className="relative min-h-0 flex-1">
+                {panelOpen && (
+                    <aside id="viewer-panel" aria-label={panelTitle}
+                        className="absolute top-3 right-3 bottom-3 z-20 h-fit max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] space-y-4 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-lg sm:top-4 sm:right-4">
+                        <QualityControl />
+                        {token && <ProjectReviews token={token} floors={floors} activeFloorId={activeFloorId} />}
+                    </aside>
+                )}
                 {!fp ? (
-                    <div style={{
-                        position: 'absolute', inset: 0, display: 'flex',
-                        alignItems: 'center', justifyContent: 'center',
-                        color: 'rgba(15,23,42,0.4)', fontSize: 14, fontWeight: 500,
-                    }}>
-                        This floor plan isn't available.
-                    </div>
-                ) : View === '3d' ? (
+                    <p className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-neutral-600">
+                        This floor plan isn’t available.
+                    </p>
+                ) : view === "3d" ? (
                     <Canvas
                         shadows={quality !== 'performance'}
                         frameloop="always"
@@ -328,6 +266,7 @@ export default function ShareView({ token, initialData }: { token: string; initi
                                     // @ts-ignore
                                     sceneConfig={sceneConfig}
                                     walkMode={walkMode}
+                                    onExitWalk={exitWalk}
                                     interactiveMode={false}
                                 />
                             </Suspense>
@@ -337,45 +276,29 @@ export default function ShareView({ token, initialData }: { token: string; initi
                     <PublicFloorPlan2D fp={fp} />
                 )}
 
-                {data.builder && (data.builder.full_name || data.builder.avatar_url) && (
-                    <div
-                        style={{
-                            position: 'absolute', bottom: 16, right: 16, zIndex: 10,
-                            display: 'flex', alignItems: 'center', gap: 9,
-                            padding: '9px 14px 9px 9px', borderRadius: 999,
-                            background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)',
-                            border: '1px solid rgba(15,23,42,0.08)',
-                            boxShadow: '0 4px 16px rgba(15,23,42,0.10)',
-                        }}
-                    >
+                {walkMode && (
+                    <p role="status" className="pointer-events-none absolute bottom-4 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center text-xs text-neutral-700 shadow-sm">
+                        WASD or arrows to move · Click the scene to look around · Scroll to zoom · Esc to exit
+                    </p>
+                )}
+
+                {!walkMode && data.builder && (data.builder.full_name || data.builder.avatar_url) && (
+                    <div className="pointer-events-none absolute bottom-4 right-4 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-sm">
                         {data.builder.avatar_url ? (
-                            <img
-                                src={data.builder.avatar_url}
-                                alt=""
-                                style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                            />
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={data.builder.avatar_url} alt="" className="size-7 shrink-0 rounded-full object-cover" />
                         ) : (
-                            <div
-                                style={{
-                                    width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
-                                    background: '#12213E', color: '#fff', fontSize: 11, fontWeight: 700,
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                }}
-                            >
-                                {(data.builder.full_name ?? '?').charAt(0).toUpperCase()}
-                            </div>
+                            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold">
+                                {(data.builder.full_name ?? "?").charAt(0).toUpperCase()}
+                            </span>
                         )}
-                        <div style={{ lineHeight: 1.25 }}>
-                            <div style={{ fontSize: 9.5, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'rgba(15,23,42,0.4)' }}>
-                                Built by
-                            </div>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: '#0F172A' }}>
-                                {data.builder.full_name ?? 'roomsketch user'}
-                            </div>
+                        <div className="min-w-0">
+                            <p className="text-[10px] text-neutral-600">Built by</p>
+                            <p className="truncate text-xs font-semibold">{data.builder.full_name ?? "roomsketch user"}</p>
                         </div>
                     </div>
                 )}
-            </div>
+            </main>
         </div>
     )
 }

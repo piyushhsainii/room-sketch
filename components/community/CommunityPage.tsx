@@ -1,378 +1,211 @@
-// app/community/CommunityPageClient.tsx
-"use client"
+"use client";
 
-import { useEffect, useState, useCallback } from "react"
-import Link from "next/link"
-import Loading from "@/app/loading"
-
-// ---- Claymorphism theme tokens (shared across the app) ----
-const CLAY = {
-    canvas: "#E5E5E5",
-    surface: "#EAEAEA",
-    surfaceChip: "#F5F5F5",
-    textPrimary: "#1A1A1A",
-    textMuted: "#5A5A5A",
-    textPlaceholder: "#999999",
-    lightShadow: "rgba(255,255,255,0.75)",
-    darkShadow: "rgba(0,0,0,0.14)",
-    accentText: "#4C4FBF",
-    dangerText: "#B3503F",
-    font: "var(--font-clay, 'General Sans'), system-ui, -apple-system, sans-serif",
-}
-
-const clayRaised = (pressed = false) =>
-    pressed
-        ? `inset 3px 3px 8px ${CLAY.darkShadow}, inset -3px -3px 8px ${CLAY.lightShadow}`
-        : `-6px -6px 12px ${CLAY.lightShadow}, 6px 6px 14px ${CLAY.darkShadow}`
+import { ArrowRight, LayoutTemplate, Star } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
 
 interface CommunityProject {
-    id: string
-    name: string
-    thumbnail_url: string | null
-    star_count: number
-    share_token: string
-    author_name: string
-    author_avatar_url: string | null
+    id: string;
+    name: string;
+    thumbnail_url: string | null;
+    star_count: number;
+    author_name: string;
+    author_avatar_url: string | null;
 }
 
 interface Cursor {
-    cursor_stars: number
-    cursor_id: string
+    cursor_stars: number;
+    cursor_id: string;
+}
+
+interface ProjectPage {
+    projects: CommunityProject[];
+    nextCursor: Cursor | null;
+}
+
+const themeStyle = {
+    fontFamily: dashboardTheme.font,
+    "--community-canvas": dashboardTheme.canvas,
+    "--community-surface": dashboardTheme.surface,
+    "--community-chip": dashboardTheme.surfaceChip,
+    "--community-border": dashboardTheme.border,
+    "--community-text": dashboardTheme.textPrimary,
+    "--community-muted": dashboardTheme.textMuted,
+    "--community-danger": dashboardTheme.dangerText,
+    "--community-danger-soft": dashboardTheme.dangerSoft,
+} as CSSProperties;
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--community-text)]";
+const button = `inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${focus}`;
+const primaryButton = `${button} border-[var(--community-text)] bg-[var(--community-text)] text-white hover:bg-neutral-700`;
+const secondaryButton = `${button} border-[var(--community-border)] bg-[var(--community-surface)] hover:bg-[var(--community-chip)]`;
+
+async function fetchPage(cursor: Cursor | null, signal?: AbortSignal): Promise<ProjectPage> {
+    const params = new URLSearchParams();
+    if (cursor) {
+        params.set("cursor_stars", String(cursor.cursor_stars));
+        params.set("cursor_id", cursor.cursor_id);
+    }
+    const response = await fetch(`/api/community/projects?${params}`, { cache: "no-store", signal });
+    if (!response.ok) throw new Error("Couldn’t load community projects.");
+    return response.json();
 }
 
 export default function CommunityPageClient() {
-    const [projects, setProjects] = useState<CommunityProject[]>([])
-    const [cursor, setCursor] = useState<Cursor | null>(null)
-    const [hasMore, setHasMore] = useState(true)
-    const [loading, setLoading] = useState(true)
-    const [loadingMore, setLoadingMore] = useState(false)
-    const [error, setError] = useState<string | null>(null)
-
-    const fetchPage = useCallback(async (after: Cursor | null) => {
-        const params = new URLSearchParams()
-        if (after) {
-            params.set("cursor_stars", String(after.cursor_stars))
-            params.set("cursor_id", after.cursor_id)
-        }
-        const res = await fetch(`/api/community/projects?${params.toString()}`, { cache: "no-store" })
-        if (!res.ok) throw new Error("Failed to load community projects.")
-        return res.json() as Promise<{ projects: CommunityProject[]; nextCursor: Cursor | null }>
-    }, [])
+    const [projects, setProjects] = useState<CommunityProject[]>([]);
+    const [cursor, setCursor] = useState<Cursor | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        let cancelled = false
-        setLoading(true)
-        fetchPage(null)
-            .then(({ projects: first, nextCursor }) => {
-                if (cancelled) return
-                setProjects(first)
-                setCursor(nextCursor)
-                setHasMore(nextCursor !== null)
+        const controller = new AbortController();
+        fetchPage(null, controller.signal)
+            .then(({ projects, nextCursor }) => {
+                setProjects(projects);
+                setCursor(nextCursor);
             })
-            .catch(err => { if (!cancelled) setError(err.message) })
-            .finally(() => { if (!cancelled) setLoading(false) })
-        return () => { cancelled = true }
-    }, [fetchPage])
+            .catch(() => {
+                if (!controller.signal.aborted) setError("Couldn’t load community projects.");
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [attempt]);
 
-    const loadMore = async () => {
-        if (!cursor || loadingMore) return
-        setLoadingMore(true)
+    async function loadMore() {
+        if (!cursor || loadingMore) return;
+        setLoadingMore(true);
+        setError(null);
         try {
-            const { projects: more, nextCursor } = await fetchPage(cursor)
-            setProjects(prev => [...prev, ...more])
-            setCursor(nextCursor)
-            setHasMore(nextCursor !== null)
-        } catch (err: any) {
-            setError(err.message)
+            const { projects, nextCursor } = await fetchPage(cursor);
+            setProjects(previous => [...previous, ...projects]);
+            setCursor(nextCursor);
+        } catch {
+            setError("Couldn’t load more projects. Try again.");
         } finally {
-            setLoadingMore(false)
+            setLoadingMore(false);
         }
     }
 
-    if (loading) return <Loading />
+    function retry() {
+        setError(null);
+        setLoading(true);
+        setAttempt(previous => previous + 1);
+    }
 
     return (
-        <div style={{ minHeight: "100vh", height: "screen", background: CLAY.canvas, fontFamily: CLAY.font }}>
-            <CommunityHeader />
+        <div style={themeStyle} className="min-h-screen bg-[var(--community-canvas)] text-[var(--community-text)]">
+            <header className="border-b border-[var(--community-border)] bg-[var(--community-surface)]">
+                <div className="mx-auto flex min-h-16 max-w-[1272px] items-center justify-between gap-3 px-4 sm:px-9">
+                    <Link href="/" className={`flex items-center gap-1.5 rounded-lg text-[17px] font-semibold tracking-[-0.04em] ${focus}`}>
+                        <Image src="/room-sketch-logo-removebg-preview.png" width={36} height={36} alt="" />
+                        roomsketch
+                    </Link>
+                    <Link href="/dashboard" className={secondaryButton}>Open Dashboard</Link>
+                </div>
+            </header>
 
-            <div style={{ maxWidth: 1200, margin: "0 auto", padding: "40px 24px 80px" }}>
-                <div style={{ marginBottom: 32 }}>
-                    <h1 style={{ fontFamily: CLAY.font, fontSize: 26, fontWeight: 500, color: CLAY.textPrimary, letterSpacing: "normal", margin: 0 }}>
-                        Community
-                    </h1>
-                    <p style={{ fontFamily: CLAY.font, fontSize: 14, color: CLAY.textMuted, letterSpacing: "normal", marginTop: 6 }}>
-                        Public floor plans from the RoomSketch community, ranked by stars.
-                    </p>
+            <main className="mx-auto max-w-[1272px] px-4 pt-7 pb-10 sm:px-9 sm:pt-9">
+                <div className="mb-7 border-b border-[var(--community-border)] pb-5">
+                    <h1 className="text-2xl font-semibold tracking-[-0.04em]">Community</h1>
+                    <p className="mt-1.5 text-sm text-[var(--community-muted)]">Browse public floor plans ranked by stars.</p>
                 </div>
 
                 {error && (
-                    <div style={{ color: CLAY.dangerText, fontSize: 13, marginBottom: 16 }}>{error}</div>
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--community-border)] bg-[var(--community-danger-soft)] px-4 py-3 text-sm text-[var(--community-danger)]">
+                        <p role="alert">{error}</p>
+                        {projects.length === 0 && (
+                            <button type="button" onClick={retry} className={`${secondaryButton} text-[var(--community-text)]`}>Try again</button>
+                        )}
+                    </div>
                 )}
 
-                {projects.length === 0 && !error && (
-                    <EmptyState />
+                {loading && <p role="status" className="py-10 text-sm text-[var(--community-muted)]">Loading community projects…</p>}
+
+                {!loading && !error && projects.length === 0 && (
+                    <div className="rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] px-6 py-12 text-center">
+                        <LayoutTemplate size={24} className="mx-auto mb-3 text-[var(--community-muted)]" aria-hidden="true" />
+                        <h2 className="font-semibold">No public projects yet</h2>
+                        <p className="mt-1 text-sm text-[var(--community-muted)]">Publish a project from your dashboard to share it here.</p>
+                    </div>
                 )}
 
                 {projects.length > 0 && (
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fill, minmax(min(240px, 100%), 1fr))",
-                            gap: 20,
-                        }}
-                    >
-                        {projects.map(p => (
-                            <CommunityCard key={p.id} project={p} />
+                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-5">
+                        {projects.map(project => (
+                            <li key={project.id} className="min-w-0"><CommunityCard project={project} /></li>
                         ))}
+                    </ul>
+                )}
+
+                {cursor && (
+                    <div className="mt-6 flex justify-center">
+                        <button
+                            type="button"
+                            onClick={loadMore}
+                            disabled={loadingMore}
+                            className={`${secondaryButton} disabled:cursor-wait disabled:opacity-60`}
+                        >
+                            {loadingMore ? "Loading…" : "Load more"}
+                        </button>
                     </div>
                 )}
 
-                {hasMore && (
-                    <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
-                        <LoadMoreButton onClick={loadMore} loading={loadingMore} />
+                <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] p-5 sm:p-6">
+                    <div>
+                        <h2 className="font-semibold">Design your own floor plan</h2>
+                        <p className="mt-1 text-sm text-[var(--community-muted)]">Draw, furnish, and explore it in 3D.</p>
                     </div>
-                )}
-
-                <CommunityCTA />
-            </div>
+                    <Link href="/projects/new" className={primaryButton}>Start designing <ArrowRight size={16} aria-hidden="true" /></Link>
+                </section>
+            </main>
         </div>
-    )
-}
-
-function LoadMoreButton({ onClick, loading }: { onClick: () => void; loading: boolean }) {
-    const [hovered, setHovered] = useState(false)
-    return (
-        <button
-            onClick={onClick}
-            disabled={loading}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            style={{
-                height: 38, padding: "0 20px", borderRadius: 999,
-                border: "none", background: CLAY.surface,
-                color: CLAY.textPrimary, fontSize: 12.5, fontWeight: 500,
-                fontFamily: CLAY.font,
-                cursor: loading ? "not-allowed" : "pointer",
-                opacity: loading ? 0.6 : 1,
-                boxShadow: hovered && !loading ? clayRaised(true) : clayRaised(false),
-                transition: "box-shadow 180ms ease, opacity 180ms ease",
-            }}
-        >
-            {loading ? "Loading…" : "Load more"}
-        </button>
-    )
-}
-
-function CommunityHeader() {
-    return (
-        <header style={{
-            height: 64, borderBottom: "none",
-            boxShadow: `inset 0 -1px 0 rgba(255,255,255,0.6), 0 1px 0 rgba(0,0,0,0.05)`,
-            display: "flex", alignItems: "center", justifyContent: "space-between",
-            padding: "0 24px", background: CLAY.canvas,
-            fontFamily: CLAY.font,
-        }}>
-            <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-                <img
-                    src="/room-sketch-logo-removebg-preview.png"
-                    alt=""
-                    style={{ width: 32, height: 32, filter: "drop-shadow(0 1px 1px rgba(255,255,255,0.5))" }}
-                />
-                <img src="/room-sketch-text.jpg" alt="RoomSketch" style={{ height: 18 }} />
-            </Link>
-            <HeaderCTA />
-        </header>
-    )
-}
-
-function HeaderCTA() {
-    const [hovered, setHovered] = useState(false)
-    return (
-        <Link
-            href="/dashboard"
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            style={{
-                height: 36, padding: "0 18px", borderRadius: 999,
-                background: CLAY.surface, color: CLAY.textPrimary,
-                fontSize: 12.5, fontWeight: 500, fontFamily: CLAY.font,
-                display: "flex", alignItems: "center",
-                textDecoration: "none",
-                boxShadow: hovered ? clayRaised(true) : clayRaised(false),
-                transition: "box-shadow 180ms ease",
-            }}
-        >
-            Open Dashboard
-        </Link>
-    )
-}
-
-function CommunityCTA() {
-    const [primaryHovered, setPrimaryHovered] = useState(false)
-    const [secondaryHovered, setSecondaryHovered] = useState(false)
-    return (
-        <div style={{
-            marginTop: 56, borderRadius: 24, padding: "44px 32px",
-            background: "#141414", textAlign: "center",
-            boxShadow: `-6px -6px 12px ${CLAY.lightShadow}, 6px 6px 14px rgba(0,0,0,0.35)`,
-        }}>
-            <h2 style={{ fontFamily: CLAY.font, fontSize: 20, fontWeight: 500, color: "#F5F5F5", letterSpacing: "normal", margin: 0 }}>
-                Design your own floor plan in minutes
-            </h2>
-            <p style={{ fontFamily: CLAY.font, fontSize: 13, color: "#B5B5B5", letterSpacing: "normal", margin: "8px 0 24px" }}>
-                Draw, furnish, and render in 3D — free to start.
-            </p>
-            <div style={{ display: "flex", justifyContent: "center", gap: 12 }}>
-                <Link
-                    href="/signup"
-                    onMouseEnter={() => setPrimaryHovered(true)}
-                    onMouseLeave={() => setPrimaryHovered(false)}
-                    style={{
-                        height: 40, padding: "0 22px", borderRadius: 999,
-                        background: "#F5F5F5", color: "#141414",
-                        fontSize: 13, fontWeight: 500, fontFamily: CLAY.font,
-                        display: "flex", alignItems: "center",
-                        textDecoration: "none",
-                        opacity: primaryHovered ? 0.85 : 1,
-                        transition: "opacity 180ms ease",
-                    }}
-                >
-                    Try RoomSketch Free
-                </Link>
-                <Link
-                    href="/dashboard"
-                    onMouseEnter={() => setSecondaryHovered(true)}
-                    onMouseLeave={() => setSecondaryHovered(false)}
-                    style={{
-                        height: 40, padding: "0 22px", borderRadius: 999,
-                        border: "1px solid rgba(255,255,255,0.25)", color: "#F5F5F5",
-                        fontSize: 13, fontWeight: 500, fontFamily: CLAY.font,
-                        display: "flex", alignItems: "center",
-                        textDecoration: "none",
-                        background: secondaryHovered ? "rgba(255,255,255,0.08)" : "transparent",
-                        transition: "background 180ms ease",
-                    }}
-                >
-                    Go to Dashboard
-                </Link>
-            </div>
-        </div>
-    )
-}
-
-function EmptyState() {
-    return (
-        <div style={{
-            borderRadius: 20, padding: "64px 24px", textAlign: "center",
-            background: CLAY.surface,
-            boxShadow: `inset 3px 3px 8px ${CLAY.darkShadow}, inset -3px -3px 8px ${CLAY.lightShadow}`,
-        }}>
-            <p style={{ fontFamily: CLAY.font, fontSize: 14, color: CLAY.textMuted, letterSpacing: "normal", margin: 0 }}>
-                No public projects yet — be the first to publish one.
-            </p>
-        </div>
-    )
+    );
 }
 
 function CommunityCard({ project }: { project: CommunityProject }) {
-    const [hovered, setHovered] = useState(false)
     return (
         <Link
-            href={`/share/${project.share_token}`}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            style={{
-                display: "block",
-                borderRadius: 20,
-                overflow: "hidden",
-                border: "none",
-                background: CLAY.surface,
-                boxShadow: hovered
-                    ? `0 20px 40px -14px rgba(0,0,0,0.16), -5px -5px 10px ${CLAY.lightShadow}, 5px 5px 12px ${CLAY.darkShadow}`
-                    : `-4px -4px 9px ${CLAY.lightShadow}, 4px 4px 10px ${CLAY.darkShadow}`,
-                textDecoration: "none",
-                transform: hovered ? "translateY(-2px)" : "translateY(0)",
-                transition: "transform 200ms ease, box-shadow 200ms ease",
-            }}
+            href={`/community/${project.id}`}
+            prefetch={false}
+            className={`group block overflow-hidden rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] shadow-[0_1px_2px_rgb(0_0_0/3%)] transition-shadow hover:shadow-[0_4px_12px_rgb(0_0_0/6%)] ${focus}`}
         >
-            <div style={{
-                aspectRatio: "16 / 10", background: "#DEDEDE", position: "relative",
-                margin: 10, borderRadius: 14, overflow: "hidden",
-                boxShadow: `inset 3px 3px 7px ${CLAY.darkShadow}, inset -3px -3px 7px ${CLAY.lightShadow}`,
-                width: "calc(100% - 20px)",
-            }}>
+            <div className="grid aspect-[4/3] place-items-center overflow-hidden border-b border-[var(--community-border)] bg-[var(--community-chip)]">
                 {project.thumbnail_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                        src={project.thumbnail_url}
-                        alt={project.name}
-                        loading="lazy"
-                        style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
-                    />
+                    <img src={project.thumbnail_url} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]" />
                 ) : (
-                    <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: CLAY.textPlaceholder, fontSize: 11, fontFamily: CLAY.font }}>
-                        No preview
-                    </div>
+                    <LayoutTemplate size={28} className="text-[var(--community-muted)]" aria-hidden="true" />
                 )}
-
-                {/* Interactive-view CTA, revealed on hover */}
-                <div style={{
-                    position: "absolute", inset: 0,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    background: hovered ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0)",
-                    opacity: hovered ? 1 : 0,
-                    transition: "opacity 180ms ease, background 180ms ease",
-                    pointerEvents: "none",
-                }}>
-                    <span style={{
-                        display: "flex", alignItems: "center", gap: 6,
-                        padding: "8px 16px", borderRadius: 999,
-                        background: "rgba(255,255,255,0.92)", color: "#141414",
-                        fontFamily: CLAY.font, fontSize: 12.5, fontWeight: 500,
-                        transform: hovered ? "translateY(0)" : "translateY(6px)",
-                        transition: "transform 180ms ease",
-                    }}>
-                        View in 3D →
-                    </span>
-                </div>
             </div>
-            <div style={{ padding: "8px 16px 16px" }}>
-                <div style={{
-                    fontFamily: CLAY.font, fontSize: 15, fontWeight: 500, color: CLAY.textPrimary, letterSpacing: "normal",
-                    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                }}>
-                    {project.name}
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            <div className="p-4">
+                <h2 className="truncate text-sm font-semibold">{project.name}</h2>
+                <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[var(--community-muted)]">
+                    <span className="flex min-w-0 items-center gap-2">
                         {project.author_avatar_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                                src={project.author_avatar_url}
-                                alt=""
-                                style={{ width: 18, height: 18, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
-                            />
+                            <img src={project.author_avatar_url} alt="" loading="lazy" className="size-5 shrink-0 rounded-full object-cover" />
                         ) : (
-                            <div style={{
-                                width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
-                                background: CLAY.surfaceChip, display: "grid", placeItems: "center",
-                                fontSize: 9, color: CLAY.textMuted, fontFamily: CLAY.font,
-                            }}>
-                                {project.author_name?.[0]?.toUpperCase() || "?"}
-                            </div>
+                            <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--community-chip)] text-[10px] font-medium">
+                                {project.author_name.charAt(0).toUpperCase()}
+                            </span>
                         )}
-                        <span style={{
-                            fontFamily: CLAY.font, fontSize: 12, color: CLAY.textMuted, letterSpacing: "normal",
-                            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                        }}>
-                            {project.author_name}
-                        </span>
+                        <span className="truncate">{project.author_name}</span>
                     </span>
-                    <span style={{ fontFamily: CLAY.font, fontSize: 12, color: CLAY.textMuted, letterSpacing: "normal", display: "flex", alignItems: "center", gap: 3, flexShrink: 0, marginLeft: 8 }}>
-                        ★ {project.star_count}
+                    <span className="flex shrink-0 items-center gap-1" aria-label={`${project.star_count} ${project.star_count === 1 ? "star" : "stars"}`}>
+                        <Star size={14} aria-hidden="true" /> {project.star_count}
                     </span>
                 </div>
+                <span className="mt-3 flex items-center gap-1.5 text-xs font-medium">
+                    View in 3D <ArrowRight size={14} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5" />
+                </span>
             </div>
         </Link>
-    )
+    );
 }

@@ -4,33 +4,25 @@ import type { RoomSceneConfig, SceneConfig } from "./lib/scene-config"
 import { ClosedShape, EditorOpening, EditorRoom, FloorMaterial, FloorPlanState, LineNode, LineSegment, MATERIAL_REGISTRY, OPENING_VARIANT_LABELS, STAIRS_LABELS, supportsFurnitureTexture, WALL_DECOR_LABELS, WallMaterial } from "./lib/constants"
 import { getMaterialsFor } from "./texture/universalMaterials"
 import { MaterialTexturePicker } from "./texture/MaterialPicker"
-import { OUTDOOR_OBJECT_LABELS, PlacedOutdoorObject } from "./lib/outdoor-constants"
+import { positionedOutdoorObjects } from './lib/outdoor-anchors'
+import { OUTDOOR_OBJECT_LABELS, OUTDOOR_OBJECT_TYPES, outdoorFootprint, PlacedOutdoorObject } from "./lib/outdoor-constants"
 import { matchClosedShape } from "./MaterialsPanel"
 import { useMemo, useState } from "react"
 import { getMaterialsForDomain } from "./texture/materials-registry"
 import { Button, Card, COLOR, ColorSwatchInput, Divider, EmptyState, IconButton, RangeRow, SectionLabel, SegmentedControl, SPACE } from "./texture/inspector-ui"
 import { LIGHT_FIXTURE_LABELS, PlacedLight } from "./lights-constant"
-import { FURNITURE_LABELS } from "./lib/furniture-constants"
+import { applyBrandTheme, DEFAULT_BRAND_THEME, type BrandTheme } from "./lib/brand-theme"
+import { buildFurnitureGlb, DEFAULT_FURNITURE_PALETTE, DEFAULT_MODEL_PARTS, FURNITURE_SIZE_MULTIPLIER, isCustomAsset,
+    MAX_MODEL_PARTS, type ModelPart } from "./lib/custom-furniture"
+import { DOOR_VARIANTS, WINDOW_VARIANTS } from "./lib/opening-options"
+import { customFurnitureSize, FURNITURE_LABELS, getFurnitureFootprintFor } from "./lib/furniture-constants"
+import { resolveIndoorAnchor, type IndoorAnchor } from './lib/indoor-anchors'
+import { isStripHost, ROOM_MOODS, roomMoodLights, roomRgbEnabled, setRoomMood } from './lib/rgb-lighting'
+import { FURNITURE_CATALOG } from "./mesh/furniture-model-registry"
 import { DEFAULT_RAILING, DEFAULT_SKIRT, DEFAULT_TREAD, FlightRailingConfig, RailingSideConfig } from "./objects/stair-config"
 import { RAILING_STYLE_LABELS, RailingStyle } from "./lib/stairs-constants"
 
-const DOOR_VARIANT_OPTIONS = [
-    'door-swing-single',
-    'door-swing-double',
-    'door-swing-double-french',
-    'door-swing-double-arched',
-    'door-pivot',
-    'door-sliding',
-    'door-pocket',
-    'door-sliding-double',
-    'door-folding',
-    'door-folding-single',
-    'door-folding-french',
-    'door-garage',
-] as const
-
-
-export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, onChangeSceneConfig, onDuplicate, onMirror }: {
+export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, onChangeSceneConfig, onDuplicate, onMirror, inViewport = false }: {
     fp: FloorPlanState
     selectedId: string | null
     onChange: (fp: FloorPlanState) => void
@@ -39,6 +31,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
     onChangeSceneConfig: (cfg: SceneConfig) => void
     onDuplicate?: () => void
     onMirror?: (axis: 'horizontal' | 'vertical') => void
+    inViewport?: boolean
 }) {
 
     const pickerTheme = { border: COLOR.border, borderStrong: COLOR.borderStrong, textMuted: COLOR.textMuted }
@@ -104,9 +97,10 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
     const node = fp.lineNodes.find(n => n.id === selectedId)
     const seg = fp.lineSegments.find(s => s.id === selectedId)
     const furniture = (fp.furniture ?? []).find(f => f.id === selectedId)
+    const customAsset = furniture && isCustomAsset(furniture.type) ? furniture.type : undefined
     const stairs = (fp.stairs ?? []).find(s => s.id === selectedId)
     const wallDecor = (fp.wallDecor ?? []).find(d => d.id === selectedId)
-    const outdoorObj = (fp.outdoorObjects ?? []).find(o => o.id === selectedId)
+    const outdoorObj = positionedOutdoorObjects(fp).find(o => o.id === selectedId)
     const light = (fp.lights ?? []).find(l => l.id === selectedId)
 
     // Helper functions to patch configurations
@@ -171,7 +165,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         })
     }
 
-    if (!room && !opening && !node && !seg && !furniture && !stairs && !wallRoom && !shape && !wallDecor && !outdoorObj && !light) return (
+    if (!room && !opening && !node && !seg && !furniture && !stairs && !wallRoom && !guardShape && !shape && !wallDecor && !outdoorObj && !light) return (
         <EmptyState label="Select a room, wall, node or opening to edit properties" />
     )
 
@@ -179,7 +173,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         onChange({ ...fp, rooms: fp.rooms.map(r => r.id === room?.id ? { ...r, ...patch } : r) })
 
     const patchOpening = (patch: Partial<EditorOpening>) =>
-        onChange({ ...fp, openings: fp.openings.map(o => o.id === opening?.id ? { ...o, ...patch } : o) })
+        onChange({ ...fp, openings: fp.openings.map(o => o.id === opening?.id ? { ...o, ...patch, ...(('x' in patch || 'z' in patch || 'rotation' in patch || 'type' in patch) && { anchor: undefined }) } : o) })
 
     const patchNode = (patch: Partial<LineNode>) =>
         onChange({ ...fp, lineNodes: fp.lineNodes.map(n => n.id === node?.id ? { ...n, ...patch } : n) })
@@ -239,6 +233,13 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         })
     }
 
+    const mountStrip = (anchor: IndoorAnchor, maxWidth: number) => {
+        if (!light) return
+        const position = resolveIndoorAnchor(anchor, fp)
+        if (position) patchLight({ indoorAnchor: anchor, width: Math.min(light.width ?? 1, maxWidth),
+            x: position.x, z: position.z, heightOffset: position.y })
+    }
+
     function getOpeningWorldPos(op: EditorOpening, fp: FloorPlanState): { x: number; z: number } | null {
         if (!op.segmentNodeIds) return null
         const a = fp.lineNodes.find(n => n.id === op.segmentNodeIds![0])
@@ -271,7 +272,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         { id: 'classical', label: 'Classical' },
     ];
 
-    const title = wallRoom ? 'Wall'
+    const title = guardShape ? 'Cutout edge' : wallRoom ? 'Wall'
         : room || seg ? 'Room'
             : opening ? (OPENING_VARIANT_LABELS[opening.variant ?? opening.type] ?? opening.type)
                 : node ? 'Wall Node'
@@ -293,6 +294,53 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     <IconButton onClick={onDuplicate} title="Duplicate (Ctrl/Cmd+D)">⎘</IconButton>
                 )}
             </div>
+
+            {guardShape && guardEdgeSel && (
+                <Card>
+                    <PropField label="Cutout">
+                        <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
+                            {guardShape.label || 'Area'} — Edge {guardEdgeSel.edgeIndex + 1}
+                        </span>
+                    </PropField>
+                    <PropField label="Type">
+                        <select
+                            value={guardEdgeOverride?.type ?? guardShape.cutout?.guard?.type ?? 'wall'}
+                            onChange={(e) => patchGuardEdge({ type: e.target.value as 'wall' | 'railing' | 'open' })}
+                        >
+                            <option value="wall">Wall</option>
+                            <option value="railing">Railing</option>
+                            <option value="open">Open</option>
+                        </select>
+                    </PropField>
+
+                    {(guardEdgeOverride?.type ?? guardShape.cutout?.guard?.type) === 'railing' && (
+                        <>
+                            <Divider />
+                            <PropField label="Rail Style">
+                                <select
+                                    value={guardEdgeOverride?.railingStyle ?? guardShape.cutout?.guard?.railingStyle ?? 'baluster'}
+                                    onChange={(e) => patchGuardEdge({ railingStyle: e.target.value as RailingStyle })}
+                                >
+                                    {Object.entries(RAILING_STYLE_LABELS).map(([k, label]) => (
+                                        <option key={k} value={k}>{label}</option>
+                                    ))}
+                                </select>
+                            </PropField>
+                        </>
+                    )}
+
+                    <Divider />
+                    <PropField label="Height (m)">
+                        <input
+                            type="number"
+                            step={0.1}
+                            value={guardEdgeOverride?.height ?? guardShape.cutout?.guard?.height ?? ''}
+                            placeholder="default"
+                            onChange={(e) => patchGuardEdge({ height: e.target.value === '' ? undefined : Number(e.target.value) })}
+                        />
+                    </PropField>
+                </Card>
+            )}
 
             {wallRoom && wallSel && (
                 <>
@@ -316,52 +364,6 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                             </Button>
                         </PropField>
                     </Card>
-                    {guardShape && guardEdgeSel && (
-                        <Card>
-                            <PropField label="Cutout">
-                                <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
-                                    {guardShape.label || 'Area'} — Edge {guardEdgeSel.edgeIndex + 1}
-                                </span>
-                            </PropField>
-                            <PropField label="Type">
-                                <select
-                                    value={guardEdgeOverride?.type ?? guardShape.cutout?.guard?.type ?? 'wall'}
-                                    onChange={(e) => patchGuardEdge({ type: e.target.value as 'wall' | 'railing' | 'open' })}
-                                >
-                                    <option value="wall">Wall</option>
-                                    <option value="railing">Railing</option>
-                                    <option value="open">Open</option>
-                                </select>
-                            </PropField>
-
-                            {(guardEdgeOverride?.type ?? guardShape.cutout?.guard?.type) === 'railing' && (
-                                <>
-                                    <Divider />
-                                    <PropField label="Rail Style">
-                                        <select
-                                            value={guardEdgeOverride?.railingStyle ?? guardShape.cutout?.guard?.railingStyle ?? 'baluster'}
-                                            onChange={(e) => patchGuardEdge({ railingStyle: e.target.value as RailingStyle })}
-                                        >
-                                            {Object.entries(RAILING_STYLE_LABELS).map(([k, label]) => (
-                                                <option key={k} value={k}>{label}</option>
-                                            ))}
-                                        </select>
-                                    </PropField>
-                                </>
-                            )}
-
-                            <Divider />
-                            <PropField label="Height (m)">
-                                <input
-                                    type="number"
-                                    step={0.1}
-                                    value={guardEdgeOverride?.height ?? guardShape.cutout?.guard?.height ?? ''}
-                                    placeholder="default"
-                                    onChange={(e) => patchGuardEdge({ height: e.target.value === '' ? undefined : Number(e.target.value) })}
-                                />
-                            </PropField>
-                        </Card>
-                    )}
                     <Card>
                         <SectionLabel>Wall Appearance</SectionLabel>
                         <PropField label="Paint Color">
@@ -615,6 +617,21 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             )}
 
             {room && <>
+                {roomRgbEnabled() && roomMoodLights(fp, room).length > 0 && <Card>
+                    <SectionLabel>Lighting mood</SectionLabel>
+                    <div role="group" aria-label="Room lighting mood" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {ROOM_MOODS.map(mood => <Button key={mood} variant="secondary"
+                            onClick={() => onChange({ ...fp, lights: setRoomMood(fp, room, mood) })}>
+                            {mood[0].toUpperCase() + mood.slice(1)}
+                        </Button>)}
+                    </div>
+                </Card>}
+                <RoomBrandTheme key={room.id} initialTheme={sceneConfig.rooms.find(entry => entry.roomId === room.id)?.brandTheme}
+                    onApply={theme => {
+                        const result = applyBrandTheme(fp, sceneConfig, room, theme)
+                        onChange(result.floor)
+                        onChangeSceneConfig(result.sceneConfig)
+                    }} />
                 <Card>
                     <PropField label="Label">
                         <input value={room.label} onChange={e => patchRoom({ label: e.target.value })}
@@ -998,9 +1015,12 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             {opening && <>
                 <Card>
                     <PropField label="Width (m)"><NumInput value={opening.width} min={0.5} max={4} step={0.1} onChange={v => patchOpening({ width: v })} /></PropField>
-                    {opening.type === 'window' && <>
-                        <PropField label="Height (m)">...</PropField>
-                    </>}
+                    {opening.type !== 'railing' && (
+                        <PropField label="Height (m)">
+                            <NumInput value={opening.height} min={0.1} max={Math.max(0.1, fp.roomHeight - opening.sillHeight)} step={0.05}
+                                onChange={height => patchOpening({ height })} />
+                        </PropField>
+                    )}
                     {(opening.type === 'window' || opening.type === 'door') && (
                         <PropField label={opening.type === 'door' ? 'Height above floor (m)' : 'Sill (m)'}>
                             <NumInput value={opening.sillHeight} min={0} max={fp.roomHeight - 0.3} step={0.05}
@@ -1198,6 +1218,22 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                             </>
                         )}
                     <PropField label="Position (m)"><NumInput value={opening.position} min={0.3} max={20} step={0.1} onChange={v => patchOpening({ position: v })} /></PropField>
+                    {opening.type === 'window' && <>
+                    <PropField label="Window type">
+                        <select aria-label="Window type" value={opening.variant ?? 'window-fixed'} onChange={e => patchOpening({ variant: e.target.value })}
+                            className="w-full rounded border p-1">
+                            {WINDOW_VARIANTS.map(variant => <option key={variant} value={variant}>{OPENING_VARIANT_LABELS[variant] ?? variant}</option>)}
+                        </select>
+                    </PropField>
+                    <PropField label="Glazing">
+                        <select aria-label="Glazing" value={opening.glazing ?? 'clear'}
+                            onChange={e => patchOpening({ glazing: e.target.value as EditorOpening['glazing'] })}
+                            className="w-full rounded border p-1">
+                            <option value="clear">Clear glass</option>
+                            <option value="frosted">Frosted glass</option>
+                            <option value="smoked">Smoked glass</option>
+                        </select>
+                    </PropField></>}
                     {opening.type === 'door' && <>
                         <PropField label="Type">
                             <select
@@ -1205,7 +1241,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                 onChange={e => patchOpening({ variant: e.target.value as any })}
                                 style={{ height: 30, borderRadius: 6, width: '100%', border: `1px solid ${COLOR.borderStrong}`, background: COLOR.bgCard, color: COLOR.text, fontSize: 12.5, padding: '0 8px', outline: 'none', cursor: 'pointer' }}
                             >
-                                {DOOR_VARIANT_OPTIONS.map(v => (
+                                {DOOR_VARIANTS.map(v => (
                                     <option key={v} value={v}>{OPENING_VARIANT_LABELS[v] ?? v}</option>
                                 ))}
                             </select>
@@ -1255,9 +1291,21 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             {furniture && <>
                 <Card>
                     <PropField label="Type">
-                        <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
+                        {inViewport ? <select aria-label="Furniture type" value={furniture.type}
+                            className="w-full min-w-0 rounded border px-1 py-1 text-xs"
+                            onChange={event => {
+                                const type = FURNITURE_CATALOG.find(item => item.type === event.target.value)?.type as typeof furniture.type | undefined
+                                if (!type || type === furniture.type) return
+                                const { id, x, z, rotation, scale, heightOffset, finishPalette } = furniture
+                                onChange({ ...fp, furniture: fp.furniture.map(item => item.id === id
+                                    ? { id, type, x, z, rotation, scale, heightOffset, finishPalette } : item) })
+                            }}>
+                            {!FURNITURE_CATALOG.some(item => item.type === furniture.type) &&
+                                <option value={furniture.type}>{furniture.type}</option>}
+                            {FURNITURE_CATALOG.map(item => <option key={item.type} value={item.type}>{item.label}</option>)}
+                        </select> : <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                             {FURNITURE_LABELS[furniture.type] ?? furniture.type}
-                        </span>
+                        </span>}
                     </PropField>
                     <PropField label="X pos (m)">
                         <NumInput value={furniture.x} min={-50} max={50} step={0.5}
@@ -1383,7 +1431,40 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     </div>
                 </div>
 
-                {furniture && (
+                {customAsset && <Card>
+                    <SectionLabel>Custom GLB</SectionLabel>
+                    {customAsset === 'custom_model' && <>
+                        <PropField label="Model name">
+                            <input aria-label="Model name" className="w-full rounded border p-1" maxLength={120}
+                                value={furniture.modelLabel ?? ''} onChange={e => patchFurniture({ modelLabel: e.target.value })} />
+                        </PropField>
+                        <ModelPartsEditor parts={furniture.modelParts ?? DEFAULT_MODEL_PARTS}
+                            palette={furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE}
+                            onChange={modelParts => patchFurniture({ modelParts })} />
+                    </>}
+                    {(['targetWidth', 'targetHeight', 'targetDepth'] as const).map((key, index) => {
+                        const size = customFurnitureSize(furniture, customAsset)
+                        return <PropField key={key} label={['Width (m)', 'Overall height (m)', 'Depth (m)'][index]}>
+                            <NumInput value={size[index]} min={0.1} max={12} step={0.05} onChange={value =>
+                                patchFurniture({ [key]: value / furniture.scale / (index === 1 ? 1 : FURNITURE_SIZE_MULTIPLIER) })} />
+                        </PropField>
+                    })}
+                    {(['wood', 'upholstery', 'metal'] as const).map((key, index) => <PropField key={key} label={['Wood', 'Main finish', 'Metal'][index]}>
+                        <ColorSwatchInput value={(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE)[key]} onChange={value =>
+                            patchFurniture({ finishPalette: { ...(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE), [key]: value } })} />
+                    </PropField>)}
+                    <Button variant="secondary" onClick={() => {
+                        const file = buildFurnitureGlb(customAsset, customFurnitureSize(furniture, customAsset), furniture.finishPalette, furniture.modelParts)
+                        const url = URL.createObjectURL(new Blob([file], { type: 'model/gltf-binary' }))
+                        const link = document.createElement('a')
+                        link.href = url
+                        link.download = customAsset + '.glb'
+                        link.click()
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                    }}>Download custom GLB</Button>
+                </Card>}
+
+                {!customAsset && (
                     <Card>
                         {furnitureMaterials.length > 0 ? (
                             <MaterialTexturePicker
@@ -1780,9 +1861,16 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             {outdoorObj && <>
                 <Card>
                     <PropField label="Type">
-                        <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
+                        {inViewport ? <select aria-label="Outdoor object type" value={outdoorObj.type}
+                            className="w-full min-w-0 rounded border px-1 py-1 text-xs"
+                            onChange={event => {
+                                const type = OUTDOOR_OBJECT_TYPES.find(option => option === event.target.value)
+                                if (type && type !== outdoorObj.type) patchOutdoor({ type, width: undefined, depth: undefined, color: undefined, materialId: undefined })
+                            }}>
+                            {OUTDOOR_OBJECT_TYPES.map(type => <option key={type} value={type}>{OUTDOOR_OBJECT_LABELS[type]}</option>)}
+                        </select> : <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                             {OUTDOOR_OBJECT_LABELS[outdoorObj.type]}
-                        </span>
+                        </span>}
                     </PropField>
                     <PropField label="X pos (m)">
                         <NumInput value={outdoorObj.x} min={-50} max={50} step={0.5} onChange={v => patchOutdoor({ x: snapM(v) })} />
@@ -1807,6 +1895,23 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         />
                     </PropField>
                 </Card>
+
+                {!['crosswalk', 'dustbin', 'bench', 'mailbox'].includes(outdoorObj.type) && <Card>
+                    <PropField label="Width (m)">
+                        <NumInput value={outdoorFootprint(outdoorObj).w} min={0.3} max={60} step={0.1} onChange={v => patchOutdoor({ width: v })} />
+                    </PropField>
+                    <PropField label="Depth (m)">
+                        <NumInput value={outdoorFootprint(outdoorObj).d} min={0.3} max={40} step={0.1} onChange={v => patchOutdoor({ depth: v })} />
+                    </PropField>
+                    {outdoorObj.type === 'patio_umbrella' && <PropField label="Canopy tilt">
+                        <NumInput value={(outdoorObj.tilt ?? 0) * 180 / Math.PI} min={-30} max={30} step={1}
+                            onChange={value => patchOutdoor({ tilt: value * Math.PI / 180 })} />
+                    </PropField>}
+                    <PropField label="Color">
+                        <ColorSwatchInput value={outdoorObj.color ?? (outdoorObj.type === 'sidewalk' ? '#B5ADA1' : '#414A39')}
+                            onChange={color => patchOutdoor({ color })} />
+                    </PropField>
+                </Card>}
 
                 {outdoorObj.type === 'bench' && (
                     <Card>
@@ -1833,7 +1938,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         </span>
                     </PropField>
 
-                    {light.x !== undefined && !light.wall && !light.segmentNodeIds && (
+                    {light.x !== undefined && !light.wall && !light.segmentNodeIds && !light.indoorAnchor && (
                         <>
                             <PropField label="X pos (m)">
                                 <NumInput value={light.x} min={-50} max={50} step={0.5}
@@ -1846,7 +1951,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         </>
                     )}
 
-                    {(light.wall || light.segmentNodeIds) && (
+                    {(light.wall || light.segmentNodeIds) && !light.indoorAnchor && (
                         <>
                             <PropField label="Position (m)">
                                 <NumInput value={light.position ?? 0} min={0} max={20} step={0.1}
@@ -1866,17 +1971,64 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         </>
                     )}
 
-                    <PropField label="Height (m)">
+                    {!light.indoorAnchor && <PropField label="Height (m)">
                         <NumInput value={light.heightOffset} min={0} max={fp.roomHeight} step={0.1}
                             onChange={v => patchLight({ heightOffset: v })} />
-                    </PropField>
+                    </PropField>}
 
-                    {light.type === 'shelf_strip' && (
+                    {light.type === 'shelf_strip' && !light.indoorAnchor && (
                         <PropField label="Width (m)">
                             <NumInput value={light.width ?? 1} min={0.2} max={4} step={0.1}
                                 onChange={v => patchLight({ width: v })} />
                         </PropField>
                     )}
+
+                    {light.type === 'shelf_strip' && roomRgbEnabled() && <>
+                        <PropField label="Effect">
+                            <select aria-label="Strip light effect" value={light.mode ?? 'static'} style={{ width: '100%' }}
+                                onChange={event => {
+                                    const mode = event.target.value
+                                    if (mode === 'static' || mode === 'breathing' || mode === 'rainbow') patchLight({ mode })
+                                }}>
+                                <option value="static">Static</option>
+                                <option value="breathing">Breathing</option>
+                                <option value="rainbow">Rainbow</option>
+                                <option value="music_reactive" disabled>Music reactive (unavailable)</option>
+                            </select>
+                        </PropField>
+                        {light.roomId && light.wall && <PropField label="Wall mount">
+                            <select aria-label="Strip wall mount" style={{ width: '100%' }}
+                                value={light.indoorAnchor?.kind === 'room_edge' ? light.indoorAnchor.level : ''}
+                                onChange={event => {
+                                    const level = event.target.value
+                                    if (!level) { patchLight({ indoorAnchor: undefined }); return }
+                                    if ((level !== 'cove' && level !== 'baseboard') || !light.roomId || !light.wall) return
+                                    const host = fp.rooms.find(entry => entry.id === light.roomId)
+                                    if (!host) return
+                                    const maxWidth = light.wall === 'north' || light.wall === 'south' ? host.width : host.depth
+                                    const halfWidth = Math.min(light.width ?? 1, maxWidth) / 2
+                                    const position = Math.max(halfWidth, Math.min(maxWidth - halfWidth, light.position ?? 0))
+                                    mountStrip({ kind: 'room_edge', targetId: light.roomId, side: light.wall, position, level }, maxWidth)
+                                }}>
+                                <option value="">Wall height</option>
+                                <option value="baseboard">Baseboard</option>
+                                <option value="cove">Ceiling cove</option>
+                            </select>
+                        </PropField>}
+                        <PropField label="Furniture mount">
+                            <select aria-label="Strip furniture mount" style={{ width: '100%' }}
+                                value={light.indoorAnchor?.kind === 'underside' || light.indoorAnchor?.kind === 'surface' ? light.indoorAnchor.targetId : ''}
+                                onChange={event => {
+                                    const host = fp.furniture.find(item => item.id === event.target.value && isStripHost(item.type))
+                                    if (!host) { patchLight({ indoorAnchor: undefined }); return }
+                                    mountStrip({ kind: 'underside', targetId: host.id }, getFurnitureFootprintFor(host).w)
+                                }}>
+                                <option value="">None</option>
+                                {fp.furniture.filter(item => isStripHost(item.type)).map((item, index) =>
+                                    <option key={item.id} value={item.id}>{FURNITURE_LABELS[item.type] ?? item.type} {index + 1}</option>)}
+                            </select>
+                        </PropField>
+                    </>}
 
                     <PropField label="Color">
                         <ColorSwatchInput value={light.color} onChange={v => patchLight({ color: v })} />
@@ -1887,7 +2039,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                             value={Math.round(light.intensity * 10)}
                             onChange={v => patchLight({ intensity: v / 10 })}
                             format={v => (v / 10).toFixed(1)}
-                            min={1} max={100} step={1}
+                            min={0} max={100} step={1}
                         />
                     </PropField>
 
@@ -1942,8 +2094,16 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
             {wallDecor && (
                 <Card>
-                    {wallDecor.text !== undefined && <>
-                        <PropField label="Sign text"><input aria-label="Sign text" value={wallDecor.text} maxLength={40}
+                    {(wallDecor.type === 'brand_sign' || wallDecor.text !== undefined) && <>
+                        <PropField label="Sign background">
+                            <ColorSwatchInput value={wallDecor.backgroundColor ?? '#414A39'} onChange={backgroundColor =>
+                                onChange({ ...fp, wallDecor: fp.wallDecor.map(item => item.id === wallDecor.id ? { ...item, backgroundColor } : item) })} />
+                        </PropField>
+                        <PropField label="Sign lettering">
+                            <ColorSwatchInput value={wallDecor.textColor ?? '#F8EFDF'} onChange={textColor =>
+                                onChange({ ...fp, wallDecor: fp.wallDecor.map(item => item.id === wallDecor.id ? { ...item, textColor } : item) })} />
+                        </PropField>
+                        <PropField label="Sign text"><input aria-label="Sign text" value={wallDecor.text ?? ''} maxLength={40}
                             onChange={event => onChange({ ...fp, wallDecor: fp.wallDecor.map(item => item.id === wallDecor.id ? { ...item, text: event.target.value } : item) })}
                             style={{ width: '100%', padding: 8, border: '1px solid #ddd', borderRadius: 8 }} /></PropField>
                         <PropField label="Sign subtitle"><input aria-label="Sign subtitle" value={wallDecor.subtitle ?? ''} maxLength={80}
@@ -2028,13 +2188,13 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                 </Card>
             }
 
-            <Button
+            {(!wallRoom && !guardShape) && <Button
                 variant="danger"
                 onClick={onDelete}
                 style={{ marginTop: SPACE.xxs }}
             >
                 Delete {room ? 'room' : opening ? 'opening' : node ? 'node' : furniture ? 'furniture' : stairs ? 'stairs' : wallDecor ? 'decor item' : light ? 'light' : outdoorObj ? 'object' : shape ? 'area' : 'segment'}
-            </Button>
+            </Button>}
         </div>
     )
 }
@@ -2063,4 +2223,57 @@ function NumInput({ value, min, max, step, onChange }: { value: number; min: num
             onChange={e => onChange(Math.max(min, Math.min(max, parseFloat(e.target.value) || min)))}
             style={{ ...inputStyle, width: 72 }} />
     )
+}
+
+function ModelPartsEditor({ parts, palette, onChange }: {
+    parts: ModelPart[]
+    palette: typeof DEFAULT_FURNITURE_PALETTE
+    onChange: (parts: ModelPart[]) => void
+}) {
+    return <div className="space-y-2">
+        {parts.map((part, index) => {
+            const patch = (change: Partial<ModelPart>) => onChange(parts.map((item, i) => i === index ? { ...item, ...change } : item))
+            return <details key={index} className="rounded border p-2">
+                <summary className="cursor-pointer text-sm">Part {index + 1} · {part.shape === 'box' ? 'Box' : 'Cylinder'}</summary>
+                <PropField label="Shape">
+                    <select aria-label={`Part ${index + 1} shape`} value={part.shape} onChange={e => patch({ shape: e.target.value as ModelPart['shape'] })}>
+                        <option value="box">Box</option><option value="cylinder">Cylinder</option>
+                    </select>
+                </PropField>
+                {(['position', 'size'] as const).flatMap(field => part[field].map((value, axis) => (
+                    <PropField key={field + axis} label={field === 'position' ? ['X (m)', 'Y (m)', 'Z (m)'][axis] : ['Width (m)', 'Height (m)', 'Depth (m)'][axis]}>
+                        <NumInput value={value} min={field === 'position' ? -20 : .01} max={20} step={.01} onChange={value => {
+                            const vector = [...part[field]] as ModelPart[typeof field]
+                            vector[axis] = value
+                            patch({ [field]: vector })
+                        }} />
+                    </PropField>
+                )))}
+                <PropField label="Finish">
+                    <select aria-label={`Part ${index + 1} finish`} value={part.finish ?? 'wood'} onChange={e => patch({ finish: e.target.value as ModelPart['finish'], color: undefined })}>
+                        <option value="wood">Wood</option><option value="upholstery">Main finish</option><option value="metal">Metal</option>
+                    </select>
+                </PropField>
+                <PropField label="Part color"><ColorSwatchInput value={part.color ?? palette[part.finish ?? 'wood']} onChange={color => patch({ color })} /></PropField>
+                <PropField label="Opacity"><NumInput value={part.opacity ?? 1} min={.05} max={1} step={.05} onChange={opacity => patch({ opacity })} /></PropField>
+                <Button variant="secondary" disabled={parts.length === 1} onClick={() => onChange(parts.filter((_, i) => i !== index))}>Remove part</Button>
+            </details>
+        })}
+        <Button variant="secondary" disabled={parts.length >= MAX_MODEL_PARTS} onClick={() => onChange([...parts,
+            { shape: 'box', size: [.4, .4, .4], position: [.25, .2, 0], finish: 'wood' },
+        ])}>Add shape</Button>
+    </div>
+}
+
+function RoomBrandTheme({ initialTheme, onApply }: { initialTheme?: BrandTheme; onApply: (theme: BrandTheme) => void }) {
+    const [draft, setDraft] = useState<Partial<BrandTheme>>({})
+    const theme = { ...DEFAULT_BRAND_THEME, ...initialTheme, ...draft }
+    return <Card>
+        <SectionLabel>Brand Theme</SectionLabel>
+        {(['primary', 'secondary', 'accent'] as const).map((key, index) => <PropField key={key}
+            label={['Sign background and upholstery', 'Sign lettering and walls', 'Metal accents'][index]}>
+            <ColorSwatchInput value={theme[key]} onChange={value => setDraft(current => ({ ...current, [key]: value }))} />
+        </PropField>)}
+        <Button variant="secondary" onClick={() => { onApply(theme); setDraft({}) }}>Apply room theme</Button>
+    </Card>
 }

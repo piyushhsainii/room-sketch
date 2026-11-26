@@ -1,11 +1,15 @@
 // FurnitureRenderer.tsx
 import { Suspense } from 'react'
-import { PlacedFurniture } from './lib/furniture-constants'
+import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
+import { customFurnitureSize, PlacedFurniture } from './lib/furniture-constants'
 import { FURNITURE_MODELS } from './mesh/furniture-model-registry'
 import { FurnitureMesh } from './mesh/furnitureMesh'
 import { GLTFFurnitureMesh } from './mesh/GLTFFurnitureMesh'
 import { GLTFErrorBoundary } from './GTLFErrorBoundary'
 import { Billboard, useTexture } from '@react-three/drei'
+import { MATERIAL_REGISTRY } from './lib/constants'
+import { isRug, RUG_FINISHES, RUG_TOP_OFFSET, type RugFinish } from './lib/gaming-catalog'
+import { DoubleSide } from 'three'
 
 
 export function FurnitureRenderer(props: {
@@ -18,6 +22,8 @@ export function FurnitureRenderer(props: {
     transparent?: boolean
 }) {
     const { f } = props
+    if (isRug(f.type)) return <RugFurniture {...props} />
+    if (isCustomAsset(f.type)) return <CustomFurniture {...props} asset={f.type} />
     const def = FURNITURE_MODELS[f.type]
 
     const fallback = <FurnitureMesh {...props} />
@@ -33,6 +39,50 @@ export function FurnitureRenderer(props: {
         {f.workstation && f.type === 'desk' && <WorkstationDetails f={f} opacity={props.opacity ?? 1} />}
         </>
     )
+}
+
+function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactive, opacity = 1 }: Parameters<typeof FurnitureRenderer>[0] & { asset: CustomAssetId }) {
+    const size = customFurnitureSize(f, asset)
+    const parts = resolveFurnitureParts(asset, size, f.finishPalette, f.modelParts)
+    return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, f.rotation, 0]}
+        userData={{ __id: f.id, __meshType: f.type, workspaceFurnitureAxes: true }}
+        onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
+        {parts.map((part, index) => <mesh key={index} position={part.position} scale={part.size}
+            rotation={[part.pitch ?? 0, part.yaw ?? 0, 0]} castShadow={part.alpha === 1} receiveShadow>
+            {part.shape === 'cylinder' ? <cylinderGeometry args={[.5, .5, 1, part.sides ?? 24]} /> : <boxGeometry args={[1, 1, 1]} />}
+            <meshStandardMaterial color={part.color} metalness={part.metalness} roughness={0.65}
+                emissive={part.glow ? part.color : '#000000'} emissiveIntensity={part.glow ?? 0}
+                opacity={part.alpha * opacity} transparent={part.alpha * opacity < 1} depthWrite={part.alpha === 1} />
+        </mesh>)}
+        {interactive && (selected || overlapping) && <mesh position={[0, size[1] / 2, 0]}>
+            <boxGeometry args={size} />
+            <meshBasicMaterial wireframe color={overlapping ? '#F87171' : '#3B82F6'} />
+        </mesh>}
+    </group>
+}
+
+function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<typeof FurnitureRenderer>[0]) {
+    const [width, , depth] = customFurnitureSize(f, f.type as 'gaming_rug_rect' | 'gaming_rug_round')
+    const finish = RUG_FINISHES[f.materialId as RugFinish] ?? RUG_FINISHES['rug-fabric']
+    const material = MATERIAL_REGISTRY[finish.material]
+    const geometry = f.type === 'gaming_rug_round' ? <circleGeometry args={[.5, 48]} /> : <planeGeometry args={[1, 1]} />
+    return <group position={[f.x, RUG_TOP_OFFSET, f.z]} rotation={[0, f.rotation, 0]} userData={{ __id: f.id, __meshType: f.type }}
+        onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[width, depth, 1]} receiveShadow>
+            {geometry}
+            <GLTFErrorBoundary fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
+                <Suspense fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
+                    <RugMaterial material={material} opacity={opacity} />
+                </Suspense>
+            </GLTFErrorBoundary>
+        </mesh>
+    </group>
+}
+
+function RugMaterial({ material, opacity }: { material: typeof MATERIAL_REGISTRY[string]; opacity: number }) {
+    const [map, normalMap, roughnessMap] = useTexture([material.textureUrl!, material.normalMapUrl!, material.roughnessMapUrl!])
+    return <meshStandardMaterial map={map} normalMap={normalMap} roughnessMap={roughnessMap} roughness={material.roughness}
+        side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />
 }
 
 function WorkstationDetails({ f, opacity }: { f: PlacedFurniture; opacity: number }) {

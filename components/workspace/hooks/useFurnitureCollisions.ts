@@ -13,7 +13,8 @@ import {
   RotRect,
   rotRectsOverlap,
 } from "../lib/collision";
-import { getFurnitureFootprint } from "../lib/furniture-constants";
+import { getFurnitureFootprintFor } from "../lib/furniture-constants";
+import { isRug } from '../lib/gaming-catalog';
 
 const COLLISION_EXEMPT: Set<string> = new Set([
   // Matches the highlightH === 0 wall-mounted group already established in
@@ -58,13 +59,13 @@ export function useFurnitureCollisions() {
 
       let dragRect: RotRect;
       if (draggedFurniture) {
-        if (COLLISION_EXEMPT.has(draggedFurniture.type)) {
+        if (COLLISION_EXEMPT.has(draggedFurniture.type) || isRug(draggedFurniture.type) || draggedFurniture.heightOffset) {
           overlappingRef.current = next;
           return next;
         }
-        const footprint = getFurnitureFootprint(
-          draggedFurniture.type,
-          undefined,
+        const footprint = getFurnitureFootprintFor(
+          draggedFurniture,
+          1,
         ); // scale applied below by furnitureToRect
         dragRect = furnitureToRect(
           proposedX,
@@ -101,13 +102,13 @@ export function useFurnitureCollisions() {
 
       for (const f of fp.furniture ?? []) {
         if (f.id === draggedId) continue;
-        if (COLLISION_EXEMPT.has(f.type)) continue;
+        if (COLLISION_EXEMPT.has(f.type) || isRug(f.type) || f.heightOffset) continue;
 
         const dx = f.x - proposedX,
           dz = f.z - proposedZ;
         if (Math.hypot(dx, dz) > dragRadius + PREFILTER_MARGIN) continue;
 
-        const fp2 = getFurnitureFootprint(f.type, undefined);
+        const fp2 = getFurnitureFootprintFor(f, 1);
         const rect = furnitureToRect(f.x, f.z, f.rotation, fp2, f.scale ?? 1);
         if (rotRectsOverlap(dragRect, rect)) {
           next.add(draggedId);

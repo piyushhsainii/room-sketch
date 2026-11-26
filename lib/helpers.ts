@@ -1,4 +1,5 @@
 "use client";
+import { outdoorBounds } from "@/components/workspace/lib/outdoor-constants";
 import { CameraView } from "@/components/workspace/lib/camera";
 import {
   ClosedShape,
@@ -648,7 +649,7 @@ export function labelForHover(id: string, fp: FloorPlanState): string {
   const room = fp.rooms.find((r) => r.id === id);
   if (room) return room.label;
   const f = (fp.furniture ?? []).find((x) => x.id === id);
-  if (f) return FURNITURE_LABELS[f.type];
+  if (f) return f.modelLabel || FURNITURE_LABELS[f.type];
   const s = (fp.stairs ?? []).find((x) => x.id === id);
   if (s) return STAIRS_LABELS[s.type];
   if (fp.lineSegments.some((sg) => sg.id === id)) return "Wall segment";
@@ -913,7 +914,7 @@ export function bboxForEntity(
     return { minX: l.x, maxX: l.x, minZ: l.z, maxZ: l.z };
 
   const o = (fp.outdoorObjects ?? []).find((o) => o.id === id);
-  if (o) return { minX: o.x, maxX: o.x, minZ: o.z, maxZ: o.z };
+  if (o) return outdoorBounds(o);
 
   const ann = (fp.annotations ?? []).find((a) => a.id === id);
   if (ann) return { minX: ann.x, maxX: ann.x, minZ: ann.z, maxZ: ann.z };
@@ -1093,7 +1094,6 @@ export function drawStairIcon(
   }
 }
 
-// lib/helpers.ts
 export function getFloorContentBounds(
   state: FloorPlanState,
 ): { minX: number; maxX: number; minZ: number; maxZ: number } | null {
@@ -1117,8 +1117,9 @@ export function getFloorContentBounds(
     zs.push(f.z);
   });
   state.outdoorObjects.forEach((o) => {
-    xs.push(o.x);
-    zs.push(o.z);
+    const bounds = outdoorBounds(o);
+    xs.push(bounds.minX, bounds.maxX);
+    zs.push(bounds.minZ, bounds.maxZ);
   });
   state.lights.forEach((l) => {
     // wall/segment-anchored lights don't carry x/z directly — skip, they're bounded by their wall anyway

@@ -71,6 +71,8 @@ export function insertNodeIntoShapesOnSplit(
     });
 }
 
+import { InspectionWall, type InspectionMode } from '../mesh/inspection-wall'
+
 function LineWalls3DImpl({
     fp, wallRoughness = 0.85, floorMaterial = 'wood', doorStyle = 'natural', closedShapes, wallColor = '#FFFFFF',
     wallMaterial = 'paint',
@@ -79,6 +81,7 @@ function LineWalls3DImpl({
     opacity = 1,
     transparent = false,
     cutoutDrawInProgress = false,
+    inspection = 'solid',
 }: {
     fp: FloorPlanState; wallRoughness?: number; floorMaterial?: string; doorStyle?: string; closedShapes?: ClosedShape[]; wallColor?: string;
     wallMaterial?: WallMaterial;
@@ -88,6 +91,7 @@ function LineWalls3DImpl({
     opacity?: number
     transparent?: boolean
     cutoutDrawInProgress?: boolean
+    inspection?: InspectionMode
 }) {
     const H = fp.roomHeight
     const T = 0.15
@@ -210,6 +214,13 @@ function LineWalls3DImpl({
                     }
 
                     const pieceKey = `${seg.id}_${i}`
+                    if (inspection !== 'solid' && (seg.wallType ?? 'solid') === 'solid') {
+                        if (inspection === 'xray' || (shapeFacingA && shapeFacingB)) {
+                            panels.push(<InspectionWall key={pieceKey} mode={inspection} x={mcx} z={mcz}
+                                length={len} height={seg.height ?? H} depth={seg.thickness ?? T} rotation={-angle} />)
+                        }
+                        continue
+                    }
 
                     const overrideA =
                         shapeFacingA?.wallOverrides?.[pieceKey] as WallSideOverride
@@ -358,7 +369,7 @@ function LineWalls3DImpl({
                                                 -angle,
                                                 0,
                                             ]}
-                                            {...handlers}
+                                            userData={{ workspaceId: seg.id }} {...handlers}
                                             visible={false}
                                         >
                                             <boxGeometry
@@ -391,7 +402,7 @@ function LineWalls3DImpl({
                                         0,
                                     ]}
                                 >
-                                    <group {...handlers}>
+                                    <group userData={{ workspaceId: seg.id }} {...handlers}>
                                         <Railing3D
                                             from={[
                                                 -len / 2,
@@ -467,7 +478,7 @@ function LineWalls3DImpl({
                                         ]}
                                         castShadow
                                         receiveShadow
-                                        {...handlers}
+                                        userData={{ workspaceId: seg.id }} {...handlers}
                                     >
                                         <boxGeometry
                                             args={[
@@ -609,7 +620,7 @@ function LineWalls3DImpl({
                                             ]}
                                             castShadow
                                             receiveShadow
-                                            {...handlers}
+                                            userData={{ workspaceId: seg.id }} {...handlers}
                                         >
                                             <boxGeometry
                                                 args={[
@@ -776,7 +787,7 @@ function LineWalls3DImpl({
                                                 rotation={[0, -angle, 0]}
                                                 castShadow
                                                 receiveShadow
-                                                {...handlers}
+                                                userData={{ workspaceId: seg.id }} {...handlers}
                                             >
                                                 <boxGeometry args={[op.width, effHeaderH, segT]} />
                                                 <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
@@ -801,7 +812,7 @@ function LineWalls3DImpl({
                                             rotation={[0, -angle, 0]}
                                             castShadow
                                             receiveShadow
-                                            {...handlers}
+                                            userData={{ workspaceId: seg.id }} {...handlers}
                                         >
                                             <boxGeometry args={[op.width, openingBottom, segT]} />
                                             <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
@@ -823,52 +834,54 @@ function LineWalls3DImpl({
                                         op.height / 2
 
                                     panels.push(
-                                        <WindowVariant3D
-                                            key={`${seg.id}_${i}_w${si}`}
-                                            op={op}
-                                            angle={angle}
-                                            basePos={[
-                                                ox,
-                                                glazingCenterY,
-                                                oz,
-                                            ]}
-                                            interactive={
-                                                interactive
-                                            }
-                                            onToggleOpen={
-                                                onToggleDoorOpen
-                                                    ? () =>
-                                                        onToggleDoorOpen(
-                                                            op.id
-                                                        )
-                                                    : undefined
-                                            }
-                                        />
+                                        <group key={`${seg.id}_${i}_w${si}`} userData={{ workspaceId: op.id }}>
+                                            <WindowVariant3D
+                                                op={op}
+                                                angle={angle}
+                                                basePos={[
+                                                    ox,
+                                                    glazingCenterY,
+                                                    oz,
+                                                ]}
+                                                interactive={
+                                                    interactive
+                                                }
+                                                onToggleOpen={
+                                                    onToggleDoorOpen
+                                                        ? () =>
+                                                            onToggleDoorOpen(
+                                                                op.id
+                                                            )
+                                                        : undefined
+                                                }
+                                            />
+                                        </group>
                                     )
                                 } else if (
                                     op.type === 'door'
                                 ) {
                                     panels.push(
-                                        <DoorVariant3D
-                                            key={`${seg.id}_${i}_d${si}`}
-                                            op={op}
-                                            angle={angle}
-                                            basePos={[
-                                                ox,
-                                                openingBottom +
-                                                op.height / 2,
-                                                oz,
-                                            ]}
-                                            doorStyle={
-                                                doorStyle
-                                            }
-                                            interactive={
-                                                interactive
-                                            }
-                                            onToggleOpen={
-                                                onToggleDoorOpen
-                                            }
-                                        />
+                                        <group key={`${seg.id}_${i}_d${si}`} userData={{ workspaceId: op.id }}>
+                                            <DoorVariant3D
+                                                op={op}
+                                                angle={angle}
+                                                basePos={[
+                                                    ox,
+                                                    openingBottom +
+                                                    op.height / 2,
+                                                    oz,
+                                                ]}
+                                                doorStyle={
+                                                    doorStyle
+                                                }
+                                                interactive={
+                                                    interactive
+                                                }
+                                                onToggleOpen={
+                                                    onToggleDoorOpen
+                                                }
+                                            />
+                                        </group>
                                     )
                                 } else if (op.type === 'railing') {
                                     panels.push(
@@ -877,7 +890,7 @@ function LineWalls3DImpl({
                                             position={[ox, 0, oz]}
                                             rotation={[0, -angle, 0]}
                                         >
-                                            <group {...handlers}>
+                                            <group userData={{ workspaceId: op.id }} {...handlers}>
                                                 <Railing3D
                                                     from={[-op.width / 2, 0, 0]}
                                                     to={[op.width / 2, 0, 0]}
@@ -989,7 +1002,7 @@ function LineWalls3DImpl({
                 const matchedSeg = (fp.lineSegments ?? []).find(s =>
                     s.nodeIds.length === nodeIds.length && s.nodeIds.every(id => nodeIdSet.has(id))
                 )
-                const floorRoomId = matchedSeg?.id ?? matchedShape?.id ?? null
+                const floorRoomId = matchedShape?.id ?? matchedSeg?.id ?? ('unconfigured::' + [...nodeIds].sort().join(','))
                 const isFloorSelected = interactive && !!floorRoomId && selectedId === floorRoomId
 
                 const holesForThisFloor = derivedPolygons
@@ -1022,7 +1035,7 @@ function LineWalls3DImpl({
                             transparent={transparent}
                             holes={holePointArrays}
                         />
-                        <Text position={[centroidX, 0.05, centroidZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.35} color="#6B5B4E" anchorX="center" anchorY="middle" outlineWidth={0.01} outlineColor="#FFFFFF" fillOpacity={opacity}>
+                        <Text userData={{ workspaceIgnorePicking: true }} position={[centroidX, 0.05, centroidZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.35} color="#6B5B4E" anchorX="center" anchorY="middle" outlineWidth={0.01} outlineColor="#FFFFFF" fillOpacity={opacity}>
                             {shapeLabel}
                         </Text>
                     </React.Fragment>
@@ -1040,6 +1053,7 @@ function LineWalls3DImpl({
                 return (
                     <group
                         key={d.id}
+                        userData={{ workspaceId: d.id }}
                         onClick={(e: any) => {
                             if (!interactive) return
                             e.stopPropagation()
@@ -1084,7 +1098,7 @@ function FloorPiece({
             <mesh
                 rotation={[-Math.PI / 2, 0, 0]}
                 position={[0, 0.006, 0]}
-                userData={{ walkSurface: true }}
+                userData={{ walkSurface: true, workspaceId: roomId }}
                 receiveShadow
                 onClick={(e: any) => {
                     if (!clickable) return

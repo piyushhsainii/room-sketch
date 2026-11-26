@@ -1,95 +1,433 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { authorize, type McpPrincipal } from './auth';
-import { furnitureCatalog, materialCatalog } from './catalog';
+import { catalogKinds, catalogSearchEnabled, cursorSchema, filtersSchema, getCatalogItem, legacyCatalogSearch, searchCatalog, surfaceDomains } from './catalog-search';
+import { buildFurnitureGlb, CUSTOM_ASSETS, MAX_MODEL_PARTS, modelBounds } from '@/components/workspace/lib/custom-furniture';
+import { completeBatchDesign, designBriefSchema, requestTextSchema, validateFinishes } from './design-completion';
 import { applyOperations, summarize, validateDocument } from './document';
-import { publicError } from './errors';
+import { DESIGN_GUIDANCE, GUIDANCE_TOPICS, WORKSPACE_BRIEF } from './design-guidance';
+import { inspectRequirements, requestedRequirementsSchema } from './design-requirements';
+import { McpToolError } from './errors';
+import { toolFailure, toolResult, toolOutputSchema } from './tool-response';
+import { stageDesignPreview } from './stage-preview';
 import { renderPreview } from './preview';
-import { operationsSchema, projectIdSchema, requestIdSchema, revisionSchema } from './schemas';
+import { furnitureModelSchema, operationNames, operationsSchema, projectIdSchema, requestIdSchema, revisionSchema } from './schemas';
 import { payloadHash, planError, ProjectService } from './service';
+import { autoRebaseEnabled, historyEnabled, rebaseOverlap } from './revisions';
+import { signPreview, verifyPreview } from './preview-receipt';
+import { parseDocument } from './document-schema';
+import { checkRoute } from './routes';
+import { guardLayout } from './layout-guard';
+import { customObjectsEnabled } from './custom-object-spec';
+import { inspectionToolsEnabled, registerInspectionTools } from './inspection-tools';
+import { registerRasterPreviewTool, rasterPreviewEnabled } from './raster-preview';
+import { verifyDesign } from './verification';
+import { exportJobsEnabled, registerExportTools } from './export-jobs';
+import { archetypes, archetypesEnabled, archetypeBrief, createRoomOperations, furnishingOperations, getArchetype, roomTarget,
+  styleOperations, terraceOperations } from './archetypes';
+import { ROOM_MOODS, roomRgbEnabled } from '@/components/workspace/lib/rgb-lighting';
+import { registerCustomObjectTools, resolveApprovedObjectPlacements } from './custom-object-tools';
+import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
+import { recordCatalogGaps } from './catalog-gaps';
 
-export const INSTRUCTIONS = `RoomSketch edits real saved projects. Read get_capabilities and get_project first. Use metres, X/Z floor coordinates, degrees for furniture rotation. Use returned IDs, never invent catalog IDs. Preview batches before applying. Every write requires a UUID request_id; retry identical arguments with the same ID. On revision_conflict read again and replan. Never publish or share implicitly. Browser tabs require reload and may have unsaved edits. Only advertised operations are supported; custom GLB upload/generation is not implemented.`;
+export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
+const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
+const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
 export function createServer(principal: McpPrincipal, origin: string) {
-  const server = new McpServer({ name: 'roomsketch', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions: INSTRUCTIONS });
   const service = new ProjectService(principal);
+  registerInspectionTools(server, service);
+  registerRasterPreviewTool(server, service, (projectId, operations) => resolveApprovedObjectPlacements(projectId, principal, operations));
+  registerCustomObjectTools(server, principal, origin);
+  registerExportTools(server, service, principal, origin);
   const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
-  const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], structuredContent: { result: value } });
   const safe = <T,>(fn: (input: T) => Promise<unknown>) => async (input: T) => {
-    try { return result(await fn(input)); }
-    catch (error) { return { ...result({ error: publicError(planError(error)) }), isError: true }; }
+    try { return toolResult(await fn(input)); }
+    catch (error) { return toolFailure(planError(error)); }
   };
   const link = (id: string) => `${origin}/projects/${encodeURIComponent(id)}`;
+  const briefFields = { design_brief: designBriefSchema.optional(), request_text: requestTextSchema.optional(),
+    requested_requirements: requestedRequirementsSchema.optional().describe('List each requested object, finish, and effect, retaining its qualifiers. Include the original request_text too.') };
+  async function conflict(projectId: string, base: string | null, project: Awaited<ReturnType<ProjectService['get']>>, overlap?: string[] | null) {
+    const changes = await service.changesSince(projectId, base, project.document.revision);
+    return new McpToolError('revision_conflict', 'The saved project changed. Nothing was saved and no receipt was recorded.', {
+      base_revision: base, current_revision: project.document.revision, current_updated_at: project.updated_at,
+      last_modified_by: project.last_modified_by, changes_since_base: changes, retryable: true,
+      ...(overlap && { overlapping_ids: overlap }),
+      next_steps: ['Call get_changes_since and get_project.', 'Rebuild and preview against the latest revision with a new request_id.'],
+    });
+  }
 
-  server.registerTool('get_capabilities', { description: 'Read supported operations, units, limitations, and current account entitlements.', inputSchema: {}, annotations: read }, safe(async () => {
+  server.registerTool('get_capabilities', { description: 'Read supported operations, units, limitations, and current account entitlements.', inputSchema: {}, outputSchema: toolOutputSchema, annotations: read }, safe(async () => {
     authorize(principal, 'projects:read');
     const plan = await service.plan();
-    return { version: '0.1.0', units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
+    return { version: '0.3.0', units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
-      project_ids: principal.projectIds, operations: ['add_room', 'update_room', 'add_opening', 'place_furniture',
-        'move_furniture', 'set_room_material', 'remove_entity', 'add_floor'], max_batch_operations: 100,
-      limitations: ['Rectangular room edits only; existing polygon geometry is preserved.',
+      features: { revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
+        scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
+        custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
+        polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true,
+        preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false' },
+      project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
+      guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
+      custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
+      limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Room overlaps are warnings; no architectural-code certification or automatic shared-wall repair.',
         'Preview is schematic SVG; furniture footprints are approximate.',
-        'Reload open editor tabs after remote edits. Unsaved browser edits are not synchronized.',
-        'No custom GLB generation, publication, 3D rendering, or export jobs in this release.'] };
+        'Editor tabs can review remote revisions while preserving local drafts.',
+        'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes, scene rendering and publication are outside the MCP API.'] };
   }));
-  server.registerTool('list_projects', { description: 'List only projects owned by this account and permitted by this token.',
-    inputSchema: { offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(50).default(20) }, annotations: read },
-    safe(async ({ offset, limit }) => service.list(offset, limit)));
-  server.registerTool('get_project', { description: 'Read latest revision and room/opening/furniture IDs. Filter to a floor to reduce context.',
-    inputSchema: { project_id: projectIdSchema, floor_id: z.string().max(100).optional() }, annotations: read }, safe(async ({ project_id, floor_id }) => {
-      const project = await service.get(project_id), summary = summarize(project.document);
-      if (floor_id) summary.floors = summary.floors.filter(floor => floor.id === floor_id);
-      return { project_id, name: project.name, editor_url: link(project_id), ...summary };
+  server.registerTool('get_design_guidance', { description: 'Get practical guidance on layout and choosing objects, surfaces, textures, and lights for any workspace. Omit topic for the complete guide.',
+    inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic }) => {
+      authorize(principal, 'projects:read');
+      return topic ? { [topic]: DESIGN_GUIDANCE[topic] } : DESIGN_GUIDANCE;
     }));
-  server.registerTool('create_project', { description: 'Create a blank editable project. Requires write scope and account-wide project access; respects plan project limits.',
-    inputSchema: { name: z.string().trim().min(1).max(120), request_id: requestIdSchema }, annotations: { ...write, destructiveHint: false } },
-    safe(async ({ name, request_id }) => { const saved = await service.create(name, request_id); return { ...saved, editor_url: link(saved.project_id) }; }));
-  server.registerTool('search_catalog', { description: 'Find supported furniture asset IDs and material IDs with dimensions or allowed domains. Only use returned IDs.',
-    inputSchema: { kind: z.enum(['furniture', 'materials']), query: z.string().max(100).default(''),
-      offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(50).default(20) }, annotations: read },
-    safe(async ({ kind, query, offset, limit }) => {
+  server.registerTool('list_projects', { description: 'List projects owned by this account and permitted by the current credential.',
+    inputSchema: { offset: z.number().int().min(0).max(1_000_000).default(0),
+      cursor: z.number().int().min(0).max(1_000_000).optional(), limit: z.number().int().min(1).max(50).default(20) }, outputSchema: toolOutputSchema, annotations: read },
+    safe(async ({ offset, limit, cursor }) => service.list(cursor ?? offset, limit)));
+  server.registerTool('get_project', { description: 'Read the latest revision, rooms, openings, furnishings, lights, signs, and outdoor objects. Filter to a floor to reduce context.',
+    inputSchema: { project_id: projectIdSchema, floor_id: z.string().max(100).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, floor_id }) => {
+      const project = await service.get(project_id), summary = summarize(project.document);
+      if (floor_id && !summary.floors.some(floor => floor.id === floor_id)) throw new McpToolError('not_found', 'Floor not found.');
+      if (floor_id) summary.floors = summary.floors.filter(floor => floor.id === floor_id);
+      return { project_id, name: project.name, editor_url: link(project_id), ...summary,
+        updated_at: project.updated_at ?? null, last_modified_by: project.last_modified_by ?? null };
+    }));
+  if (historyEnabled()) {
+    const projectField = { project_id: projectIdSchema };
+    const revisionFields = { ...projectField, revision: revisionSchema };
+    const restoreFields = { ...projectField, base_revision: revisionSchema, request_id: requestIdSchema };
+    server.registerTool('list_revisions', { description: 'List saved project revisions, newest first. Pass next as cursor for older history.',
+      inputSchema: { ...projectField, cursor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+        limit: z.number().int().min(1).max(20).default(10) }, outputSchema: toolOutputSchema, annotations: read },
+    safe(async ({ project_id, cursor, limit }) => service.history(project_id, limit, cursor)));
+    server.registerTool('get_revision', { description: 'Read the metadata and entity diff for a saved revision.',
+      inputSchema: revisionFields, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, revision }) => {
+      const row = await service.revision(project_id, revision);
+      if (!row) throw new McpToolError('not_found', 'Revision not found or not authorized.');
+      return row;
+    }));
+    server.registerTool('get_changes_since', { description: 'Read bounded changes from a known base revision through the latest saved revision. Use after a conflict.',
+      inputSchema: revisionFields, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, revision }) => {
+      const { document } = await service.get(project_id);
+      return { base_revision: revision, current_revision: document.revision,
+        changes_since_base: await service.changesSince(project_id, revision, document.revision) };
+    }));
+    server.registerTool('restore_revision', { description: 'Restore a historical snapshot as a new revision. Confirm with the user and pass the current base revision.',
+      inputSchema: { ...restoreFields, revision: revisionSchema }, annotations: write },
+    safe(async ({ project_id, base_revision, request_id, revision }) => service.restore(project_id, request_id, base_revision, { revision })));
+    server.registerTool('undo_last_agent_change', { description: 'Undo the latest agent write if it is still the newest revision and its parent is available.',
+      inputSchema: restoreFields, annotations: write },
+    safe(async ({ project_id, base_revision, request_id }) => service.restore(project_id, request_id, base_revision)));
+  }
+  const nameField = z.string().trim().min(1).max(120);
+  server.registerTool('create_project', { description: 'Create an editable project with an optional room template. Requires account-wide write access.',
+    inputSchema: { name: nameField, request_id: requestIdSchema, template: templates.optional() }, annotations: { ...write, destructiveHint: false } },
+    safe(async ({ name, request_id, template }) => {
+      if (template && !projectToolsEnabled()) throw new McpToolError('unavailable', 'Project templates are disabled.');
+      const saved = await service.create(name, request_id, template ? {
+        identity: { template }, prepare: async document => {
+          const choice = getArchetype(template);
+          const plan = await service.plan();
+          const fullMaterials = plan.features.has('fullMaterials');
+          const operations = createRoomOperations(choice, document.projectFloorPlan.activeFloorId,
+            { x: 0, z: 0, width: choice.min_width, depth: choice.min_depth }, fullMaterials);
+          const { preview } = stageDesignPreview({ name, document }, operations, fullMaterials, { designBrief: archetypeBrief(choice) });
+          return preview.document;
+        },
+      } : undefined);
+      return { ...saved, editor_url: link(saved.project_id) };
+    }));
+  if (projectToolsEnabled()) {
+    server.registerTool('duplicate_project', { description: 'Create a private copy of a saved project with a new project ID. Requires account-wide write access.',
+      inputSchema: { project_id: projectIdSchema, name: nameField, request_id: requestIdSchema }, annotations: { ...write, destructiveHint: false } },
+    safe(async ({ project_id, name, request_id }) => {
+      authorize(principal, 'projects:read', project_id);
+      const saved = await service.create(name, request_id, { identity: { source_project: project_id },
+        prepare: async () => (await service.get(project_id)).document });
+      return { ...saved, editor_url: link(saved.project_id) };
+    }));
+    server.registerTool('rename_project', { description: 'Change the name of an owned project.',
+      inputSchema: { project_id: projectIdSchema, name: nameField }, annotations: { ...write, destructiveHint: false } },
+    safe(async ({ project_id, name }) => service.updateMetadata(project_id, { name })));
+    server.registerTool('archive_project', { description: 'Hide an owned project from the active dashboard. Set archived false to return it.',
+      inputSchema: { project_id: projectIdSchema, archived: z.boolean().default(true) }, annotations: write },
+    safe(async ({ project_id, archived }) => service.updateMetadata(project_id, { archived })));
+  }
+  const enhancedCatalog = catalogSearchEnabled();
+  const catalogLimit = z.number().int().min(1).max(50).default(20);
+  const catalogQuery = z.string().max(100).default('').describe('Name, alias or usage terms, for example gaming system, leather rug or task light.');
+  server.registerTool('search_catalog', { description: 'Find supported objects, surfaces, openings and lights before choosing IDs for an operation. Use domain to filter materials. Only use returned IDs.',
+    inputSchema: { kind: enhancedCatalog ? z.enum(catalogKinds).optional() : z.enum(catalogKinds), query: catalogQuery,
+      domain: (enhancedCatalog ? z.enum(surfaceDomains) : z.enum(['floor', 'wall', 'door'])).optional().describe('Surface filter for materials.'),
+      offset: z.number().int().min(0).default(0), limit: catalogLimit,
+      ...(enhancedCatalog ? { filters: filtersSchema.optional(), cursor: cursorSchema.optional() } : {}) }, outputSchema: toolOutputSchema, annotations: read },
+    safe(async ({ kind, query, domain, offset, limit, filters, cursor }) => {
       authorize(principal, 'projects:read');
       const plan = await service.plan();
-      const entries = kind === 'furniture' ? furnitureCatalog() : materialCatalog(plan.features.has('fullMaterials'));
-      const matches = entries.filter(entry => JSON.stringify(entry).toLowerCase().includes(query.toLowerCase()));
-      return { entries: matches.slice(offset, offset + limit), next_offset: matches.length > offset + limit ? offset + limit : null };
+      const fullMaterials = plan.features.has('fullMaterials');
+      return enhancedCatalog ? searchCatalog({ kind, query, domain, filters, cursor, offset, limit }, fullMaterials)
+        : legacyCatalogSearch(kind ?? 'furniture', query, domain, offset, limit, fullMaterials);
     }));
-  server.registerTool('preview_changes', { description: 'Validate a batch without saving. refs name newly created entities and may be used by later operations in this batch. Preview IDs are provisional.',
-    inputSchema: { project_id: projectIdSchema, operations: operationsSchema }, annotations: read }, safe(async ({ project_id, operations }) => {
-      const project = await service.get(project_id), plan = await service.plan();
-      const preview = applyOperations(project.document, operations, plan.features.has('fullMaterials'));
-      return { base_revision: project.document.revision, refs: preview.refs, changes: preview.changes,
-        diagnostics: preview.diagnostics, proposed: summarize(preview.document) };
+  if (enhancedCatalog) {
+    server.registerTool('get_catalog_item', { description: 'Read dimensions, aliases, finishes and placement guidance for a known catalog ID. Use search_catalog when the ID is unknown.',
+      inputSchema: { id: z.string().trim().min(1).max(100), kind: z.enum(catalogKinds).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ id, kind }) => {
+      authorize(principal, 'projects:read');
+      const item = getCatalogItem(id, kind, (await service.plan()).features.has('fullMaterials'));
+      if (!item) throw new McpToolError('not_found', 'The item is unavailable. Use search_catalog to find an accessible alternative.');
+      return { item };
     }));
-  server.registerTool('apply_changes', { description: 'Atomically apply a validated batch to a saved project at base_revision. Use preview_changes first. Retries must reuse request_id and identical arguments. Removes can be destructive.',
-    inputSchema: { project_id: projectIdSchema, base_revision: revisionSchema, request_id: requestIdSchema, operations: operationsSchema }, annotations: write },
-    safe(async ({ project_id, base_revision, request_id, operations }) => {
+    server.registerTool('list_materials', { description: 'List plan-accessible finishes for a surface with texture-repeat scale. Ceiling entries expose color swatches. Use search_catalog for a name or alias.',
+      inputSchema: { domain: z.enum(surfaceDomains), style: z.string().trim().min(1).max(60).optional(),
+        limit: catalogLimit, cursor: cursorSchema.optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ domain, style, limit, cursor }) => {
+      authorize(principal, 'projects:read');
+      return searchCatalog({ kind: 'materials', query: '', domain, filters: style ? { style } : undefined, limit, cursor },
+        (await service.plan()).features.has('fullMaterials'));
+    }));
+  }
+  server.registerTool('generate_furniture_glb', {
+    description: 'Generate a standalone GLB from a resizable preset or a custom_model assembly. Returns base64-encoded glTF 2.0 binary. Use place_furniture with the same inputs to add the editable object to a project.',
+    inputSchema: furnitureModelSchema, outputSchema: toolOutputSchema, annotations: read,
+  }, safe(async ({ asset_id, width, depth, height, finish_palette, model_parts }) => {
+    authorize(principal, 'projects:read');
+    if (model_parts && asset_id !== 'custom_model') throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
+    const size = model_parts ? modelBounds(model_parts).size : CUSTOM_ASSETS[asset_id].size;
+    const dimensions: [number, number, number] = [width ?? size[0], height ?? size[1], depth ?? size[2]];
+    const data = buildFurnitureGlb(asset_id, dimensions, finish_palette, model_parts);
+    return { filename: `${asset_id}.glb`, mime_type: 'model/gltf-binary', encoding: 'base64',
+      width: dimensions[0], height: dimensions[1], depth: dimensions[2], data: Buffer.from(data).toString('base64') };
+  }));
+  const previewInput = { project_id: projectIdSchema, operations: operationsSchema, ...briefFields };
+  const previewBatchData = async (input: z.output<z.ZodObject<typeof previewInput>>, previewFloor?: string) => {
+    const { project_id, operations, design_brief, request_text, requested_requirements } = input;
+    const project = await service.get(project_id), plan = await service.plan();
+    const fullMaterials = plan.features.has('fullMaterials');
+    const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
+    const { preview, completion } = stageDesignPreview(project, resolved, fullMaterials,
+      { designBrief: design_brief, requestText: request_text });
+    const layout = guardLayout(project.document, preview.document);
+    const requirements = inspectRequirements(preview.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && preview.refs[item.room_id] || item.room_id, floor_id: item.floor_id && preview.refs[item.floor_id] || item.floor_id })));
+    const proposal_hash = payloadHash(preview.document);
+    const floorId = previewFloor ? preview.refs[previewFloor] ?? previewFloor : preview.document.projectFloorPlan.activeFloorId;
+    const svg = renderPreview(preview.document, floorId, true);
+    const schematic_preview = Buffer.byteLength(svg) <= 32_768 ? { floor_id: floorId, mime_type: 'image/svg+xml', svg }
+      : { floor_id: floorId, tool: 'render_preview', reason: 'SVG exceeds the inline preview budget.' };
+    return { base_revision: project.document.revision, proposal_hash, schematic_preview, refs: preview.refs,
+      changes: [...preview.changes, ...(completion?.changes ?? [])],
+      diagnostics: [...preview.diagnostics, ...(completion?.diagnostics ?? [])], proposed: summarize(preview.document),
+      requirements, verification: verifyDesign(preview.document, requirements), layout,
+      preview_token: signPreview({ actor: principal.userId, input, document: project.document,
+        name: project.name, fullMaterials, resolved, proposal_hash, contract: '0.3.0' }),
+      ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) };
+  };
+  server.registerTool('compare_designs', {
+    description: 'Preview two or three alternative batches against one saved revision and the same brief. Review requirements, layout metrics, and schematic previews before choosing a proposal to apply.',
+    inputSchema: { project_id: projectIdSchema, ...briefFields, floor_id: z.string().max(100).optional(),
+      alternatives: z.array(z.object({ label: z.string().min(1).max(80), operations: operationsSchema }).strict()).min(2).max(3) },
+    outputSchema: toolOutputSchema, annotations: read,
+  }, safe(async ({ project_id, alternatives, floor_id, ...brief }) => {
+    const source = await service.get(project_id);
+    const choices = [];
+    for (const candidate of alternatives) {
+      try {
+        const proposal = await previewBatchData({ project_id, operations: candidate.operations, ...brief }, floor_id);
+        if (proposal.base_revision !== source.document.revision) throw new McpToolError('revision_conflict', 'Project changed during comparison. Compare again.');
+        choices.push({ label: candidate.label, applicable: true, base_revision: proposal.base_revision,
+          preview_token: proposal.preview_token, proposal_hash: proposal.proposal_hash, refs: proposal.refs,
+          schematic_preview: proposal.schematic_preview, requirements: proposal.requirements, verification: proposal.verification,
+          floors: proposal.proposed.floors.map(floor => ({ id: floor.id, rooms: floor.rooms.length, furniture: floor.furniture.length })),
+          changes: proposal.changes, diagnostics: proposal.diagnostics });
+      } catch (error) {
+        if (error instanceof McpToolError && error.code === 'revision_conflict') throw error;
+        choices.push({ label: candidate.label, applicable: false, error: planError(error) instanceof McpToolError
+          ? { code: (error as McpToolError).code, message: (error as Error).message, details: (error as McpToolError).details }
+          : { code: 'invalid_proposal', message: 'Could not preview this alternative.' } });
+      }
+    }
+    return { project_id, base_revision: source.document.revision, alternatives: choices,
+      next_steps: ['Render the selected operations with render_preview or preview_changes.', 'Apply the selected operations and identical brief with its preview_token.'] };
+  }));
+  server.registerTool('check_routes', {
+    description: 'Analyze whether two points on a floor are connected by a clear route using a bounded sampled grid. Pass draft operations and base_revision to inspect a proposal.',
+    inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100),
+      from: z.object({ x: z.number().min(-1000).max(1000), z: z.number().min(-1000).max(1000) }),
+      to: z.object({ x: z.number().min(-1000).max(1000), z: z.number().min(-1000).max(1000) }),
+      clearance: z.number().min(.4).max(2).default(.8), operations: operationsSchema.optional(), base_revision: revisionSchema.optional(), ...briefFields },
+    outputSchema: toolOutputSchema, annotations: read,
+  }, safe(async ({ project_id, floor_id, from, to, clearance, operations, base_revision, design_brief, request_text }) => {
+    const project = await service.get(project_id);
+    if (operations && base_revision === undefined) throw new McpToolError('invalid_input', 'Draft route analysis requires base_revision.');
+    if (base_revision !== undefined && base_revision !== project.document.revision) throw await conflict(project_id, base_revision, project);
+    const staged = operations && stageDesignPreview(project, await resolveApprovedObjectPlacements(project_id, principal, operations),
+      (await service.plan()).features.has('fullMaterials'), { designBrief: design_brief, requestText: request_text }).preview;
+    const document = staged ? staged.document : project.document;
+    const floor = document.projectFloorPlan.floors.find(item => item.id === (staged?.refs[floor_id] ?? floor_id));
+    if (!floor) throw new McpToolError('not_found', 'Floor not found.');
+    return { revision: project.document.revision, snapshot: operations ? 'draft' : 'saved', floor_id: floor.id, ...checkRoute(floor.state, from, to, clearance) };
+  }));
+  const previewBatch = safe((input: z.output<z.ZodObject<typeof previewInput>>) => previewBatchData(input));
+  server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
+    inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
+  const applyInput = { ...previewInput, base_revision: revisionSchema, request_id: requestIdSchema,
+    preview_token: z.string().max(2048).optional(),
+    rebase: z.boolean().optional().describe('Set false to require the exact preview revision.') };
+  const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text, requested_requirements }: z.output<z.ZodObject<typeof applyInput>>) => {
       authorize(principal, 'projects:write', project_id);
-      const hash = payloadHash({ tool: 'apply_changes', project_id, base_revision, operations });
+      const hash = payloadHash({ tool: 'apply_changes', project_id, base_revision, operations,
+        ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) });
       const receipt = await service.receipt(request_id, hash);
       if (receipt) return { ...receipt, editor_url: link(project_id), replayed: true };
-      const project = await service.get(project_id), plan = await service.plan();
-      const changed = applyOperations(project.document, operations, plan.features.has('fullMaterials'));
-      const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: base_revision,
-        document: changed.document, result: { refs: changed.refs, changes: changed.changes, diagnostics: changed.diagnostics } });
+      const project = await service.get(project_id);
+      if (!preview_token && process.env.MCP_REQUIRE_PREVIEW !== 'false') throw new McpToolError('preview_required', 'Preview this proposal and pass preview_token.');
+      const current = project.document.revision;
+      const rebased = base_revision !== current;
+      if (rebased) {
+        const replay = await service.receipt(request_id, hash);
+        if (replay) return { ...replay, editor_url: link(project_id), replayed: true };
+        const changes = await service.changesSince(project_id, base_revision, current);
+        const overlap = rebaseOverlap(operations, changes);
+        if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || !overlap || overlap.length) {
+          const error = await conflict(project_id, base_revision, project, overlap);
+          const relevant = changes.entities.find(change => operations.some(operation =>
+            'id' in operation && 'floor_id' in operation && operation.id === change.id && operation.floor_id === change.floor_id));
+          if (relevant && error.details && typeof error.details === 'object') {
+            Object.assign(error.details, { stale_hint: `Entity ${relevant.id} was ${relevant.action} since the preview. Read the latest saved state before editing it.` });
+          }
+          throw error;
+        }
+      }
+      const plan = await service.plan();
+      const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
+      const { preview: changed, completion } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
+        { designBrief: design_brief, requestText: request_text });
+      if (preview_token) verifyPreview(preview_token, { actor: principal.userId,
+        input: { project_id, operations, ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) },
+        document: project.document, name: project.name, fullMaterials: plan.features.has('fullMaterials'),
+        resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
+      if (rebased && completion) throw await conflict(project_id, base_revision, project);
+      guardLayout(project.document, changed.document);
+      const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id, floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id })));
+      const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
+        document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? [])],
+          diagnostics: [...changed.diagnostics, ...(completion?.diagnostics ?? [])],
+          requirements, ...(rasterPreviewEnabled() && { verification: verifyDesign(changed.document, requirements) }),
+          ...(rebased && { rebased: true, from_revision: base_revision, to_revision: current }),
+          ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) } }).catch(async error => {
+        if (!(error instanceof McpToolError) || error.code !== 'revision_conflict') throw error;
+        throw await conflict(project_id, base_revision, await service.get(project_id));
+      });
+      await recordCatalogGaps(principal, { projectId: project_id, revision: saved.revision,
+        archetype: changed.document.projectFloorPlan.styleProfile?.buildingType ?? 'general', requirements });
       return { ...saved, editor_url: link(project_id) };
+    };
+  const applyBatch = safe(applyBatchData);
+  server.registerTool('apply_changes', { description: 'Apply a validated revision and return completion skips with reasons. Always include the previewed design_brief on new builds with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion uses the same defaults as preview. Retries must reuse request_id and identical arguments. Removes can be destructive.',
+    inputSchema: applyInput, outputSchema: toolOutputSchema, annotations: write }, applyBatch);
+  if (roomRgbEnabled()) {
+    server.registerTool('set_lighting_mood', { description: 'Apply a preset to shelf strips in one room. Preview with dry_run first. A write requires base_revision and request_id. Add strips with add_light before using this tool.',
+      inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100), room_id: z.string().min(1).max(100), mood: z.enum(ROOM_MOODS),
+        dry_run: z.boolean().default(true), base_revision: revisionSchema.optional(), request_id: requestIdSchema.optional(), preview_token: z.string().max(2048).optional() }, annotations: write },
+      async ({ project_id, floor_id, room_id, mood, dry_run, base_revision, request_id, preview_token }) => {
+        const operations = [{ op: 'set_lighting_mood' as const, floor_id, room_id, mood }];
+        if (dry_run) return previewBatch({ project_id, operations });
+        if (base_revision === undefined || !request_id) return toolFailure(new McpToolError('invalid_input',
+          'Provide the base_revision from the dry run and a request_id to save.'));
+        return applyBatch({ project_id, operations, base_revision, request_id, preview_token, rebase: false });
+      });
+  }
+  if (archetypesEnabled()) {
+    const archetype_id = z.string().min(1).max(40);
+    const floor_id = z.string().min(1).max(100);
+    const room_id = floor_id;
+    const intent = { project_id: projectIdSchema, floor_id, dry_run: z.boolean().default(true),
+      base_revision: revisionSchema.optional(), request_id: requestIdSchema.optional(), preview_token: z.string().max(2048).optional() };
+    type IntentInput = z.output<z.ZodObject<typeof intent>>;
+    const execute = async (input: IntentInput, args: Omit<z.output<z.ZodObject<typeof previewInput>>, 'project_id'>) => {
+      const { project_id, base_revision, request_id, dry_run, preview_token } = input;
+      if (dry_run) return { dry_run: true, ...await previewBatchData({ project_id, ...args }) };
+      if (base_revision === undefined || !request_id)
+        throw new McpToolError('invalid_input', 'Provide the base_revision from the dry run and a request_id to save.');
+      return { dry_run: false, ...await applyBatchData({ project_id, base_revision, request_id, preview_token, rebase: false, ...args }) };
+    };
+    server.registerTool('list_archetypes', { description: 'List the versioned room archetypes and minimum dimensions.', inputSchema: {}, outputSchema: toolOutputSchema, annotations: read },
+      safe(async () => {
+        authorize(principal, 'projects:read');
+        return { archetypes: archetypes.map(({ id, label, version, min_width, min_depth }) => ({ id, label, version, min_width, min_depth })) };
+      }));
+    server.registerTool('get_archetype', { description: 'Read the layout zones, palette, furniture, lighting, and clearance assumptions for an archetype.',
+      inputSchema: { archetype_id }, outputSchema: toolOutputSchema, annotations: read }, safe(async input => {
+      authorize(principal, 'projects:read');
+      return getArchetype(input.archetype_id);
     }));
-  server.registerTool('validate_project', { description: 'Check rectangular room dimensions, hosted openings, and basic placement warnings. This is not a building-code assessment.',
-    inputSchema: { project_id: projectIdSchema }, annotations: read }, safe(async ({ project_id }) => {
+    server.registerTool('create_room_from_archetype', { description: 'Plan and furnish a new rectangular room using an archetype. Start with dry_run and inspect the proposed placement.',
+      inputSchema: { ...intent, archetype_id, x: z.number().min(-100).max(100), z: z.number().min(-100).max(100),
+        width: z.number().min(2).max(20).optional(), depth: z.number().min(2).max(20).optional() }, annotations: write },
+      safe(async input => {
+        const choice = getArchetype(input.archetype_id);
+        const plan = await service.plan();
+        return execute(input, { operations: createRoomOperations(choice, input.floor_id,
+          { x: input.x, z: input.z, width: input.width ?? choice.min_width, depth: input.depth ?? choice.min_depth },
+          plan.features.has('fullMaterials')), design_brief: archetypeBrief(choice),
+          requested_requirements: choice.requirements.map(item => ({ item })) });
+      }));
+    for (const tool of ['furnish_room', 'apply_style'] as const) {
+      server.registerTool(tool, { description: tool === 'furnish_room' ? 'Propose furniture and lighting for an existing rectangular room. Review the dry run before applying.'
+        : 'Propose an archetype’s palette and wall and floor finishes for an existing rectangular room.',
+        inputSchema: { ...intent, archetype_id, room_id }, annotations: write },
+      safe(async input => {
+        const choice = getArchetype(input.archetype_id);
+        const target = roomTarget((await service.get(input.project_id)).document, input.floor_id, input.room_id);
+        const operations = tool === 'furnish_room' ? furnishingOperations(choice, target)
+          : styleOperations(choice, target, (await service.plan()).features.has('fullMaterials'));
+        return execute(input, { operations, design_brief: archetypeBrief(choice),
+          ...(tool === 'furnish_room' && { requested_requirements: choice.requirements.map(item => ({ item })) }) });
+      }));
+    }
+    server.registerTool('add_outdoor_terrace', { description: 'Propose a furnished terrace outside the south wall of a rectangular room. Verify exterior clearance in the dry run.',
+      inputSchema: { ...intent, room_id }, annotations: write }, safe(async input => {
+      const target = roomTarget((await service.get(input.project_id)).document, input.floor_id, input.room_id);
+      return execute(input, { operations: terraceOperations(target),
+        requested_requirements: ['terrace', 'patio set', 'patio umbrella', 'planter', 'outdoor string lights'].map(item => ({ item })) });
+    }));
+  }
+  server.registerTool('validate_project', { description: 'Check room dimensions, hosted openings, placement, and missing explicit surface finishes. This is not a building-code assessment.',
+    inputSchema: { project_id: projectIdSchema }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id }) => {
       const { document } = await service.get(project_id);
-      return { revision: document.revision, diagnostics: validateDocument(document) };
+      return { revision: document.revision, diagnostics: [...validateDocument(document), ...validateFinishes(document)] };
     }));
   server.registerTool('get_preview', { description: 'Return a revision-bound schematic 2D SVG as text. Save it to an .svg file to view it. Includes rooms, line walls, openings, and approximate furniture footprints.',
-    inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100) }, annotations: read }, safe(async ({ project_id, floor_id }) => {
+    inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100) }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, floor_id }) => {
       const { document } = await service.get(project_id);
       return { revision: document.revision, floor_id, mime_type: 'image/svg+xml', svg: renderPreview(document, floor_id), editor_url: link(project_id) };
     }));
-  server.registerResource('roomsketch-guide', 'roomsketch://guide', { description: 'Coordinate conventions, edit workflow, and limitations.', mimeType: 'text/plain' },
-    async () => ({ contents: [{ uri: 'roomsketch://guide', text: INSTRUCTIONS, mimeType: 'text/plain' }] }));
-  server.registerPrompt('design_house', { description: 'Start a RoomSketch design brief.', argsSchema: { brief: z.string().min(1).max(4000) } },
-    async ({ brief }) => ({ messages: [{ role: 'user', content: { type: 'text', text: `Design this in RoomSketch: ${brief}\nFirst read capabilities. Clarify plot versus building dimensions, units, frontage, and floors. Record assumptions. Use catalog IDs, preview and validate batches, then save and return the private editor URL.` } }] }));
+  server.registerResource('roomsketch-guide', 'roomsketch://guide', { description: 'Design workflow, coordinate conventions, and guidance on objects, surfaces, textures, and lighting.', mimeType: 'text/plain' },
+    async () => ({ contents: [{ uri: 'roomsketch://guide', text: [INSTRUCTIONS, ...GUIDANCE_TOPICS.map(topic =>
+      `${topic.toUpperCase()}\n${DESIGN_GUIDANCE[topic].map(item => `- ${item}`).join('\n')}`)].join('\n\n'), mimeType: 'text/plain' }] }));
+  if (projectToolsEnabled()) {
+    const resources = {
+      'design-rules': () => ({ minimum_walkway_m: 0.8, minimum_chair_pullback_m: 0.9, palette_proportions: [60, 30, 10],
+        lighting_layers: ['ambient', 'task', 'accent', 'decorative'] }),
+      'material-index': async () => ({ materials: materialCatalog((await service.plan()).features.has('fullMaterials'))
+        .slice(0, 30).map(({ id, domains, textured }) => ({ id, domains, textured })), more_via: 'search_catalog' }),
+      'archetype-index': () => ({ enabled: archetypesEnabled(), archetypes: archetypesEnabled()
+        ? archetypes.map(({ id, label, version }) => ({ id, label, version })) : [] }),
+      'catalog-overview': () => ({ furniture: furnitureCatalog().length, outdoor: outdoorCatalog().length, search: 'search_catalog' }),
+      'tool-usage': () => ({ instructions: INSTRUCTIONS }),
+    };
+    for (const [name, data] of Object.entries(resources)) {
+      const uri = `roomsketch://v1/${name}`;
+      server.registerResource(name, uri, { mimeType: 'application/json' }, async () => {
+        authorize(principal, 'projects:read');
+        return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(await data()) }] };
+      });
+    }
+  }
+  for (const name of ['design_workspace', 'design_house']) {
+    server.registerPrompt(name, { description: 'Start a RoomSketch design brief.', argsSchema: { brief: z.string().min(1).max(4000) } },
+      async ({ brief }) => ({ messages: [{ role: 'user', content: { type: 'text', text: `Design this in RoomSketch: ${brief}\n${WORKSPACE_BRIEF}` } }] }));
+  }
   return server;
 }

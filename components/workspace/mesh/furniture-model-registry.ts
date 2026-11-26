@@ -1,4 +1,5 @@
 // furniture-model-registry.ts
+import { CUSTOM_ASSET_ENTRIES } from "../lib/custom-furniture";
 import { ArmchairIcon, SofaIcon } from "lucide-react";
 import type {
   FurnitureType,
@@ -449,6 +450,8 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
     icon: "Fan",
     category: "lighting",
   },
+
+  ...CUSTOM_ASSET_ENTRIES,
 
   // Decor
   { type: "plant", label: "Plant", icon: "Flower2", category: "decor" },

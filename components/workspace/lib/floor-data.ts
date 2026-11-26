@@ -1,3 +1,4 @@
+import type { DesignProfile } from './design-profile';
 import { DEFAULT_FP, FloorPlanState, WallMaterial } from "./constants";
 
 export type Floor = {
@@ -18,6 +19,7 @@ export type RoofConfig = {
   overhang?: number;
   color?: string;
   material?: WallMaterial;
+  parapet?: number;
 };
 
 export type ProjectFloorPlan = {
@@ -26,6 +28,7 @@ export type ProjectFloorPlan = {
   viewMode: "single" | "stacked" | "stacked-full";
   showUnderlay: boolean;
   roof: RoofConfig;
+  styleProfile?: DesignProfile;
 };
 
 export const DEFAULT_ROOF: RoofConfig = {

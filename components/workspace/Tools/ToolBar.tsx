@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react"
 import { EditorTool, ToolGroup } from "../lib/constants"
+import { OUTDOOR_OBJECT_TYPES } from '../lib/outdoor-constants'
 import { GroupButton } from "./GroupComponent"
 
 const CLAY = {
@@ -67,8 +68,8 @@ export function Toolbar({
                 position: 'relative',
                 display: 'flex',
                 flexDirection: orientation === 'vertical' ? 'column' : 'row',
-                gap: 8,
-                padding: 8,
+                gap: 4,
+                padding: 6,
                 borderRadius: 20,
                 background: CLAY.surface,
                 boxShadow: `-6px -6px 12px ${CLAY.lightShadow}, 6px 6px 14px ${CLAY.darkShadow}`,
@@ -139,6 +140,7 @@ export function Toolbar({
 export const DOOR_WINDOW_CURSOR = 'cell'
 
 export const TOOL_CURSORS: Record<EditorTool, string> = {
+    ...Object.fromEntries(OUTDOOR_OBJECT_TYPES.map(type => [`outdoor-${type}`, 'crosshair'])) as Record<`outdoor-${typeof OUTDOOR_OBJECT_TYPES[number]}`, string>,
     select: 'default',
     pan: 'grab',
     room: 'crosshair',
@@ -153,6 +155,7 @@ export const TOOL_CURSORS: Record<EditorTool, string> = {
     'door-folding': DOOR_WINDOW_CURSOR,
     'door-garage': DOOR_WINDOW_CURSOR,
     'window-fixed': DOOR_WINDOW_CURSOR,
+    'window-storefront': DOOR_WINDOW_CURSOR,
     'window-sliding': DOOR_WINDOW_CURSOR,
     'window-casement': DOOR_WINDOW_CURSOR,
     'window-bay': DOOR_WINDOW_CURSOR,
@@ -172,6 +175,9 @@ export const TOOL_CURSORS: Record<EditorTool, string> = {
     'wall-decor-led': DOOR_WINDOW_CURSOR,
     'wall-decor-pvc': DOOR_WINDOW_CURSOR,
     'wall-decor-painting': DOOR_WINDOW_CURSOR,
+    'wall-decor-sign': DOOR_WINDOW_CURSOR,
+    'outdoor-sidewalk': 'crosshair',
+    'outdoor-patio_umbrella': 'crosshair',
     'light-ceiling-pendant': 'default',
     'light-ceiling-recessed': 'default',
     'light-floor-lamp': 'default',

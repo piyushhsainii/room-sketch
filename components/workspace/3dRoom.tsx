@@ -1,4 +1,6 @@
 import { ArchHeader3D } from "./objects/arch-header";
+import { InspectionWall, sharedWallRuns, type InspectionMode } from './mesh/inspection-wall';
+import { facadePoint } from './lib/outdoor-anchors';
 import { FloorMat } from "./objects/floormat";
 import { WallDecorMesh } from "./mesh/wall-decor-mesh";
 import { WallMat } from "./objects/wallmat";
@@ -76,9 +78,12 @@ function Room3D({
     roomWallOverrides,   // NEW
     opacity = 1,          // NEW
     transparent = false,  // NEW
-    cutouts
+    cutouts, exteriorMaterial, inspection = 'solid', neighbors = []
 }: {
     room: EditorRoom;
+    exteriorMaterial?: WallMaterial;
+    inspection?: InspectionMode;
+    neighbors?: EditorRoom[];
     openings?: EditorOpening[];
     roomHeight: number
     wallColor?: string;
@@ -209,7 +214,7 @@ function Room3D({
     return (
         <group>
             {/* Floor */}
-            <mesh userData={{ walkSurface: true }} position={[cx, 0.002, cz]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow
+            <mesh userData={{ walkSurface: true, workspaceId: room.id }} position={[cx, 0.002, cz]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow
                 onPointerDown={interactive ? (e) => { floorDownPos.current = { x: e.clientX, y: e.clientY } } : undefined}
                 onPointerUp={interactive ? (e) => {
                     const d = floorDownPos.current
@@ -237,6 +242,15 @@ function Room3D({
                 const wPos = wallWorldPos(wall.name)
                 const wallLen = wall.axis === 'x' ? W : D
 
+                if (inspection !== 'solid' && wallType === 'solid') {
+                    const runs: [number, number][] = inspection === 'xray' ? [[0, wallLen]] : sharedWallRuns(room, wall.name, neighbors)
+                    return runs.map(([left, right]) => {
+                        const { x, z, nx, nz, rotation } = facadePoint(room, wall.name, (left + right) / 2)
+                        return <InspectionWall key={wall.name + left} mode={inspection} x={x - nx * T / 2} z={z - nz * T / 2}
+                            length={right - left} height={H} depth={T} rotation={rotation} />
+                    })
+                }
+
                 // NEW — wallType === 'railing': one railing run across the wall's
                 // full length instead of the box+openings machinery. Openings are
                 // ignored for a whole-wall railing, same reasoning as 'open' above.
@@ -252,7 +266,7 @@ function Room3D({
                         onPointerOut: () => { document.body.style.cursor = 'auto' },
                     } : {}
                     return (
-                        <group key={wall.name} position={wPos} rotation={[0, angle, 0]} {...wallClickHandlers}>
+                        <group key={wall.name} position={wPos} rotation={[0, angle, 0]} userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                             <Railing3D
                                 from={[-wallLen / 2, 0, 0]}
                                 to={[wallLen / 2, 0, 0]}
@@ -276,7 +290,7 @@ function Room3D({
                 // to the interior value when unset (matches PropsPanel's "Both"
                 // semantics: unset exterior = same as interior).
                 const resolvedWallMaterial = wallOverride?.material ?? room.wallMaterial ?? wallMaterial
-                const resolvedExteriorMaterial = room.exteriorWallMaterial ?? resolvedWallMaterial
+                const resolvedExteriorMaterial = room.exteriorWallMaterial ?? exteriorMaterial ?? resolvedWallMaterial
                 const resolvedWallColor = wallOverride?.color ?? wallColor
                 const wallClickHandlers = interactive ? {
                     ...makeClickVsDragHandlers((e: any) => { e.stopPropagation(); onSelect?.(wallId) }),
@@ -285,14 +299,14 @@ function Room3D({
                 } : {}
                 if (wallOpenings.length === 0) {
                     return (
-                        <mesh key={wall.name} position={wPos} castShadow receiveShadow {...wallClickHandlers}>
+                        <mesh key={wall.name} position={wPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                             <boxGeometry args={wallSize(wall.axis)} />
                             <WallFaceMaterials
                                 wallName={wall.name}
                                 interiorMat={resolvedWallMaterial}
                                 exteriorMat={resolvedExteriorMaterial}
                                 interiorColor={resolvedWallColor}
-                                exteriorColor={resolvedWallColor}
+                                exteriorColor={exteriorMaterial ? '#FFFFFF' : resolvedWallColor}
                                 isSelected={isWallSelected}
                                 roughness={wallRoughness}
                                 textured={wallTextured}
@@ -322,14 +336,14 @@ function Room3D({
                             : [wPos[0], H / 2, room.z + segMid]
 
                         panels.push(
-                            <mesh key={`l${i}`} position={pos} castShadow receiveShadow {...wallClickHandlers}>
+                            <mesh key={`l${i}`} position={pos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                 <boxGeometry args={size} />
                                 <WallFaceMaterials
                                     wallName={wall.name}
                                     interiorMat={resolvedWallMaterial}
                                     exteriorMat={resolvedExteriorMaterial}
                                     interiorColor={resolvedWallColor}
-                                    exteriorColor={resolvedWallColor}
+                                    exteriorColor={exteriorMaterial ? '#FFFFFF' : resolvedWallColor}
                                     isSelected={isWallSelected}
                                     roughness={wallRoughness}
                                     textured={wallTextured}
@@ -368,7 +382,7 @@ function Room3D({
                                 // guessing at its prop shape — flag if it needs the
                                 // same split treatment.
                                 panels.push(
-                                    <group key={`h${i}`} position={basePos}>
+                                    <group key={`h${i}`} position={basePos} userData={{ workspaceId: wallId }}>
                                         <ArchHeader3D
                                             width={op.width}
                                             headerH={headerH}
@@ -386,14 +400,14 @@ function Room3D({
                                 const hSize: [number, number, number] = wall.axis === 'x' ? [op.width, effHeaderH, T] : [T, effHeaderH, op.width]
 
                                 panels.push(
-                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow receiveShadow {...wallClickHandlers}>
+                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                         <boxGeometry args={hSize} />
                                         <WallFaceMaterials
                                             wallName={wall.name}
                                             interiorMat={resolvedWallMaterial}
                                             exteriorMat={resolvedExteriorMaterial}
                                             interiorColor={resolvedWallColor}
-                                            exteriorColor={resolvedWallColor}
+                                            exteriorColor={exteriorMaterial ? '#FFFFFF' : resolvedWallColor}
                                             isSelected={isWallSelected}
                                             roughness={wallRoughness}
                                             textured={wallTextured}
@@ -413,14 +427,14 @@ function Room3D({
                             const sPos: [number, number, number] = wall.axis === 'x' ? [room.x + opMid, op.sillHeight / 2, wPos[2]] : [wPos[0], op.sillHeight / 2, room.z + opMid]
                             const sSize: [number, number, number] = wall.axis === 'x' ? [op.width, op.sillHeight, T] : [T, op.sillHeight, op.width]
                             panels.push(
-                                <mesh key={`s${i}`} position={sPos} castShadow receiveShadow {...wallClickHandlers}>
+                                <mesh key={`s${i}`} position={sPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                     <boxGeometry args={sSize} />
                                     <WallFaceMaterials
                                         wallName={wall.name}
                                         interiorMat={resolvedWallMaterial}
                                         exteriorMat={resolvedExteriorMaterial}
                                         interiorColor={resolvedWallColor}
-                                        exteriorColor={resolvedWallColor}
+                                        exteriorColor={exteriorMaterial ? '#FFFFFF' : resolvedWallColor}
                                         isSelected={isWallSelected}
                                         roughness={wallRoughness}
                                         textured={wallTextured}
@@ -448,6 +462,7 @@ function Room3D({
                             panels.push(
                                 <group
                                     key={`g${i}`}
+                                    userData={{ workspaceId: op.id }}
                                     onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.(op.id) } : undefined}
                                     onPointerOver={interactive ? (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' } : undefined}
                                     onPointerOut={interactive ? () => { document.body.style.cursor = 'auto' } : undefined}
@@ -468,6 +483,7 @@ function Room3D({
                             panels.push(
                                 <group
                                     key={`door${i}`}
+                                    userData={{ workspaceId: op.id }}
                                     onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.(op.id) } : undefined}
                                     onPointerOver={interactive ? (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' } : undefined}
                                     onPointerOut={interactive ? () => { document.body.style.cursor = 'auto' } : undefined}
@@ -493,6 +509,7 @@ function Room3D({
                             panels.push(
                                 <group
                                     key={`rail${i}`}
+                                    userData={{ workspaceId: op.id }}
                                     position={railBasePos}
                                     rotation={[0, angle, 0]}
                                     onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.(op.id) } : undefined}
@@ -521,7 +538,7 @@ function Room3D({
 
             {/* Wall Decor — gated to wallType === 'solid' only; nothing to mount
                 a decor item to on an open or railing wall. */}
-            {wallType === 'solid' && (wallDecor ?? []).filter(d => d.roomId === room.id && !d.segmentNodeIds).map(d => {
+            {inspection === 'solid' && wallType === 'solid' && (wallDecor ?? []).filter(d => d.roomId === room.id && !d.segmentNodeIds).map(d => {
                 if (!d.wall) return null
                 const isH = d.wall === 'north' || d.wall === 'south'
                 const inward = d.facingInward ?? true
@@ -540,6 +557,7 @@ function Room3D({
                 return (
                     <group
                         key={d.id}
+                        userData={{ workspaceId: d.id }}
                         onClick={interactive ? (e) => { e.stopPropagation(); onSelect?.(d.id) } : undefined}
                         onPointerOver={interactive ? (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' } : undefined}
                         onPointerOut={interactive ? () => { document.body.style.cursor = 'auto' } : undefined}

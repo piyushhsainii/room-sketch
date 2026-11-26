@@ -3,8 +3,9 @@ import { renderPreview } from '../preview';
 import { furnitureCatalog } from '../catalog';
 import { tokenInputSchema } from '../schemas';
 import type { Operation } from '../schemas';
-import { projectFloorPlanToSceneJSON } from '@/lib/workspace/floorPlanConvertor';
+import { projectFloorPlanToSceneJSON, sceneJSONToFloorPlanState } from '@/lib/workspace/floorPlanConvertor';
 import { parseDocument } from '../document-schema';
+import { customFurnitureSize } from '@/components/workspace/lib/furniture-constants';
 
 function blank() {
   const doc = emptyDocument(); doc.projectFloorPlan.activeFloorId = doc.projectFloorPlan.floors[0].id; return doc;
@@ -12,6 +13,50 @@ function blank() {
 function room(floor_id: string): Extract<Operation, { op: 'add_room' }> {
   return { op: 'add_room', floor_id, ref: 'bedroom', label: 'Bedroom', x: 0, z: 0, width: 4, depth: 3 };
 }
+
+test('custom workspace assemblies derive geometry from their parts and survive the scene round trip', () => {
+  const doc = blank(), floor_id = doc.projectFloorPlan.activeFloorId;
+  const { document } = applyOperations(doc, [room(floor_id),
+    { op: 'place_furniture', floor_id, ref: 'workbench', asset_id: 'custom_model', model_label: 'Lab Workbench', x: 2, z: 1.2, rotation: 0,
+      model_parts: [{ shape: 'box', position: [0, .9, 0], size: [2.4, .2, .95] }] },
+    { op: 'move_furniture', floor_id, id: 'workbench', height: 1.1 },
+  ]);
+  const canonical = parseDocument(JSON.parse(JSON.stringify(document)));
+  const scene = projectFloorPlanToSceneJSON(canonical.projectFloorPlan, canonical.sceneConfig);
+  const model = sceneJSONToFloorPlanState(scene).fp.furniture[0];
+  expect(model.modelLabel).toBe('Lab Workbench');
+  expect(model.modelParts).toHaveLength(1);
+  expect(customFurnitureSize(model, 'custom_model')).toEqual([2.4, 1.1, .95]);
+});
+
+test('a café batch preserves branding, glazing, lighting, furniture dimensions, and outdoor objects through save and conversion', () => {
+  const doc = blank(), floor_id = doc.projectFloorPlan.activeFloorId;
+  const { document } = applyOperations(doc, [room(floor_id),
+    { op: 'add_opening', floor_id, ref: 'window', room_id: 'bedroom', type: 'window', wall: 'south', position: 2,
+      width: 2, height: 1.8, sill_height: 0.4 },
+    { op: 'update_opening', floor_id, id: 'window', variant: 'window-storefront', glazing: 'frosted' },
+    { op: 'place_furniture', floor_id, ref: 'counter', asset_id: 'cafe_counter', x: 2, z: 1.2, width: 2.6, rotation: 0 },
+    { op: 'add_brand_sign', floor_id, ref: 'sign', room_id: 'bedroom', wall: 'north', position: 2,
+      width: 2, height: 2, text: 'First & Pour', facing_inward: true },
+    { op: 'set_brand_theme', floor_id, room_id: 'bedroom', primary: '#414A39', secondary: '#F8EFDF', accent: '#8E774F' },
+    { op: 'add_light', floor_id, ref: 'pendant', type: 'ceiling_pendant', anchor: { kind: 'point', x: 2, z: 1.2 } },
+    { op: 'place_outdoor', floor_id, ref: 'sidewalk', type: 'sidewalk', x: 2, z: 4, width: 6, depth: 2, rotation: 0 },
+    { op: 'place_outdoor', floor_id, ref: 'umbrella', type: 'patio_umbrella', x: 2, z: 6, rotation: 0, color: '#414A39' },
+  ]);
+  const canonical = parseDocument(JSON.parse(JSON.stringify(document)));
+  const scene = projectFloorPlanToSceneJSON(canonical.projectFloorPlan, canonical.sceneConfig);
+  const reloaded = sceneJSONToFloorPlanState(scene);
+  expect(reloaded.fp.openings[0]).toMatchObject({ variant: 'window-storefront', glazing: 'frosted' });
+  expect(reloaded.fp.furniture[0]).toMatchObject({ targetWidth: 2, finishPalette: { upholstery: '#414A39' } });
+  expect(reloaded.fp.wallDecor[0]).toMatchObject({ roomId: reloaded.fp.rooms[0].id, text: 'First & Pour' });
+  expect(reloaded.sceneConfig.rooms[0].brandTheme?.accent).toBe('#8E774F');
+  expect(reloaded.fp.lights[0].type).toBe('ceiling_pendant');
+  expect(reloaded.fp.outdoorObjects).toMatchObject([{ type: 'sidewalk', width: 6 }, { type: 'patio_umbrella', color: '#414A39' }]);
+  const svg = renderPreview(canonical, floor_id);
+  expect(svg).toContain('First &amp; Pour');
+  expect(svg).toContain('Sidewalk');
+  expect(svg).toContain('Patio Umbrella');
+});
 
 test('a dependent room/opening/furniture batch produces editable canonical and derived state', () => {
   const source = blank(), floor = source.projectFloorPlan.floors[0];

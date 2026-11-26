@@ -1,4 +1,6 @@
-// Add alongside PlacedWallDecor etc.
+import type { IndoorAnchor } from './lib/indoor-anchors'
+import type { LightMode } from './lib/rgb-lighting'
+
 export type LightFixtureType =
   | "wall_sconce"
   | "ceiling_pendant"
@@ -50,6 +52,8 @@ export type PlacedLight = {
   castShadow: boolean;
   scale: number;
   facingInward?: boolean;
+  mode?: LightMode;
+  indoorAnchor?: IndoorAnchor;
 };
 
 export const LIGHT_FIXTURE_DEFAULTS: Record<
@@ -102,6 +106,8 @@ export type SceneLight = {
   cast_shadow: boolean;
   scale: number;
   facing_inward?: boolean;
+  mode?: LightMode;
+  indoor_anchor?: IndoorAnchor;
 };
 
 export const LIGHT_PLACEMENT_KIND: Record<

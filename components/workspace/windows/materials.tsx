@@ -21,25 +21,14 @@ export function mat(
 
 export function glassMat(
     itemOpacity = 1,
-    transparent = false,
-    tint = "#DDF4FF"
+    finish: 'clear' | 'frosted' | 'smoked' = 'clear'
 ) {
-    return (
-        <meshPhysicalMaterial
-            color={tint}
-            transparent
-            opacity={0.12 * itemOpacity}
-            transmission={0.98}
-            thickness={0.01}
-            roughness={0.01}
-            metalness={0}
-            ior={1.5}
-            reflectivity={0.3}
-            clearcoat={1}
-            clearcoatRoughness={0}
-            envMapIntensity={1.1}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-        />
-    )
+    const { color, opacity, roughness } = {
+        clear: { color: '#B7D6DE', opacity: 0.16, roughness: 0.18 },
+        frosted: { color: '#E8EEF0', opacity: 0.78, roughness: 0.85 },
+        smoked: { color: '#475B64', opacity: 0.48, roughness: 0.28 },
+    }[finish]
+    return <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.18}
+        transparent opacity={opacity * itemOpacity} roughness={roughness}
+        side={THREE.DoubleSide} depthWrite={false} />
 }

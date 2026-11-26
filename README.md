@@ -15,7 +15,7 @@ RoomSketch is a browser-based floor plan editor with a live, synced 3D preview â
 
 ## MCP integration
 
-RoomSketch includes a hosted MCP endpoint for Codex and Claude Code. See [mcp/README.md](mcp/README.md) for setup, migration, access tokens, supported tools, and testing. The account connection page is `/mcp`; MCP defaults off until configured.
+RoomSketch includes a hosted MCP endpoint for Codex and Claude Code with browser sign-in and manual access tokens. See [mcp/README.md](mcp/README.md) for setup, migrations, supported tools, and testing. Connect from `/docs/mcp` and manage access at `/mcp`.
 
 ## Tech stack
 

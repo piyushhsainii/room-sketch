@@ -125,6 +125,7 @@ type SceneJSONWithFloors = SceneJSON & {
   view_mode?: ProjectFloorPlan["viewMode"];
   show_underlay?: boolean;
   roof?: ProjectFloorPlan["roof"];
+  style_profile?: ProjectFloorPlan['styleProfile'];
 };
 
 type SceneFloorContent = Omit<
@@ -172,7 +173,12 @@ function floorStateToSceneFields(
         wall: o.wall,
         position: o.position,
         width: o.width,
+        id: o.id,
         material: o.material,
+        variant: o.variant,
+        height: o.height,
+        sillHeight: o.sillHeight,
+        swingDirection: o.swingDirection,
       }));
     const windows: RoomWindow[] = roomOpenings
       .filter((o) => o.type === "window")
@@ -182,6 +188,9 @@ function floorStateToSceneFields(
         width: o.width,
         height: o.height,
         sillHeight: o.sillHeight,
+        variant: o.variant,
+        id: o.id,
+        glazing: o.glazing,
       }));
     const railings: RoomRailing[] = roomOpenings
       .filter((o) => o.type === "railing")
@@ -214,6 +223,11 @@ function floorStateToSceneFields(
         roomCfg?.floorMaterial ?? cfg.globalFloorMaterial ?? "plain",
       wall_material: roomCfg?.wallMaterial ?? cfg.globalWallMaterial ?? "paint",
       wall_color: roomCfg?.wallColor ?? "#FFFFFF",
+      brand_theme: roomCfg?.brandTheme,
+      exterior_wall_material: room.exteriorWallMaterial ?? roomCfg?.exteriorWallMaterial,
+      baseboard_color: roomCfg?.baseboardColor,
+      ceiling_color: roomCfg?.ceilingColor,
+      wall_overrides: roomCfg?.wallOverrides,
       doors,
       windows,
       railings,
@@ -234,6 +248,8 @@ function floorStateToSceneFields(
       height: o.height,
       sill_height: o.sillHeight,
       material: o.material,
+      variant: o.variant,
+      glazing: o.glazing,
       railing_style: o.railingStyle,
       railing_height: o.railingHeight,
       railing_post_spacing: o.railingPostSpacing,
@@ -286,17 +302,13 @@ function floorStateToSceneFields(
     cast_shadow: l.castShadow,
     scale: l.scale,
     facing_inward: l.facingInward,
+    ...(l.mode && { mode: l.mode }),
+    ...(l.indoorAnchor && { indoor_anchor: l.indoorAnchor.kind === 'room_edge'
+      ? { ...l.indoorAnchor, targetId: roomIdMap.get(l.indoorAnchor.targetId) ?? l.indoorAnchor.targetId } : l.indoorAnchor }),
   }));
 
-  const furniture = (fp.furniture ?? []).map((f) => ({
-    id: f.id,
-    type: f.type,
-    x: f.x,
-    z: f.z,
-    rotation: f.rotation,
-    scale: f.scale,
-    material_id: f.materialId,
-  }));
+  const furniture = (fp.furniture ?? []).map(f => ({ ...f, material_id: f.materialId }));
+  const wall_decor = (fp.wallDecor ?? []).map(item => ({ ...item, roomId: roomIdMap.get(item.roomId) ?? item.roomId }));
 
   const stairs = (fp.stairs ?? []).map((s) => ({
     id: s.id,
@@ -317,6 +329,13 @@ function floorStateToSceneFields(
       rotation: o.rotation,
       scale: o.scale,
       material_id: o.materialId,
+      width: o.width,
+      depth: o.depth,
+      color: o.color,
+      anchor: o.anchor?.kind === 'facade'
+        ? { ...o.anchor, targetId: roomIdMap.get(o.anchor.targetId) ?? o.anchor.targetId }
+        : o.anchor,
+      tilt: o.tilt,
     }),
   );
 
@@ -332,6 +351,7 @@ function floorStateToSceneFields(
     line_segments,
     closed_shapes,
     outdoor_objects,
+    wall_decor,
     segment_openings,
     ground_material: cfg.groundMaterial,
     saved_views: fp.savedViews?.map((v) => ({
@@ -406,6 +426,7 @@ export function projectFloorPlanToSceneJSON(
     view_mode: projectFloorPlan.viewMode,
     show_underlay: projectFloorPlan.showUnderlay,
     roof: projectFloorPlan.roof,
+    ...(projectFloorPlan.styleProfile && { style_profile: projectFloorPlan.styleProfile }),
     extracted_at: new Date().toISOString(),
     floorplan_url: "",
   };
@@ -422,12 +443,28 @@ export function sceneJSONToFloorPlanState(
   projectFloorPlan: ProjectFloorPlan;
 } {
   const json = jsonInput as SceneJSONWithFloors;
+  const explicitOpeningIds = new Set<string>();
+  for (const floor of json.floors?.length ? json.floors : [json]) {
+    for (const room of floor.rooms) {
+      for (const opening of [...(room.doors ?? []), ...(room.windows ?? [])]) {
+        if (opening.id) explicitOpeningIds.add(opening.id);
+      }
+    }
+    for (const opening of floor.segment_openings ?? []) explicitOpeningIds.add(opening.id);
+  }
+  const legacyOpeningId = (floor: number, room: number, kind: 'door' | 'window', index: number) => {
+    const base = `legacy-opening-${floor}-${room}-${kind}-${index}`;
+    let id = base, suffix = 0;
+    while (explicitOpeningIds.has(id)) id = `${base}-${++suffix}`;
+    explicitOpeningIds.add(id);
+    return id;
+  };
 
   if (json.floors && json.floors.length > 0) {
     const convertedFloors = json.floors
-      .map((floorJson) => ({
+      .map((floorJson, floorIndex) => ({
         meta: floorJson,
-        converted: convertSingleFloorJSON(floorJson, defaultRoomHeight),
+        converted: convertSingleFloorJSON(floorJson, defaultRoomHeight, (room, kind, index) => legacyOpeningId(floorIndex, room, kind, index)),
       }))
       .sort((a, b) => a.meta.order - b.meta.order);
 
@@ -446,6 +483,7 @@ export function sceneJSONToFloorPlanState(
       viewMode: json.view_mode ?? "single",
       showUnderlay: json.show_underlay ?? false,
       roof: json.roof ?? DEFAULT_ROOF,
+      ...(json.style_profile && { styleProfile: json.style_profile }),
     };
 
     const activeFloor =
@@ -474,7 +512,7 @@ export function sceneJSONToFloorPlanState(
     };
   }
 
-  const { fp, sceneConfig } = convertSingleFloorJSON(json, defaultRoomHeight);
+  const { fp, sceneConfig } = convertSingleFloorJSON(json, defaultRoomHeight, (room, kind, index) => legacyOpeningId(0, room, kind, index));
   const projectFloorPlan = migrateToMultiFloor(fp);
 
   return { fp, sceneConfig, projectFloorPlan };
@@ -483,6 +521,7 @@ export function sceneJSONToFloorPlanState(
 function convertSingleFloorJSON(
   json: SceneFloorContent,
   defaultRoomHeight: number,
+  legacyOpeningId: (room: number, kind: 'door' | 'window', index: number) => string,
 ): { fp: FloorPlanState; sceneConfig: SceneConfig } {
   const rooms: EditorRoom[] = [];
   const roomConfigs: RoomSceneConfig[] = [];
@@ -495,7 +534,7 @@ function convertSingleFloorJSON(
 
   let roomHeight = defaultRoomHeight;
 
-  for (const r of json.rooms) {
+  for (const [roomIndex, r] of json.rooms.entries()) {
     if (r.height) roomHeight = r.height;
     if (r.id.startsWith("line_")) continue;
 
@@ -513,32 +552,38 @@ function convertSingleFloorJSON(
     roomConfigs.push({
       roomId,
       wallColor: r.wall_color,
+      brandTheme: r.brand_theme,
       wallMaterial: r.wall_material,
       floorMaterial: r.floor_material,
+      exteriorWallMaterial: r.exterior_wall_material,
+      baseboardColor: r.baseboard_color,
+      ceilingColor: r.ceiling_color,
+      wallOverrides: r.wall_overrides,
     });
 
-    for (const d of r.doors ?? []) {
+    for (const [openingIndex, d] of (r.doors ?? []).entries()) {
       openings.push({
-        id: uid(),
+        id: d.id ?? legacyOpeningId(roomIndex, 'door', openingIndex),
         roomId,
         wall: d.wall,
         type: "door",
-        variant: "door-swing-single",
+        variant: d.variant ?? "door-swing-single",
         position: d.position,
         width: d.width,
-        height: 2.1,
-        sillHeight: 0,
-        swingDirection: "inward",
+        height: d.height ?? 2.1,
+        sillHeight: d.sillHeight ?? 0,
+        swingDirection: d.swingDirection ?? "inward",
         material: normalizeDoorMaterialOverride(d.material),
       });
     }
-    for (const w of r.windows ?? []) {
+    for (const [openingIndex, w] of (r.windows ?? []).entries()) {
       openings.push({
-        id: uid(),
+        id: w.id ?? legacyOpeningId(roomIndex, 'window', openingIndex),
         roomId,
         wall: w.wall,
         type: "window",
-        variant: "window-fixed",
+        variant: w.variant ?? "window-fixed",
+        glazing: w.glazing,
         position: w.position,
         width: w.width,
         height: w.height,
@@ -579,7 +624,8 @@ function convertSingleFloorJSON(
       roomId: "",
       wall: "north", // unused for segment-anchored openings; kept for type shape only
       type: so.type,
-      variant: so.type === "railing" ? "railing" : `${so.type}-fixed`,
+      variant: so.variant ?? (so.type === "railing" ? "railing" : `${so.type}-fixed`),
+      glazing: so.glazing,
       position: 0, // unused — segmentT is the real placement value
       width: so.width,
       height: so.height,
@@ -640,17 +686,16 @@ function convertSingleFloorJSON(
     castShadow: l.cast_shadow,
     scale: l.scale,
     facingInward: l.facing_inward ?? true,
+    ...(l.mode && { mode: l.mode }),
+    ...(l.indoor_anchor && { indoorAnchor: l.indoor_anchor.kind === 'room_edge'
+      ? { ...l.indoor_anchor, targetId: roomIdReverseMap.get(l.indoor_anchor.targetId) ?? l.indoor_anchor.targetId } : l.indoor_anchor }),
   }));
 
-  const furniture: PlacedFurniture[] = (json.furniture ?? []).map((f) => ({
-    id: f.id,
-    type: f.type,
-    x: f.x,
-    z: f.z,
-    rotation: f.rotation,
-    scale: f.scale,
-    materialId: f.materialId,
+  const furniture: PlacedFurniture[] = (json.furniture ?? []).map(f => ({ ...f,
+    ...(f.indoorAnchor?.kind === 'room_edge' && { indoorAnchor: { ...f.indoorAnchor,
+      targetId: roomIdReverseMap.get(f.indoorAnchor.targetId) ?? f.indoorAnchor.targetId } }),
   }));
+  const wallDecor = (json.wall_decor ?? []).map(item => ({ ...item, roomId: roomIdReverseMap.get(item.roomId) ?? item.roomId }));
 
   const stairs: PlacedStairs[] = (json.stairs ?? []).map((s) => ({
     id: s.id,
@@ -672,6 +717,13 @@ function convertSingleFloorJSON(
     rotation: o.rotation,
     scale: o.scale,
     materialId: o.material_id,
+    width: o.width,
+    depth: o.depth,
+    color: o.color,
+    anchor: o.anchor?.kind === 'facade'
+      ? { ...o.anchor, targetId: roomIdReverseMap.get(o.anchor.targetId) ?? o.anchor.targetId }
+      : o.anchor,
+    tilt: o.tilt,
   }));
 
   const fp: FloorPlanState = {
@@ -684,7 +736,7 @@ function convertSingleFloorJSON(
     stairs,
     annotations: [],
     roomHeight,
-    wallDecor: [],
+    wallDecor,
     lights,
     outdoorObjects,
     savedViews: (json.saved_views ?? []).map((v) => ({

@@ -54,7 +54,7 @@ export function CutoutGuard3D({
                     // Still needs an invisible hit-target for selection, same as
                     // wallType === 'open' does in line-walls-3d.tsx.
                     return interactive ? (
-                        <mesh key={edgeId} position={[mcx, (height ?? 2.7) / 2, mcz]} rotation={[0, -angle, 0]} {...handlers} visible={false}>
+                        <mesh key={edgeId} position={[mcx, (height ?? 2.7) / 2, mcz]} rotation={[0, -angle, 0]} userData={{ workspaceId: edgeId }} {...handlers} visible={false}>
                             <boxGeometry args={[len, height ?? 2.7, thickness]} />
                             <meshBasicMaterial />
                         </mesh>
@@ -64,7 +64,7 @@ export function CutoutGuard3D({
                 if (effType === 'railing') {
                     const h = override?.height ?? guard.height ?? 0.9
                     return (
-                        <group key={edgeId} position={[mcx, 0, mcz]} rotation={[0, -angle, 0]} {...handlers}>
+                        <group key={edgeId} position={[mcx, 0, mcz]} rotation={[0, -angle, 0]} userData={{ workspaceId: edgeId }} {...handlers}>
                             <Railing3D
                                 from={[-len / 2, 0, 0]} to={[len / 2, 0, 0]}
                                 wallRoughness={wallRoughness}
@@ -81,7 +81,7 @@ export function CutoutGuard3D({
                 // 'wall'
                 const h = override?.height ?? guard.height ?? height ?? 2.7
                 return (
-                    <mesh key={edgeId} position={[mcx, h / 2, mcz]} rotation={[0, -angle, 0]} castShadow receiveShadow {...handlers}>
+                    <mesh key={edgeId} position={[mcx, h / 2, mcz]} rotation={[0, -angle, 0]} castShadow receiveShadow userData={{ workspaceId: edgeId }} {...handlers}>
                         <boxGeometry args={[len, h, thickness]} />
                         <WallMat attach="material-4" mat={wallMaterial} color={wallColor} roughness={wallRoughness} width={len} height={h} depth={thickness} opacity={opacity} transparent={transparent} />
                         <WallMat attach="material-5" mat={wallMaterial} color={wallColor} roughness={wallRoughness} width={len} height={h} depth={thickness} opacity={opacity} transparent={transparent} />

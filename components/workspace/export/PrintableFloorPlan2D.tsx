@@ -2,9 +2,9 @@
 import React from 'react'
 import { EditorOpening, FloorPlanState, LineNode } from '../lib/constants'
 import { deriveClosedPolygons, getSegmentOpeningWorldPos, polygonAreaM2 } from '@/lib/helpers'
-import { OUTDOOR_OBJECT_LABELS } from '../lib/outdoor-constants'
+import { outdoorBounds, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '../lib/outdoor-constants'
 import { STAIRS_LABELS } from '../lib/stairs-constants'
-import { FURNITURE_LABELS, getFurnitureFootprint } from '../lib/furniture-constants'
+import { FURNITURE_LABELS, getFurnitureFootprintFor } from '../lib/furniture-constants'
 
 
 // Standard architectural print scales — denominator is "1 unit on paper = N
@@ -50,7 +50,10 @@ function computeBoundsM(fp: FloorPlanState) {
     for (const n of fp.lineNodes ?? []) { xs.push(n.x); zs.push(n.z) }
     for (const f of fp.furniture ?? []) { xs.push(f.x); zs.push(f.z) }
     for (const s of fp.stairs ?? []) { xs.push(s.x, s.x + s.width); zs.push(s.z, s.z + s.depth) }
-    for (const o of fp.outdoorObjects ?? []) { xs.push(o.x); zs.push(o.z) }
+    for (const o of fp.outdoorObjects ?? []) {
+        const bounds = outdoorBounds(o)
+        xs.push(bounds.minX, bounds.maxX); zs.push(bounds.minZ, bounds.maxZ)
+    }
     if (xs.length === 0) return { minX: 0, minZ: 0, w: 1, d: 1 }
     const minX = Math.min(...xs), maxX = Math.max(...xs)
     const minZ = Math.min(...zs), maxZ = Math.max(...zs)
@@ -197,7 +200,7 @@ export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, project
 
             {/* ── Furniture ─────────────────────────────────────────────── */}
             {showFurniture && (fp.furniture ?? []).map(f => {
-                const fpDef = getFurnitureFootprint(f.type, undefined);
+                const fpDef = getFurnitureFootprintFor(f);
                 const wMm = fpDef.w * mmPerMeter, dMm = fpDef.d * mmPerMeter
                 const cxMm = px(f.x), cyMm = py(f.z)
                 const angleDeg = (f.rotation * 180) / Math.PI
@@ -214,7 +217,7 @@ export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, project
                             <g transform={`rotate(${textCorrection})`}>
                                 <text textAnchor="middle" dominantBaseline="middle" fontSize={2}
                                     fontFamily="system-ui" fill="#000">
-                                    {FURNITURE_LABELS[f.type] ?? f.type}
+                                    {f.modelLabel || FURNITURE_LABELS[f.type] || f.type}
                                 </text>
                             </g>
                         )}
@@ -244,9 +247,15 @@ export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, project
             {/* ── Outdoor objects ───────────────────────────────────────── */}
             {showFurniture && (fp.outdoorObjects ?? []).map(o => {
                 const x = px(o.x), y = py(o.z)
+                const { w, d } = outdoorFootprint(o)
+                const factor = (o.scale ?? 1) * mmPerMeter
+                const wMm = w * factor, dMm = d * factor
                 return (
                     <g key={o.id}>
-                        <circle cx={x} cy={y} r={1.5} fill="none" stroke="#000" strokeWidth={0.2} />
+                        <g transform={`translate(${x},${y}) rotate(${o.rotation * 180 / Math.PI})`} fill="none" stroke="#000" strokeWidth={0.2}>
+                            {o.type === 'sidewalk' ? <rect x={-wMm / 2} y={-dMm / 2} width={wMm} height={dMm} />
+                                : o.type === 'patio_umbrella' ? <ellipse rx={wMm / 2} ry={dMm / 2} /> : <circle r={1.5} />}
+                        </g>
                         {showLabels && (
                             <text x={x} y={y + 5} textAnchor="middle" fontSize={2} fontFamily="system-ui" fill="#000">
                                 {OUTDOOR_OBJECT_LABELS[o.type]}

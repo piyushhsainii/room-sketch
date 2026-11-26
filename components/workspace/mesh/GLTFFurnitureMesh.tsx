@@ -10,11 +10,11 @@ import type { FurnitureModelDef } from './furniture-model-registry'
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { useTextureMaterialProps } from './furnitureMesh'
 import { useClickVsDrag } from '@/lib/helpers'
+import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 
 const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
 )
-export const GLB_DEFAULT_SIZE_MULTIPLIER = 1.3
 
 export function GLTFFurnitureMesh({
     f,
@@ -630,6 +630,7 @@ export function GLTFFurnitureMesh({
     return (
         <group
             ref={groupRef}
+            userData={{ workspaceFurnitureAxes: true }}
             position={[f.x, f.heightOffset ?? 0, f.z]}
             rotation={[
                 0,
@@ -639,9 +640,9 @@ export function GLTFFurnitureMesh({
                 0,
             ]}
             scale={scale}
-            {...clickHandlers}
-            onPointerOver={handleOver}
-            onPointerOut={handleOut}
+            {...(interactive ? clickHandlers : undefined)}
+            onPointerOver={interactive ? handleOver : undefined}
+            onPointerOut={interactive ? handleOut : undefined}
         >
             <primitive
                 object={cloned}

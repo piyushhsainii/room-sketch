@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 import { editorMenuTheme, menuButton, menuRow, menuSelected, menuSurface } from "./editor-menu-theme";
 import { QualityControl } from '../workspace/QualityControl';
 
-function DockButton({ active, expanded, disabled, onClick, icon, label }: {
-    active?: boolean; expanded?: boolean; disabled?: boolean; onClick: () => void; icon: ReactNode; label: string;
+function DockButton({ active, expanded, disabled, onClick, icon, label, hint }: {
+    active?: boolean; expanded?: boolean; disabled?: boolean; onClick: () => void; icon: ReactNode; label: string; hint?: string;
 }) {
     return (
-        <button type="button" disabled={disabled} aria-label={label} title={label}
+        <button type="button" disabled={disabled} aria-label={label} title={hint ?? label}
             aria-expanded={expanded} aria-pressed={expanded === undefined ? active : undefined}
             onClick={onClick}
             className={cn(menuButton, "px-2.5 sm:px-3", active ? "bg-neutral-900 text-white" : "text-neutral-700 hover:bg-neutral-100")}>
@@ -65,7 +65,7 @@ export function FloatingMenu({
             <DockButton active={walkMode} disabled={interactiveMode} onClick={onToggleWalkMode}
                 label={walkMode ? "Exit Walk" : "Walk Mode"} icon={<PersonStanding size={16} aria-hidden="true" />} />
             <DockButton active={interactiveMode} onClick={onToggleInteractive}
-                label={interactiveMode ? "Interactive: On" : "Interactive: Off"} icon={<MousePointer2 size={16} aria-hidden="true" />} />
+                label="Edit in 3D" hint="Select, move, and rotate objects in the 3D preview" icon={<MousePointer2 size={16} aria-hidden="true" />} />
             <div ref={displayRef} className="relative" onKeyDown={event => {
                 if (event.key === "Escape" && displayOpen) {
                     event.stopPropagation();

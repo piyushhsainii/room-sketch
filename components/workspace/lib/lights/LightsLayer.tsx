@@ -10,22 +10,18 @@ import { PlacedLight } from "../../lights-constant"
 
 type LightsLayerProps = {
     fp: FloorPlanState
-    interactive: boolean
-    selectedId?: string | null
-    onSelect?: (id: string | null) => void
     opacity: number
     transparent: boolean
     shadowEligibleIds?: Set<string>
+    stripRealLightIds?: Set<string>
 }
 
 export function LightsLayer({
     fp,
-    interactive,
-    selectedId,
-    onSelect,
     opacity,
     transparent,
     shadowEligibleIds: sceneShadowIds,
+    stripRealLightIds,
 }: LightsLayerProps) {
     const shadowEligibleIds = useMemo(
         () => sceneShadowIds ?? resolveShadowEligibleLightIds(fp),
@@ -50,20 +46,12 @@ export function LightsLayer({
     return (
         <>
             {stringLights.map((light) => (
-                <StringLightsMesh
-                    key={light.id}
-                    light={light}
-                    fp={fp}
-                    selected={
-                        interactive &&
-                        selectedId === light.id
-                    }
-                    onSelect={
-                        interactive
-                            ? () => onSelect?.(light.id)
-                            : undefined
-                    }
-                />
+                <group key={light.id} userData={{ workspaceId: light.id }}>
+                    <StringLightsMesh
+                        light={light}
+                        fp={fp}
+                    />
+                </group>
             ))}
 
             {otherLights.map((light) => {
@@ -72,24 +60,18 @@ export function LightsLayer({
                 if (!t) return null
 
                 return (
-                    <LightFixtureMesh
-                        key={light.id}
-                        light={light}
-                        position={t.pos}
-                        rotation={t.rot}
-                        selected={
-                            interactive &&
-                            selectedId === light.id
-                        }
-                        onSelect={
-                            interactive
-                                ? () => onSelect?.(light.id)
-                                : undefined
-                        }
-                        opacity={opacity}
-                        transparent={transparent}
-                        forceCastShadow={shadowEligibleIds.has(light.id)}
-                    />
+                    <group key={light.id} userData={{ workspaceId: light.id }}>
+                        <LightFixtureMesh
+                            light={light}
+                            position={t.pos}
+                            rotation={t.rot}
+                            opacity={opacity}
+                            transparent={transparent}
+                            forceCastShadow={shadowEligibleIds.has(light.id)}
+                            ceilingHeight={fp.roomHeight}
+                            stripRealLight={stripRealLightIds?.has(light.id) ?? true}
+                        />
+                    </group>
                 )
             })}
         </>

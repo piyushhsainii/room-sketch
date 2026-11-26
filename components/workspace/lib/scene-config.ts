@@ -1,15 +1,19 @@
 import type { DoorStyle, FloorMaterial, WallMaterial } from './constants'
 import type { PlacedLight } from '../lights-constant'
+import type { BrandTheme } from './brand-theme'
 
 /** Canonical editor configuration. WorkspaceConfig is a derived legacy view. */
 export type RoomSceneConfig = {
     roomId: string
+    brandTheme?: BrandTheme
     wallColor?: string
     wallMaterial?: WallMaterial
     floorMaterial?: FloorMaterial
     wallOverrides?: Partial<Record<'north' | 'south' | 'east' | 'west', { color?: string; material?: WallMaterial }>>
     exteriorWallColor?: string
     exteriorWallMaterial?: WallMaterial
+    baseboardColor?: string
+    ceilingColor?: string
     wallMaterialSide?: 'interior' | 'exterior' | 'both'
 }
 

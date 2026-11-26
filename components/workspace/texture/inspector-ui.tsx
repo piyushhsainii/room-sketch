@@ -197,7 +197,7 @@ export function SegmentedControl<T extends string>({
 type ButtonVariant = 'secondary' | 'ghost' | 'danger'
 
 export function Button({
-    children, onClick, title, variant = 'secondary', style, flex,
+    children, onClick, title, variant = 'secondary', style, flex, disabled = false,
 }: {
     children: React.ReactNode
     onClick: () => void
@@ -205,6 +205,7 @@ export function Button({
     variant?: ButtonVariant
     style?: React.CSSProperties
     flex?: boolean
+    disabled?: boolean
 }) {
     const variants: Record<ButtonVariant, React.CSSProperties> = {
         secondary: { border: `1px solid ${COLOR.accentBorder}`, background: COLOR.accentSoft, color: COLOR.accent },
@@ -214,6 +215,7 @@ export function Button({
     return (
         <button
             onClick={onClick}
+            disabled={disabled}
             title={title}
             style={{
                 flex: flex ? 1 : undefined,
@@ -222,7 +224,8 @@ export function Button({
                 borderRadius: RADIUS.sm,
                 fontSize: 12.5,
                 fontWeight: 600,
-                cursor: 'pointer',
+                cursor: disabled ? 'not-allowed' : 'pointer',
+                opacity: disabled ? .5 : undefined,
                 transition: `background 150ms ${EASE}, transform 100ms ${EASE}`,
                 ...variants[variant],
                 ...style,
@@ -302,7 +305,7 @@ export function RangeRow({
     value, onChange, format, min = 0, max = 100, step = 1,
 }: { value: number; onChange: (v: number) => void; format: (v: number) => string; min?: number; max?: number; step?: number }) {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE.xs, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE.xs, flex: 1, minWidth: 0 }}>
             <input
                 type="range"
                 min={min}
@@ -310,7 +313,7 @@ export function RangeRow({
                 step={step}
                 value={value}
                 onChange={e => onChange(parseFloat(e.target.value))}
-                style={{ flex: 1, accentColor: COLOR.accent }}
+                style={{ flex: 1, minWidth: 0, accentColor: COLOR.accent }}
             />
             <span style={{ fontSize: 11.5, color: COLOR.textFaint, width: 36, textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
                 {format(value)}

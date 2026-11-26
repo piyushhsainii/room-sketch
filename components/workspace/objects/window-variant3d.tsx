@@ -1,16 +1,16 @@
-import { useRef } from "react"
+import { createContext, useContext, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
-import { EditorOpening } from "../lib/constants"
+import { EditorOpening, MATERIAL_REGISTRY } from "../lib/constants"
 import * as THREE from 'three'
 import { mat } from "../windows/materials"
-import { WindowGlass } from "./windows-glass"
+import { WindowGlass, WindowGlazing } from "./windows-glass"
 import { BayPanel, useBayCapGeometry } from "../hooks/useWindowGeometry"
 
 const INSTALL_GAP = 0.025
 
 function getFrameDimensions(op: EditorOpening) {
-    const frameWidth = op.width - INSTALL_GAP * 2
-    const frameHeight = op.height - INSTALL_GAP * 2
+    const frameWidth = Math.max(frameT * 2 + 0.03, op.width - INSTALL_GAP * 2)
+    const frameHeight = Math.max(frameT * 2 + 0.03, op.height - INSTALL_GAP * 2)
 
     return {
         frameWidth,
@@ -25,6 +25,17 @@ const sillColor = '#DCD5C6'
 const frameT = 0.045
 const frameDepth = 0.08
 const mullionT = 0.0
+export const DesignedWindowFrames = createContext(false)
+
+function FrameMaterial({ color, roughness, metalness, itemOpacity, itemTransparent }: {
+    color: string; roughness?: number; metalness?: number; itemOpacity: number; itemTransparent: boolean
+}) {
+    const designed = useContext(DesignedWindowFrames)
+    const finish = MATERIAL_REGISTRY['window-powder-coated-charcoal']
+    return designed
+        ? mat(finish.color, { roughness: finish.roughness, metalness: finish.metalness }, itemOpacity, itemTransparent)
+        : mat(color, { roughness, metalness }, itemOpacity, itemTransparent)
+}
 
 // Smoothly eases a ref toward `target`, mutating `current.current` in place
 // and returning the new value. Shared by every animated sub-component below
@@ -43,11 +54,13 @@ function OuterFrame({
     height,
     itemOpacity,
     itemTransparent,
+    color = frameColor,
 }: {
     width: number
     height: number
     itemOpacity: number
     itemTransparent: boolean
+    color?: string
 }) {
     const t = frameT
     const d = frameDepth
@@ -63,43 +76,37 @@ function OuterFrame({
             {/* OUTER FRAME */}
             <mesh position={[-width / 2 + t / 2, 0, 0]} castShadow receiveShadow>
                 <boxGeometry args={[t, height, d]} />
-                {mat(frameColor, { roughness: 0.45, metalness: 0.12 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.45} metalness={0.12} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[width / 2 - t / 2, 0, 0]} castShadow receiveShadow>
                 <boxGeometry args={[t, height, d]} />
-                {mat(frameColor, { roughness: 0.45, metalness: 0.12 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.45} metalness={0.12} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[0, height / 2 - t / 2, 0]} castShadow receiveShadow>
                 <boxGeometry args={[innerWidth, t, d]} />
-                {mat(frameColor, { roughness: 0.45, metalness: 0.12 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.45} metalness={0.12} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[0, -height / 2 + t / 2, 0]} castShadow receiveShadow>
                 <boxGeometry args={[innerWidth, t, d]} />
-                {mat(frameColor, { roughness: 0.45, metalness: 0.12 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.45} metalness={0.12} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
 
             {/* INNER GLAZING BEAD */}
             <mesh position={[-innerWidth / 2 + bead / 2, 0, d / 2 - beadDepth / 2]}>
                 <boxGeometry args={[bead, innerHeight, beadDepth]} />
-                {mat(frameColor, { roughness: 0.38 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.38} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[innerWidth / 2 - bead / 2, 0, d / 2 - beadDepth / 2]}>
                 <boxGeometry args={[bead, innerHeight, beadDepth]} />
-                {mat(frameColor, { roughness: 0.38 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.38} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[0, innerHeight / 2 - bead / 2, d / 2 - beadDepth / 2]}>
                 <boxGeometry args={[innerWidth - bead * 2, bead, beadDepth]} />
-                {mat(frameColor, { roughness: 0.38 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.38} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <mesh position={[0, -innerHeight / 2 + bead / 2, d / 2 - beadDepth / 2]}>
                 <boxGeometry args={[innerWidth - bead * 2, bead, beadDepth]} />
-                {mat(frameColor, { roughness: 0.38 }, itemOpacity, itemTransparent)}
-            </mesh>
-
-            {/* RUBBER GASKET */}
-            <mesh position={[0, 0, d / 2 - beadDepth - 0.004]}>
-                <boxGeometry args={[innerWidth - bead * 2, innerHeight - bead * 2, 0.003]} />
-                {mat("#222222", { roughness: 1 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={color} roughness={0.38} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
 
             {/* EXTERIOR SILL */}
@@ -137,7 +144,7 @@ function FlatSash({
         >
             <mesh>
                 <boxGeometry args={[width, height, 0.03]} />
-                {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <group position={[0, 0, 0.02]}>
                 <WindowGlass width={width * 0.86} height={height * 0.86} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
@@ -183,7 +190,7 @@ function SingleHungSashes({
             {/* Meeting rail */}
             <mesh position={[0, 0, frontZ + 0.001]}>
                 <boxGeometry args={[innerW, 0.02, 0.02]} />
-                {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
         </>
     )
@@ -230,7 +237,7 @@ function DoubleHungSashes({
             </group>
             <mesh position={[0, 0, frontZ + 0.001]}>
                 <boxGeometry args={[innerW, 0.02, 0.02]} />
-                {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
         </>
     )
@@ -270,7 +277,7 @@ function CasementSash({
             <group position={[width / 2, 0, 0]}>
                 <mesh>
                     <boxGeometry args={[width * 0.98, height * 0.98, 0.03]} />
-                    {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                    <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                 </mesh>
                 <group position={[0, 0, 0.025]}>
                     <WindowGlass width={width * 0.85} height={height * 0.85} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
@@ -319,7 +326,7 @@ function AwningSash({
             <group position={[0, -height / 2, 0]}>
                 <mesh>
                     <boxGeometry args={[width * 0.98, height * 0.98, 0.03]} />
-                    {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                    <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                 </mesh>
                 <group position={[0, 0, 0.025]}>
                     <WindowGlass width={width * 0.85} height={height * 0.85} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
@@ -367,7 +374,7 @@ function SlidingSash({
         >
             <mesh>
                 <boxGeometry args={[size[0], size[1], 0.03]} />
-                {mat(frameColor, { roughness: 0.5 }, itemOpacity, itemTransparent)}
+                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             </mesh>
             <group position={[0, 0, 0.02]}>
                 <WindowGlass width={size[0] * 0.84} height={size[1] * 0.84} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
@@ -376,10 +383,7 @@ function SlidingSash({
     )
 }
 
-export function WindowVariant3D({
-    op, angle, basePos, interactive = false, onToggleOpen,
-    opacity = 1, transparent = false,
-}: {
+type WindowProps = {
     op: EditorOpening
     angle: number
     basePos: [number, number, number]
@@ -387,7 +391,18 @@ export function WindowVariant3D({
     onToggleOpen?: () => void
     opacity?: number
     transparent?: boolean
-}) {
+}
+
+export function WindowVariant3D(props: WindowProps) {
+    return <WindowGlazing.Provider value={props.op.glazing ?? 'clear'}>
+        <WindowGeometry {...props} />
+    </WindowGlazing.Provider>
+}
+
+function WindowGeometry({
+    op, angle, basePos, interactive = false, onToggleOpen,
+    opacity = 1, transparent = false,
+}: WindowProps) {
     const { frameWidth, frameHeight, innerW, innerH } = getFrameDimensions(op)
     // 'window-fixed' kept as the legacy synonym for picture — see Phase 0 notes.
     const variant = op.variant ?? 'window-fixed'
@@ -399,6 +414,21 @@ export function WindowVariant3D({
     const openAmount = op.openAmount
 
     switch (variant) {
+        case 'window-storefront': {
+            const color = '#292B28'
+            const panes = Math.max(1, Math.ceil(innerW / 1.35))
+            return <group position={basePos} rotation={groupRot}>
+                <OuterFrame width={frameWidth} height={frameHeight} color={color} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
+                <WindowGlass width={innerW} height={innerH} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
+                {Array.from({ length: panes - 1 }, (_, index) => (
+                    <mesh key={index} position={[(index + 1) * innerW / panes - innerW / 2, 0, 0]} castShadow>
+                        <boxGeometry args={[0.044, innerH, frameDepth]} />
+                        <FrameMaterial color={color} roughness={0.45} metalness={0.25} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
+                    </mesh>
+                ))}
+            </group>
+        }
+
         case 'window-fixed':
         case 'window-picture': {
             return (
@@ -491,7 +521,7 @@ export function WindowVariant3D({
                     />
                     <mesh position={[0, 0, frameFrontZ]}>
                         <boxGeometry args={[mullionT * 1.4, innerH, 0.035]} />
-                        {mat(frameColor, {}, itemOpacity, itemTransparent)}
+                        <FrameMaterial color={frameColor} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     </mesh>
                 </group>
             )

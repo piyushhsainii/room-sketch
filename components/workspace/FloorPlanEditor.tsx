@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { inter } from '@/app/fonts/inter'
 import dynamic from 'next/dynamic'
 import { TOOL_CURSORS, Toolbar } from './Tools/ToolBar'
+import { brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from "./lib/brand-theme"
+import { isCustomAsset } from "./lib/custom-furniture"
 import { Annotation, ClosedShape, DEFAULT_FP, DEFAULT_SCENE_CONFIG, EditorOpening, EditorRoom, EditorTool, FloorPlanState, FURNITURE_CATEGORIES, FurnitureCategory, getFurnitureByCategory, isFurnitureNew, KEY_TO_DEFAULT_TOOL, LineNode, LineSegment, MIN_ROOM, PlacedWallDecor, PX_PER_M, STAIRS_FOOTPRINTS, WALL_DECOR_DEFAULTS, WallDecorType } from './lib/constants'
 import { bboxForEntity, bboxFullyInside, deriveClosedPolygons, getFloorContentBounds, getSegmentOpeningWorldPos, getWallHit, labelForHover, roomContainsPoint, snapFurniture, snapM, toCanvas, toWorld, tryConvertClosedLineShape, uid } from '@/lib/helpers'
 import * as THREE from 'three'
@@ -18,13 +20,17 @@ import EditorPerformanceMonitor from './EditorPerformanceMonitor'
 import ToolHintBar from '../ui/ToolHint'
 import { createPortal } from 'react-dom'
 import { LIGHT_FIXTURE_DEFAULTS, LIGHT_PLACEMENT_KIND, LightFixtureType, PlacedLight } from './lights-constant'
-import { OUTDOOR_OBJECT_FOOTPRINTS, OutdoorObjectType, PlacedOutdoorObject } from './lib/outdoor-constants'
+import { resolveLightTransform } from './lib/lights/resolveLightPosition'
+import { InspectionToolbar, inspectionModes } from './InspectionToolbar'
+import type { InspectionMode } from './mesh/inspection-wall'
+import { positionedOutdoorObjects, previewOutdoorAnchor, snapOutdoorObject } from './lib/outdoor-anchors'
+import { OUTDOOR_OBJECT_TYPES, outdoorFootprint } from './lib/outdoor-constants'
 import { getBuiltInViews } from './lib/camera'
 import { duplicateClosedShape, duplicateRoom, MirrorAxis, mirrorRoom } from './lib/duplicate'
 import { duplicateFurniture, duplicateOpening, duplicateOutdoorObject, duplicateStairs, duplicateWallDecor } from './lib/duplicate-items'
 import { FloatingDock } from '../ui/FloatingDock'
 import { useFurnitureCollisions } from './hooks/useFurnitureCollisions'
-import { FurnitureType, getFurnitureFootprint, PlacedFurniture } from './lib/furniture-constants'
+import { CATEGORY_LABELS, FurnitureType, getFurnitureFootprintFor, PlacedFurniture } from './lib/furniture-constants'
 import { classifySelection, getSelectionAnchorWorld, QuickActionMenu } from './QuickActionMenu'
 import { RoomTemplate, WallPreset } from './lib/presets'
 import { normalizeWallSegments, splitWallSegment } from './lib/wall-segments'
@@ -58,6 +64,9 @@ import { PracticalTools } from './PracticalTools'
 import { TracingUnderlay } from './TracingUnderlay'
 import { drawAlignmentGuides } from './lib/alignment-guides'
 import { FloorHistory, type HistoryEntry } from './lib/floor-history'
+import { revisionMarkers } from './lib/revision-highlights'
+import type { RevisionEntityChange } from '@/lib/workspace/revision-types'
+import type { EditorSnapshot } from '@/lib/workspace/editor-drafts'
 
 export const THEME = {
     bg: '#F7F7F5',
@@ -82,6 +91,9 @@ type Props = {
     onClose?: () => void
     onDraftChange?: (plan: ProjectFloorPlan, config: SceneConfig) => void
     onDiscardDraft?: () => void
+    onRevisionDraft?: (snapshot: EditorSnapshot, dirty: boolean) => void
+    recoveredDraft?: boolean
+    revisionHighlights?: RevisionEntityChange[]
     saveAccess?: 'checking' | 'guest' | 'signed-in'
     onSignInToSave?: () => void
     initialState?: FloorPlanState              // legacy — single-floor draft/fallback
@@ -97,6 +109,9 @@ export default function FloorPlanEditor({
     onClose,
     onDraftChange,
     onDiscardDraft,
+    onRevisionDraft,
+    recoveredDraft,
+    revisionHighlights,
     saveAccess,
     onSignInToSave,
     initialState,
@@ -112,6 +127,7 @@ export default function FloorPlanEditor({
     const canvasDivRef = useRef<HTMLDivElement>(null)
     const editorRef = useRef<HTMLDivElement>(null)
     const [zoom, setZoom] = useState(1)
+    const [planClarity, setPlanClarity] = useState<'clean' | 'detailed'>('clean')
     const zoomRef = useRef(zoom)
     const [pan, setPan] = useState({ x: 30, y: 30 })
     const panRef = useRef(pan)
@@ -174,7 +190,7 @@ export default function FloorPlanEditor({
     }, [floors, addProjectFloor])
 
     const [lastSavedSnapshot, setLastSavedSnapshot] = useState(() =>
-        projectId && (initialProjectFloorPlan || initialState)
+        projectId && !recoveredDraft && (initialProjectFloorPlan || initialState)
             ? { plan: projectDocument, sceneConfig }
             : null
     )
@@ -190,6 +206,10 @@ export default function FloorPlanEditor({
                 floor.order !== saved.order || floor.elevation !== saved.elevation ||
                 floor.visible !== saved.visible || currentState !== saved.state
         })
+
+    useEffect(() => {
+        onRevisionDraft?.({ projectFloorPlan: projectDocument, sceneConfig }, isDirty)
+    }, [onRevisionDraft, projectDocument, sceneConfig, isDirty])
 
     useEffect(() => {
         if (!onSave || !isDirty || onDraftChange) return
@@ -226,7 +246,6 @@ export default function FloorPlanEditor({
         window.addEventListener('keydown', exitOnEscape, true)
         return () => window.removeEventListener('keydown', exitOnEscape, true)
     }, [walkMode])
-    const justToggledRef = useRef(false)
 
     // ─────────────────────────────────────────────────────────────────────────
     // Selection                                                          NEW/CHANGED
@@ -302,17 +321,6 @@ export default function FloorPlanEditor({
     const { checkCollisions, overlappingRef, hasChanged, clear } = useFurnitureCollisions()
     const [overlappingIds, setOverlappingIds] = useState<Set<string>>(new Set())
     const furnitureByCategory = useMemo(() => getFurnitureByCategory(), [])
-    const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
-        seating: 'Seating',
-        tables: 'Tables',
-        bedroom: 'Bedroom',
-        kitchen: 'Kitchen',
-        bathroom: 'Bathroom',
-        storage: 'Storage',
-        decor: 'Decor',
-        lighting: 'Lighting',
-        wall: 'Wall',
-    }
     // ─────────────────────────────────────────────────────────────────────────
     // Annotations
     // ─────────────────────────────────────────────────────────────────────────
@@ -333,11 +341,8 @@ export default function FloorPlanEditor({
     const recenterPromptShownRef = useRef(false)
 
     const handleToggleInteractive = () => {
-        justToggledRef.current = true
-        setInteractiveMode(m => !m)
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => { justToggledRef.current = false })
-        })
+        setWalkMode(false)
+        setInteractiveMode(mode => !mode)
     }
 
     // 
@@ -359,9 +364,9 @@ export default function FloorPlanEditor({
 
 
     const hitOutdoorObject = useCallback((wx: number, wz: number) => {
-        return (fpRef.current.outdoorObjects ?? []).findLast(o => {
+        return positionedOutdoorObjects(fpRef.current).findLast(o => {
 
-            const fp2 = OUTDOOR_OBJECT_FOOTPRINTS[o.type] ?? { w: 0.5, d: 0.5 }
+            const fp2 = outdoorFootprint(o)
             const dx = wx - o.x, dz = wz - o.z
             const cosR = Math.cos(-o.rotation), sinR = Math.sin(-o.rotation)
             const lx = dx * cosR - dz * sinR
@@ -374,17 +379,10 @@ export default function FloorPlanEditor({
     }, [])
 
 
-    const handleSceneSelect = (id: string | null) => {
-        if (justToggledRef.current) return
+    const handleSceneSelect = useCallback((id: string | null) => {
         setSelectedId(id)
-        if (id) setRightTab('materials')
-    }
-    const handleToggleDoorOpen = useCallback((openingId: string) => {
-        setFp(prev => ({
-            ...prev,
-            openings: prev.openings.map(o => o.id === openingId ? { ...o, isOpen: !o.isOpen } : o)
-        }))
-    }, [])
+        if (id) setSheetOpen(false)
+    }, [setSelectedId])
 
     const pushHistory = useCallback((overrideFp?: FloorPlanState, overrideSceneConfig?: SceneConfig) => {
         const entry: HistoryEntry = {
@@ -729,7 +727,7 @@ export default function FloorPlanEditor({
 
             for (const { floor, derived } of ghostFloorsDerivedRef.current) {
                 ctx.save()
-                ctx.globalAlpha = 0.25
+                ctx.globalAlpha = 0.10
                 draw2D(
                     ctx, floor.state, 'select', null, [], null,
                     null, [],
@@ -738,7 +736,7 @@ export default function FloorPlanEditor({
                     derived.openingsByRoom, derived.openingsBySegment,
                     derived.shapesIndex, null,
                     derived.nodesById, derived.roomsById,
-                    sceneConfig.showFurniture, sceneConfig.showLabels
+                    false, false, 'ghost'
                 )
                 ctx.restore()
             }
@@ -753,11 +751,28 @@ export default function FloorPlanEditor({
                 openingsIndexRef.current.byRoom, openingsIndexRef.current.bySegment,
                 shapesIndexRef.current, marqueeRectRef.current,
                 nodesByIdRef.current, roomsByIdRef.current,
-                sceneConfig.showFurniture, sceneConfig.showLabels
+                sceneConfig.showFurniture, sceneConfig.showLabels, planClarity
             )
             drawAlignmentGuides(ctx, fpRef.current, selectedId, pan, zoom)
+            if (revisionHighlights?.length) {
+                ctx.save()
+                for (const marker of revisionMarkers(fpRef.current, activeFloorId, revisionHighlights)) {
+                    const x = toCanvas(marker.x, pan.x, zoom)
+                    const y = toCanvas(marker.z, pan.y, zoom)
+                    ctx.beginPath()
+                    ctx.arc(x, y, Math.max(10, marker.radius * PX_PER_M * zoom), 0, Math.PI * 2)
+                    ctx.strokeStyle = '#fff'
+                    ctx.lineWidth = 6
+                    ctx.stroke()
+                    ctx.strokeStyle = '#2563eb'
+                    ctx.lineWidth = 3
+                    ctx.stroke()
+                }
+                ctx.restore()
+            }
         })
-    }, [tool, selectedId, selectedIds, zoom, pan, overlappingIds, sceneConfig.showFurniture, sceneConfig.showLabels])
+    }, [tool, selectedId, selectedIds, zoom, pan, overlappingIds, sceneConfig.showFurniture, sceneConfig.showLabels, planClarity,
+        revisionHighlights, activeFloorId])
 
     useEffect(() => {
         scheduleRedraw()
@@ -775,7 +790,7 @@ export default function FloorPlanEditor({
 
     useEffect(() => {
         const h = (e: KeyboardEvent) => {
-            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
             const key = e.key.toLowerCase()
 
             if (KEY_TO_DEFAULT_TOOL[key]) {
@@ -868,6 +883,15 @@ export default function FloorPlanEditor({
             const kind = LIGHT_PLACEMENT_KIND[l.type]
 
             if (kind === 'wall-strip') {
+                const anchored = l.indoorAnchor && resolveLightTransform(l, fpRef.current)
+                if (anchored) {
+                    const [x, , z] = anchored.pos
+                    const dx = wx - x, dz = wz - z
+                    const along = dx * Math.cos(anchored.rot) - dz * Math.sin(anchored.rot)
+                    const across = dx * Math.sin(anchored.rot) + dz * Math.cos(anchored.rot)
+                    if (Math.abs(along) <= (l.width ?? 1) / 2 + .05 && Math.abs(across) <= Math.min(.15 / zoomRef.current, .3)) return l
+                    continue
+                }
                 // identical resolution + width-aware threshold to hitWallDecor
                 if (l.segmentNodeIds) {
                     const a = fpRef.current.lineNodes.find(n => n.id === l.segmentNodeIds![0])
@@ -888,7 +912,7 @@ export default function FloorPlanEditor({
                     const along = isH ? Math.abs(wx - dx) : Math.abs(wz - dz)
                     const across = isH ? Math.abs(wz - dz) : Math.abs(wx - dx)
                     if (along < (l.width ?? 1) / 2 + threshold * 0.3 && across < threshold) return l
-                }
+                } else if (l.x !== undefined && l.z !== undefined && Math.hypot(wx - l.x, wz - l.z) < threshold) return l
                 continue
             }
 
@@ -1104,7 +1128,7 @@ export default function FloorPlanEditor({
             case 'outdoor': {
                 const nx = snapM(wx), nz = snapM(wz)
                 pushHistory()
-                setFp(prev => ({ ...prev, outdoorObjects: (prev.outdoorObjects ?? []).map(o => o.id === id ? { ...o, x: nx, z: nz } : o) }))
+                setFp(prev => ({ ...prev, outdoorObjects: (prev.outdoorObjects ?? []).map(o => o.id === id ? snapOutdoorObject({ ...o, x: nx, z: nz }, prev) : o) }))
                 return
             }
             case 'room': {
@@ -1514,6 +1538,7 @@ export default function FloorPlanEditor({
             if (typeof hitLight === 'function') {
                 const lightHit = hitLight(wx, wz);
                 if (lightHit) {
+                    if (lightHit.indoorAnchor) { setSelectedId(lightHit.id); return }
                     if (!tryArmGroupDrag(lightHit.id)) setSelectedId(lightHit.id)
 
                     if (lightDragRef) {
@@ -1540,7 +1565,7 @@ export default function FloorPlanEditor({
                 const hitSeg = hitLineSegment(wx, wz)
                 const hitShape = hitClosedShape(wx, wz)
                 const hitFurn = (fpRef.current.furniture ?? []).findLast(f => {
-                    const fp2 = getFurnitureFootprint(f.type, undefined);
+                    const fp2 = getFurnitureFootprintFor(f, 1);
                     const dx = wx - f.x, dz = wz - f.z
                     const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                     const lx = dx * cosR - dz * sinR, lz = dx * sinR + dz * cosR
@@ -1606,7 +1631,7 @@ export default function FloorPlanEditor({
 
             // 4. Furniture & Stairs
             const hitFurnitureFirst = (fpRef.current.furniture ?? []).findLast(f => {
-                const fp2 = getFurnitureFootprint(f.type, undefined);
+                const fp2 = getFurnitureFootprintFor(f, 1);
                 const dx = wx - f.x, dz = wz - f.z
                 const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                 const lx = dx * cosR - dz * sinR
@@ -1917,10 +1942,14 @@ export default function FloorPlanEditor({
         }
         if (isWallDecorTool) {
             const decorType: WallDecorType = tool === 'wall-decor-led' ? 'led_strip'
+                : tool === 'wall-decor-sign' ? 'brand_sign'
                 : tool === 'wall-decor-pvc' ? 'wall_panel_pvc'
                     : tool === 'led_tv' ? 'led_tv'
                         : 'painting'
             const defaults = WALL_DECOR_DEFAULTS[decorType]
+            const signFor = (roomId?: string) => decorType === 'brand_sign'
+                ? { text: 'Your Brand', subtitle: '', ...brandSignColors(sceneConfigRef.current.rooms.find(entry => entry.roomId === roomId)?.brandTheme ?? DEFAULT_BRAND_THEME) }
+                : {}
 
             const room = hitRoom(wx, wz)
             if (room) {
@@ -1931,7 +1960,7 @@ export default function FloorPlanEditor({
                 const rawPos = isH ? wx - room.x : wz - room.z
                 const clampedPos = Math.max(defaults.width / 2, Math.min(wallLen - defaults.width / 2, rawPos))
                 const newDecor: PlacedWallDecor = {
-                    id: uid(), type: decorType, roomId: room.id, wall: wallDir,
+                    id: uid(), type: decorType, ...signFor(room.id), roomId: room.id, wall: wallDir,
                     position: parseFloat(clampedPos.toFixed(2)), width: defaults.width,
                     heightOffset: defaults.heightOffset, scale: 1,
                     facingInward: true, // NEW — explicit default, flip via PropsPanel after placing
@@ -1952,7 +1981,7 @@ export default function FloorPlanEditor({
                 const clampedPos = Math.max(defaults.width / 2, Math.min(segLen - defaults.width / 2, rawPos))
                 const clampedT = clampedPos / segLen
                 const newDecor: PlacedWallDecor = {
-                    id: uid(), type: decorType, roomId: seg.id,
+                    id: uid(), type: decorType, ...signFor(seg.id), roomId: seg.id,
                     position: parseFloat(clampedPos.toFixed(2)), width: defaults.width,
                     heightOffset: defaults.heightOffset, scale: 1,
                     segmentNodeIds: [fromId, toId], segmentT: clampedT,
@@ -1965,22 +1994,25 @@ export default function FloorPlanEditor({
         }
         if (tool === 'furniture') {
             const clickedFurniture = (fpRef.current.furniture ?? []).find(f => {
-                const fp2 = getFurnitureFootprint(f.type, undefined);
+                const fp2 = getFurnitureFootprintFor(f, 1);
                 // Rotate the test point into furniture local space
                 const dx = wx - f.x, dz = wz - f.z
                 const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                 const lx = dx * cosR - dz * sinR
                 const lz = dx * sinR + dz * cosR
-                return Math.abs(lx) < fp2.w / 2 + 0.1 && Math.abs(lz) < fp2.d / 2 + 0.1
+                return Math.abs(lx) < fp2.w * f.scale / 2 + 0.1 && Math.abs(lz) < fp2.d * f.scale / 2 + 0.1
             })
             if (clickedFurniture) {
                 furnitureDragRef.current = { id: clickedFurniture.id, ox: wx - clickedFurniture.x, oz: wz - clickedFurniture.z }
                 return
             }
             // Place new furniture
+            const room = hitRoom(wx, wz)
+            const theme = sceneConfigRef.current.rooms.find(entry => entry.roomId === room?.id)?.brandTheme
             const newF: PlacedFurniture = {
                 id: uid(),
                 type: selectedFurnitureType as FurnitureType,
+                finishPalette: theme && selectedFurnitureType && isCustomAsset(selectedFurnitureType) ? brandFurniturePalette(theme) : undefined,
                 x: snapFurniture(wx),
                 z: snapFurniture(wz),
                 rotation: 0,
@@ -2026,19 +2058,19 @@ export default function FloorPlanEditor({
 
             // Delete furniture
             const furIdx = (fpRef.current.furniture ?? []).findIndex(f => {
-                const fp2 = getFurnitureFootprint(f.type, undefined);
+                const fp2 = getFurnitureFootprintFor(f, 1);
                 const dx = wx - f.x, dz = wz - f.z
                 const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                 const lx = dx * cosR - dz * sinR, lz = dx * sinR + dz * cosR
-                return Math.abs(lx) < fp2.w / 2 + 0.15 && Math.abs(lz) < fp2.d / 2 + 0.15
+                return Math.abs(lx) < fp2.w * f.scale / 2 + 0.15 && Math.abs(lz) < fp2.d * f.scale / 2 + 0.15
             })
 
             const outdoorIdx = (fpRef.current.outdoorObjects ?? []).findIndex(o => {
-                const fp2 = OUTDOOR_OBJECT_FOOTPRINTS[o.type] ?? { w: 0.5, d: 0.5 }
+                const fp2 = outdoorFootprint(o)
                 const dx = wx - o.x, dz = wz - o.z
                 const cosR = Math.cos(-o.rotation), sinR = Math.sin(-o.rotation)
                 const lx = dx * cosR - dz * sinR, lz = dx * sinR + dz * cosR
-                return Math.abs(lx) < fp2.w / 2 + 0.15 && Math.abs(lz) < fp2.d / 2 + 0.15
+                return Math.abs(lx) < fp2.w * (o.scale ?? 1) / 2 + 0.15 && Math.abs(lz) < fp2.d * (o.scale ?? 1) / 2 + 0.15
             })
             if (outdoorIdx !== -1) {
                 pushHistory()
@@ -2364,17 +2396,14 @@ export default function FloorPlanEditor({
         }
         const isOutdoorTool = tool.startsWith('outdoor-')
         if (isOutdoorTool) {
-            const objType: OutdoorObjectType =
-                tool === 'outdoor-crosswalk' ? 'crosswalk'
-                    : tool === 'outdoor-dustbin' ? 'dustbin'
-                        : tool === 'outdoor-bench' ? 'bench'
-                            : 'mailbox'
-            const newObj: PlacedOutdoorObject = {
+            const objType = OUTDOOR_OBJECT_TYPES.find(type => tool === 'outdoor-' + type)
+            if (!objType) return
+            const newObj = snapOutdoorObject({
                 id: uid(), type: objType,
                 x: snapM(wx), z: snapM(wz),
                 rotation: 0, scale: 1,
                 materialId: objType === 'crosswalk' ? 'paving-stone-149' : undefined,
-            }
+            }, fpRef.current)
             pushHistory()
             setFp(prev => ({ ...prev, outdoorObjects: [...(prev.outdoorObjects ?? []), newObj] }))
             setSelectedId(newObj.id)
@@ -2412,7 +2441,7 @@ export default function FloorPlanEditor({
                                 newHoverId = hovShape.id
                             } else {
                                 const hovFurniture = (fpRef.current.furniture ?? []).findLast(f => {
-                                    const fp2 = getFurnitureFootprint(f.type, undefined);
+                                    const fp2 = getFurnitureFootprintFor(f, 1);
                                     const dx = wx - f.x, dz = wz - f.z
                                     const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                                     const lx = dx * cosR - dz * sinR
@@ -2533,7 +2562,7 @@ export default function FloorPlanEditor({
             })
             return
         }
-        if (tool === 'line' || tool === 'bend') {
+        if (tool === 'line' || tool === 'bend' || tool.startsWith('outdoor-')) {
             const p = { x: snapM(wx), z: snapM(wz) }
             previewRef.current = p
             setPreview(p)
@@ -2613,7 +2642,7 @@ export default function FloorPlanEditor({
                     const od = outdoorDragRef.current!
                     setFp(prev => ({
                         ...prev,
-                        outdoorObjects: (prev.outdoorObjects ?? []).map(o => o.id === od.id ? { ...o, x: snapM(wx - od.ox), z: snapM(wz - od.oz) } : o)
+                        outdoorObjects: (prev.outdoorObjects ?? []).map(o => o.id === od.id ? snapOutdoorObject({ ...o, x: snapM(wx - od.ox), z: snapM(wz - od.oz) }, prev) : o)
                     }))
                 },
             },
@@ -2895,7 +2924,7 @@ export default function FloorPlanEditor({
                                     furniture: (next.furniture ?? []).map(f => f.id === id ? { ...f, x: snapFurniture(s0.x + dx), z: snapFurniture(s0.z + dz) } : f),
                                     stairs: (next.stairs ?? []).map(s => s.id === id ? { ...s, x: snapM(s0.x + dx - s.width / 2), z: snapM(s0.z + dz - s.depth / 2) } : s),
                                     lineNodes: next.lineNodes.map(n => n.id === id ? { ...n, x: snapM(s0.x + dx), z: snapM(s0.z + dz) } : n),
-                                    outdoorObjects: (next.outdoorObjects ?? []).map(o => o.id === id ? { ...o, x: snapM(s0.x + dx), z: snapM(s0.z + dz) } : o),
+                                    outdoorObjects: (next.outdoorObjects ?? []).map(o => o.id === id ? { ...o, anchor: undefined, x: snapM(s0.x + dx), z: snapM(s0.z + dz) } : o),
                                     annotations: (next.annotations ?? []).map(a => a.id === id ? { ...a, x: s0.x + dx, z: s0.z + dz } : a),
                                 }
                             }
@@ -2933,7 +2962,7 @@ export default function FloorPlanEditor({
                                 newHoverId = hovShape.id
                             } else {
                                 const hovFurniture = (fpRef.current.furniture ?? []).findLast(f => {
-                                    const fp2 = getFurnitureFootprint(f.type, undefined);
+                                    const fp2 = getFurnitureFootprintFor(f, 1);
                                     const dx = wx - f.x, dz = wz - f.z
                                     const cosR = Math.cos(-f.rotation), sinR = Math.sin(-f.rotation)
                                     const lx = dx * cosR - dz * sinR
@@ -3307,7 +3336,7 @@ export default function FloorPlanEditor({
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.code === 'Space' && !spaceHeldRef.current) {
-                if (e.target instanceof HTMLInputElement) return
+                if (e.target instanceof HTMLElement && e.target.closest('input, textarea, button, summary, select, [contenteditable=true]')) return
                 e.preventDefault()
                 spaceHeldRef.current = true
                 if (canvasRef.current) canvasRef.current.style.cursor = 'grab'
@@ -3324,18 +3353,59 @@ export default function FloorPlanEditor({
         window.addEventListener('keyup', onKeyUp)
         return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp) }
     }, [])
-    // Open sheet on interactive mode
-    useEffect(() => {
-        if (interactiveMode && selectedId) {
-            setRightTab('properties')
-            setSheetOpen(true)
-        }
-    }, [selectedId, interactiveMode])
-
     useEffect(() => { sceneConfigRef.current = sceneConfig }, [sceneConfig])
 
 
     const [previewOpen, setPreviewOpen] = useState(true)
+    const [inspection, setInspection] = useState<InspectionMode>('solid')
+    const [floorSpacing, setFloorSpacing] = useState(0)
+    const [isolatedFloor, setIsolatedFloor] = useState(false)
+    const [floorOverrides, setFloorOverrides] = useState<Record<string, boolean>>({})
+    const [hintDismissed, setHintDismissed] = useState(true)
+    const [portalReady, setPortalReady] = useState(false)
+    const [interiorNudge, setInteriorNudge] = useState(false)
+    const nudgeSeen = useRef(false)
+    const hintKey = 'roomsketch.inspection-hint-dismissed'
+    useEffect(() => {
+        setPortalReady(true)
+        try { setHintDismissed(localStorage.getItem(hintKey) === '1') } catch { setHintDismissed(false) }
+    }, [])
+    const dismissInspectionHint = useCallback(() => {
+        setHintDismissed(true)
+        try { localStorage.setItem(hintKey, '1') } catch { /* Session dismissal still applies. */ }
+    }, [])
+    const changeInspection = useCallback((mode: InspectionMode) => {
+        setInspection(mode)
+        setInteriorNudge(false)
+        if (mode !== 'solid') dismissInspectionHint()
+    }, [dismissInspectionHint])
+    const requestInteriorNudge = useCallback(() => {
+        if (!nudgeSeen.current) { nudgeSeen.current = true; setInteriorNudge(true) }
+    }, [])
+    const selectedInterior = fp.furniture.some(item => item.id === selectedId && fp.rooms.some(room =>
+        item.x > room.x && item.x < room.x + room.width && item.z > room.z && item.z < room.z + room.depth))
+    useEffect(() => {
+        if (inspection === 'solid' && selectedInterior) requestInteriorNudge()
+    }, [inspection, selectedInterior, requestInteriorNudge])
+    const hiddenInspectionFloors = useMemo(() => new Set(floors.filter(floor =>
+        !(floorOverrides[floor.id] ?? (floor.visible || floor.id === activeFloorId))).map(floor => floor.id)),
+        [floors, floorOverrides, activeFloorId])
+    const inspectionFloors = useMemo(() => new Set(isolatedFloor ? [activeFloorId] :
+        floors.filter(floor => !hiddenInspectionFloors.has(floor.id)).map(floor => floor.id)),
+        [floors, isolatedFloor, activeFloorId, hiddenInspectionFloors])
+    useEffect(() => {
+        if (!previewOpen || walkMode) return
+        const handleKey = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+                event.key.toLowerCase() !== 'x' || (event.target instanceof HTMLElement &&
+                    (event.target.isContentEditable || event.target.closest('input, textarea, select')))) return
+            event.preventDefault()
+            const index = inspectionModes.findIndex(entry => entry.mode === inspection)
+            changeInspection(inspectionModes[(index + 1) % inspectionModes.length].mode)
+        }
+        window.addEventListener('keydown', handleKey)
+        return () => window.removeEventListener('keydown', handleKey)
+    }, [previewOpen, walkMode, inspection, changeInspection])
     const [splitRatio, setSplitRatio] = useState(0.46)
     const splitContainerRef = useRef<HTMLDivElement>(null)
     const dragStateRef = useRef<{ startX: number; startRatio: number; containerWidth: number } | null>(null)
@@ -3469,6 +3539,68 @@ export default function FloorPlanEditor({
     useEffect(() => {
         ghostFloorsDerivedRef.current = ghostFloorsDerived
     }, [ghostFloorsDerived])
+
+    const handleDeleteFromProperties = useCallback(() => {
+        if (!selectedId || selectedId.includes('::wall::') || selectedId.includes('::guard::')) return
+        pushHistory()
+        setFp(prev => {
+            const isRoom = prev.rooms.some(r => r.id === selectedId)
+            const isNode = prev.lineNodes.some(n => n.id === selectedId)
+            const isSeg = prev.lineSegments.some(s => s.id === selectedId)
+            const isShape = (prev.closedShapes ?? []).some(sh => sh.id === selectedId)
+            const isUnconfiguredShape = selectedId.startsWith('unconfigured::')  // NEW
+            const isFurniture = (prev.furniture ?? []).some(f => f.id === selectedId)
+            const isStairs = (prev.stairs ?? []).some(st => st.id === selectedId)
+            const isAnn = (prev.annotations ?? []).some(a => a.id === selectedId)
+            const isWallDecor = (prev.wallDecor ?? []).some(d => d.id === selectedId)
+            if (isWallDecor) return { ...prev, wallDecor: (prev.wallDecor ?? []).filter(d => d.id !== selectedId) }
+
+            if (isRoom) return { ...prev, rooms: prev.rooms.filter(r => r.id !== selectedId), openings: prev.openings.filter(o => o.roomId !== selectedId) }
+            if (isNode) return { ...prev, lineNodes: prev.lineNodes.filter(n => n.id !== selectedId), lineSegments: prev.lineSegments.filter(s => !s.nodeIds.includes(selectedId)) }
+            if (isSeg) return { ...prev, lineSegments: prev.lineSegments.filter(s => s.id !== selectedId), openings: prev.openings.filter(o => o.roomId !== selectedId) }
+            if (isShape || isUnconfiguredShape) {
+                const allPolys = deriveClosedPolygons(prev.lineNodes, prev.lineSegments)
+                const targetNodeIds = isUnconfiguredShape
+                    ? allPolys.find(poly => `unconfigured::${[...poly].sort().join(',')}` === selectedId)
+                    : (() => {
+                        const sh = (prev.closedShapes ?? []).find(sh => sh.id === selectedId)
+                        if (!sh) return undefined
+                        return allPolys.find(poly => [...poly].sort().join(',') === [...sh.nodeIds].sort().join(','))
+                            ?? sh.nodeIds
+                    })()
+                if (!targetNodeIds) return prev
+                return deleteAreaCascade(prev, targetNodeIds)
+            }
+
+            if (isFurniture) return { ...prev, furniture: (prev.furniture ?? []).filter(f => f.id !== selectedId) }
+            if (isStairs) return { ...prev, stairs: (prev.stairs ?? []).filter(st => st.id !== selectedId) }
+            if (isAnn) return { ...prev, annotations: (prev.annotations ?? []).filter(a => a.id !== selectedId) }
+            if (prev.outdoorObjects?.some(o => o.id === selectedId)) return { ...prev, outdoorObjects: prev.outdoorObjects.filter(o => o.id !== selectedId) }
+            if (prev.lights?.some(l => l.id === selectedId)) return { ...prev, lights: prev.lights.filter(l => l.id !== selectedId) }
+            return { ...prev, openings: prev.openings.filter(o => o.id !== selectedId) }
+        })
+        setSelectedId(null)
+    }, [pushHistory, selectedId, setFp, setSelectedId])
+
+    const updateFromPreview = useCallback((update: (current: FloorPlanState) => FloorPlanState) => {
+        const current = fpRef.current
+        const next = update(current)
+        if (next === current) return
+        pushHistory()
+        setFp(next)
+    }, [pushHistory, setFp])
+
+    const objectPanel = useMemo(() => interactiveMode && selectedId ? (
+        <PropsPanel fp={fp} selectedId={selectedId} inViewport
+            onChange={next => updateFromPreview(() => next)}
+            onDelete={handleDeleteFromProperties}
+            sceneConfig={sceneConfig}
+            onChangeSceneConfig={next => { pushHistory(); setSceneConfig(next) }}
+            onDuplicate={handleDuplicateSelected}
+            onMirror={handleMirrorSelected}
+        />
+    ) : null, [fp, handleDeleteFromProperties, handleDuplicateSelected, handleMirrorSelected, interactiveMode,
+        pushHistory, sceneConfig, selectedId, setSceneConfig, updateFromPreview])
 
     return (
         <>
@@ -3749,6 +3881,13 @@ export default function FloorPlanEditor({
 
                         />
 
+                        <div role="group" aria-label="Plan clarity" className="absolute bottom-3 left-3 flex gap-0.5 rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
+                            {(['clean', 'detailed'] as const).map(mode => <button key={mode} type="button" aria-pressed={planClarity === mode}
+                                onClick={() => setPlanClarity(mode)} title={`Plan clarity · ${mode}`}
+                                className={`min-h-10 rounded-md px-2.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-indigo-700 ${planClarity === mode ? 'bg-indigo-800 text-white' : 'text-neutral-800 hover:bg-neutral-100'}`}>
+                                {mode}
+                            </button>)}
+                        </div>
                         {/* Tool hint */}
                         <ToolHintBar
                             tool={tool}
@@ -3856,6 +3995,13 @@ export default function FloorPlanEditor({
                                         viewMode={viewMode}
                                         showUnderlay={showUnderlay}
                                         sceneConfig={sceneConfig}
+                                        inspection={walkMode ? 'solid' : inspection}
+                                        inspectionFloors={inspectionFloors}
+                                        floorSpacing={floorSpacing}
+                                        roof={roof}
+                                        designed={!!projectDocument.styleProfile}
+                                        outdoorGuide={walkMode ? undefined : previewOutdoorAnchor(tool, preview, fp)}
+                                        onInteriorOrbit={requestInteriorNudge}
                                         walkMode={walkMode}
                                         onExitWalk={exitWalk}
                                         walkPoseRef={walkPoseRef}
@@ -3863,10 +4009,22 @@ export default function FloorPlanEditor({
                                         interactiveMode={interactiveMode}
                                         selectedId={selectedId}
                                         onSelect={handleSceneSelect}
-                                        onToggleDoorOpen={handleToggleDoorOpen}
+                                        objectPanel={objectPanel}
+                                        onChangeObject={updateFromPreview}
                                         overlappingIds={overlappingIds}
+                                        revisionHighlights={revisionHighlights}
                                         cutoutDrawInProgress={cutoutArmed}
                                     />
+                                    {!walkMode && <InspectionToolbar mode={inspection} onMode={changeInspection}
+                                        floors={floors} activeFloorId={activeFloorId} hidden={hiddenInspectionFloors} isolated={isolatedFloor}
+                                        onFloor={id => setFloorOverrides(current => ({ ...current, [id]: hiddenInspectionFloors.has(id) }))}
+                                        onIsolate={() => setIsolatedFloor(value => !value)}
+                                        spacing={floorSpacing} onSpacing={setFloorSpacing}
+                                        onCamera={id => scene3DRef.current?.frameInspection(id)}
+                                        coach={!hintDismissed && (floors.length > 1 || fp.rooms.some(room => (room.wallType ?? 'solid') === 'solid') ||
+                                            (fp.closedShapes ?? []).some(shape => !shape.cutout?.enabled))}
+                                        onDismiss={() => { dismissInspectionHint(); setInteriorNudge(false) }}
+                                        nudge={interiorNudge} onDismissNudge={() => setInteriorNudge(false)} />}
                                     {walkMode && (
                                         <>
                                             <WalkMinimap pose={walkPoseRef} floors={floors} activeFloorId={activeFloorId} fp={fp} />
@@ -3884,7 +4042,7 @@ export default function FloorPlanEditor({
                         </>
                     )}
                 </div>
-                {!walkMode && typeof document !== 'undefined' && createPortal(
+                {!walkMode && portalReady && createPortal(
                     <div style={{ position: 'fixed', top: 64, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
@@ -3929,10 +4087,12 @@ export default function FloorPlanEditor({
                 >
                     <FloatingDock
                         activeId={layersOpen ? 'layers' : sheetOpen ? rightTab : null}
+                        shortcutsEnabled={!walkMode}
                         items={[
                             {
                                 id: 'layers',
                                 title: 'Floor View',
+                                shortcut: '1',
                                 icon: (
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-full">
                                         <path d="M12 2 2 7l10 5 10-5-10-5z" strokeLinejoin="round" />
@@ -3950,6 +4110,7 @@ export default function FloorPlanEditor({
                             {
                                 id: 'properties',
                                 title: 'Properties',
+                                shortcut: '2',
                                 icon: (
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-full">
                                         <rect x="3.5" y="4.5" width="17" height="13" rx="1.6" />
@@ -3967,6 +4128,7 @@ export default function FloorPlanEditor({
                             {
                                 id: 'scene',
                                 title: 'Scene',
+                                shortcut: '3',
                                 icon: (
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-full">
                                         <path d="M5 12V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4" />
@@ -3983,6 +4145,7 @@ export default function FloorPlanEditor({
                             {
                                 id: 'sun',
                                 title: 'Sun & Lighting',
+                                shortcut: '4',
                                 icon: (
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-full">
                                         <circle cx="12" cy="12" r="4.2" />
@@ -4209,45 +4372,7 @@ export default function FloorPlanEditor({
                                     fp={fp}
                                     selectedId={selectedId}
                                     onChange={setFp}
-                                    onDelete={() => {
-                                        if (!selectedId || selectedId.includes('::wall::')) return
-                                        setFp(prev => {
-                                            const isRoom = prev.rooms.some(r => r.id === selectedId)
-                                            const isNode = prev.lineNodes.some(n => n.id === selectedId)
-                                            const isSeg = prev.lineSegments.some(s => s.id === selectedId)
-                                            const isShape = (prev.closedShapes ?? []).some(sh => sh.id === selectedId)
-                                            const isUnconfiguredShape = selectedId.startsWith('unconfigured::')  // NEW
-                                            const isFurniture = (prev.furniture ?? []).some(f => f.id === selectedId)
-                                            const isStairs = (prev.stairs ?? []).some(st => st.id === selectedId)
-                                            const isAnn = (prev.annotations ?? []).some(a => a.id === selectedId)
-                                            const isWallDecor = (prev.wallDecor ?? []).some(d => d.id === selectedId)
-                                            if (isWallDecor) return { ...prev, wallDecor: (prev.wallDecor ?? []).filter(d => d.id !== selectedId) }
-
-                                            if (isRoom) return { ...prev, rooms: prev.rooms.filter(r => r.id !== selectedId), openings: prev.openings.filter(o => o.roomId !== selectedId) }
-                                            if (isNode) return { ...prev, lineNodes: prev.lineNodes.filter(n => n.id !== selectedId), lineSegments: prev.lineSegments.filter(s => !s.nodeIds.includes(selectedId)) }
-                                            if (isSeg) return { ...prev, lineSegments: prev.lineSegments.filter(s => s.id !== selectedId), openings: prev.openings.filter(o => o.roomId !== selectedId) }
-                                            if (isShape || isUnconfiguredShape) {
-                                                const allPolys = deriveClosedPolygons(prev.lineNodes, prev.lineSegments)
-                                                const targetNodeIds = isUnconfiguredShape
-                                                    ? allPolys.find(poly => `unconfigured::${[...poly].sort().join(',')}` === selectedId)
-                                                    : (() => {
-                                                        const sh = (prev.closedShapes ?? []).find(sh => sh.id === selectedId)
-                                                        if (!sh) return undefined
-                                                        return allPolys.find(poly => [...poly].sort().join(',') === [...sh.nodeIds].sort().join(','))
-                                                            ?? sh.nodeIds
-                                                    })()
-                                                if (!targetNodeIds) return prev
-                                                return deleteAreaCascade(prev, targetNodeIds)
-                                            }
-
-                                            if (isFurniture) return { ...prev, furniture: (prev.furniture ?? []).filter(f => f.id !== selectedId) }
-                                            if (isStairs) return { ...prev, stairs: (prev.stairs ?? []).filter(st => st.id !== selectedId) }
-                                            if (isAnn) return { ...prev, annotations: (prev.annotations ?? []).filter(a => a.id !== selectedId) }
-                                            return { ...prev, openings: prev.openings.filter(o => o.id !== selectedId) }
-                                        })
-                                        setSelectedId(null)
-                                        setSelectedIds([])
-                                    }}
+                                    onDelete={handleDeleteFromProperties}
                                     sceneConfig={sceneConfig}
                                     onChangeSceneConfig={setSceneConfig}
                                     onDuplicate={handleDuplicateSelected}

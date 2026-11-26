@@ -22,7 +22,11 @@ function isPrivatePath(pathname: string) {
 export async function proxy(request: NextRequest) {
   // MCP authenticates every request with its own revocable bearer credential.
   // Cookie refresh must not redirect or gate native MCP clients.
-  if (request.nextUrl.pathname === "/api/mcp") return NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
+  if (path === "/api/internal/mcp-export-worker" || path === "/api/mcp" || path.startsWith("/.well-known/oauth-") ||
+      /^\/api\/(?:mcp\/)?oauth\/(?:register|token|revoke)$/.test(path) || path === "/api/oauth/authorize") {
+    return NextResponse.next({ request });
+  }
   // Session refresh always runs, in every environment — this is
   // infrastructure (keeping the Supabase access token valid for
   // server-side reads), not a UX gate, so it shouldn't be dev-skipped.

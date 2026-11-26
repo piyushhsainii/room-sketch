@@ -4,6 +4,9 @@
 export function requestOrigin(request: Request) {
   const url = new URL(request.url);
   const host = request.headers.get('host');
-  if (host && /^[a-z\d.\-\[\]:]+$/i.test(host)) url.host = host;
+  if (host && /^[a-z\d.\-\[\]:]+$/i.test(host)) {
+    try { return new URL(`${url.protocol}//${host}`).origin; }
+    catch { /* Fall back to the request URL if the Host header is invalid. */ }
+  }
   return url.origin;
 }

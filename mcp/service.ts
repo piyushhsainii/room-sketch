@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { getEntitlements, PlanLimitError } from '@/lib/entitlements';
 import { projectFloorPlanToSceneJSON } from '@/lib/workspace/floorPlanConvertor';
 import { sceneConfigToWorkspaceConfig } from '@/lib/workspace/sceneConfigToWorkspaceConfig';
@@ -7,13 +7,14 @@ import { adminClient, authorize, type McpPrincipal } from './auth';
 import { emptyDocument, type DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { parseDocument } from './document-schema';
+import type { inspectRequirements } from './design-requirements';
+import type { ProjectRevision, RevisionSource } from '@/lib/workspace/revision-types';
+import { combineRevisionSummaries, historyEnabled, revisionKey } from './revisions';
+import { payloadHash } from './payload-hash';
+export { payloadHash } from './payload-hash';
 
-export type WriteResult = { project_id: string; revision: string; refs?: Record<string, string>; changes?: string[]; diagnostics?: unknown[] };
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
-    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
-}
-export function payloadHash(value: unknown) { return createHash('sha256').update(canonical(value)).digest('hex'); }
+export type WriteResult = { proposal_hash?: string; project_id: string; revision: string; refs?: Record<string, string>; changes?: string[]; diagnostics?: unknown[];
+  requirements?: ReturnType<typeof inspectRequirements>; rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
 
 export class ProjectService {
   private db = adminClient();
@@ -32,7 +33,7 @@ export class ProjectService {
 
   async get(projectId: string) {
     authorize(this.principal, 'projects:read', projectId);
-    const { data, error } = await this.db.from('projects').select('id,name,floorplan_editor_state')
+    const { data, error } = await this.db.from('projects').select('id,name,updated_at,floorplan_editor_state')
       .eq('user_id', this.principal.userId).eq('id', projectId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) throw new McpToolError('not_found', 'Project not found or not authorized.');
@@ -41,16 +42,80 @@ export class ProjectService {
       throw new McpToolError('unsupported_document', 'Open and save this project in the RoomSketch editor before using MCP.');
     const document = parseDocument({ revision: state.revision ?? null,
       projectFloorPlan: migrateToMultiFloor(state.projectFloorPlan ?? state.floorPlanState), sceneConfig: state.sceneConfig });
-    return { id: data.id as string, name: data.name as string, document };
+    const latest = historyEnabled() ? await this.revision(projectId, document.revision) : null;
+    return { id: data.id as string, name: data.name as string, document, updated_at: data.updated_at as string,
+      last_modified_by: (latest?.source ?? null) as RevisionSource | null };
+  }
+
+  async history(projectId: string, limit: number, cursor?: number) {
+    authorize(this.principal, 'projects:read', projectId);
+    const { data, error } = await this.db.from('project_revisions')
+      .select('revision,parent_revision,source,client,request_id,summary,created_at,sequence,projects!inner(user_id)')
+      .eq('projects.user_id', this.principal.userId).eq('project_id', projectId).order('sequence', { ascending: false })
+      .lt('sequence', cursor ?? Number.MAX_SAFE_INTEGER).limit(limit + 1);
+    if (error) throw new Error(error.message);
+    const rows = data.slice(0, limit);
+    return {
+      revisions: rows.map(({ sequence, projects: _owner, ...row }) => ({ ...row, revision: row.revision || null,
+        parent_revision: row.parent_revision || null, order: sequence }) as ProjectRevision & { order: number }),
+      next: data.length > limit ? rows.at(-1)?.sequence : undefined,
+    };
+  }
+
+  async revision(projectId: string, revision: string | null, includeSnapshot = false) {
+    authorize(this.principal, 'projects:read', projectId);
+    // The project lookup keeps access tied to current ownership even if ownership changes.
+    const { data, error } = await this.db.from('project_revisions')
+      .select(includeSnapshot
+        ? 'revision,parent_revision,source,client,request_id,summary,created_at,snapshot,sequence,projects!inner(user_id)'
+        : 'revision,parent_revision,source,client,request_id,summary,created_at,sequence,projects!inner(user_id)')
+      .eq('projects.user_id', this.principal.userId).eq('project_id', projectId).eq('revision', revisionKey(revision)).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    const { projects: _owner, snapshot, sequence, ...row } = data as unknown as ProjectRevision & {
+      projects: unknown; snapshot?: DesignDocument; sequence: number;
+    };
+    return { ...row, revision: row.revision || null, parent_revision: row.parent_revision || null,
+      has_parent: row.parent_revision !== null, order: sequence, snapshot };
+  }
+
+  async changesSince(projectId: string, base: string | null, current: string | null) {
+    if (base === current) return combineRevisionSummaries([]);
+    if (!historyEnabled()) return combineRevisionSummaries([], true);
+    const batch = await this.history(projectId, 101);
+    const currentIndex = batch.revisions.findIndex(item => item.revision === current);
+    const baseIndex = batch.revisions.findIndex(item => item.revision === base);
+    if (currentIndex < 0 || baseIndex <= currentIndex)
+      return combineRevisionSummaries([], true);
+    return combineRevisionSummaries(batch.revisions.slice(currentIndex, baseIndex).map(item => item.summary));
+  }
+
+  async restore(projectId: string, requestId: string, baseRevision: string | null, target?: { revision: string | null }) {
+    authorize(this.principal, 'projects:write', projectId);
+    const hash = payloadHash({ tool: target ? 'restore_revision' : 'undo_last_agent_change', projectId, baseRevision, target });
+    const receipt = await this.receipt(requestId, hash);
+    if (receipt) return { ...receipt, replayed: true };
+    const project = await this.get(projectId);
+    if (project.document.revision !== baseRevision) throw new McpToolError('revision_conflict', 'Read the latest revision before restoring.');
+    const latest = target ? null : await this.revision(projectId, baseRevision);
+    if (!target && (latest?.source !== 'mcp' || !latest.has_parent))
+      throw new McpToolError('undo_unsafe', 'Undo needs a most recent agent edit with a saved parent. Later editor edits may depend on the agent change.');
+    const restored = await this.revision(projectId, target ? target.revision : latest!.parent_revision, true);
+    if (!restored?.snapshot) throw new McpToolError('not_found', 'That revision is outside the available project history.');
+    const raw = restored.snapshot as DesignDocument & { floorPlanState?: Parameters<typeof migrateToMultiFloor>[0] };
+    const document = parseDocument({ ...raw, revision: raw.revision ?? null,
+      projectFloorPlan: migrateToMultiFloor(raw.projectFloorPlan ?? raw.floorPlanState!) });
+    return this.write({ projectId, requestId, hash, baseRevision, document });
   }
 
   async receipt(requestId: string, hash: string): Promise<WriteResult | null> {
     authorize(this.principal, 'projects:write');
     const { data, error } = await this.db.from('mcp_operations').select('payload_hash,result')
-      .eq('token_id', this.principal.tokenId).eq('request_id', requestId).maybeSingle();
+      .eq('token_id', this.principal.tokenId).eq('request_id', requestId)
+      .gt('created_at', new Date(Date.now() - 86_400_000).toISOString()).maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) return null;
-    if (data.payload_hash !== hash) throw new McpToolError('idempotency_conflict', 'request_id was already used with different arguments.');
+    if (data.payload_hash !== hash) throw new McpToolError('idempotency_mismatch', 'request_id was already used with different arguments.');
     return data.result as WriteResult;
   }
 
@@ -74,22 +139,45 @@ export class ProjectService {
     if (error) {
       const codes = ['revision_conflict', 'not_found', 'insufficient_scope', 'idempotency_conflict', 'unauthorized', 'project_limit'];
       const code = codes.find(code => error.message.includes(code));
-      if (code) throw new McpToolError(code, code === 'revision_conflict'
+      if (code) throw new McpToolError(code === 'idempotency_conflict' ? 'idempotency_mismatch' : code, code === 'revision_conflict'
         ? 'Project changed. Read the current revision and replan your edits.' : code.replaceAll('_', ' '));
       throw new Error(error.message);
     }
     return data as WriteResult;
   }
 
-  async create(name: string, requestId: string) {
+  async create(name: string, requestId: string, source?: {
+    identity: Record<string, unknown>; prepare: (document: DesignDocument) => Promise<DesignDocument>;
+  }) {
     authorize(this.principal, 'projects:write');
-    const hash = payloadHash({ tool: 'create_project', name });
+    if (this.principal.projectIds) throw new McpToolError('insufficient_scope', 'Project-restricted tokens cannot create projects.');
+    const hash = payloadHash({ tool: 'create_project', name, ...source?.identity });
     const receipt = await this.receipt(requestId, hash);
     if (receipt) return receipt;
     const document = emptyDocument();
     document.projectFloorPlan.activeFloorId = document.projectFloorPlan.floors[0].id;
-    const result = await this.write({ requestId, hash, projectId: randomUUID(), name, baseRevision: null, document, create: true });
+    const result = await this.write({ requestId, hash, projectId: randomUUID(), name, baseRevision: null,
+      document: source ? await source.prepare(document) : document, create: true });
     return result;
+  }
+
+  async updateMetadata(projectId: string, patch: { name?: string; archived?: boolean }) {
+    authorize(this.principal, 'projects:write', projectId);
+    const query = () => this.db.from('projects');
+    const current = await query().select('id,name,archived,updated_at').eq('id', projectId).eq('user_id', this.principal.userId).maybeSingle();
+    if (current.error) throw new Error(current.error.message);
+    if (!current.data) throw new McpToolError('not_found', 'Project not found or not authorized.');
+    const target = { ...(patch.name !== undefined && { name: patch.name }),
+      ...(patch.archived !== undefined && { archived: patch.archived, archived_at: patch.archived ? new Date().toISOString() : null }) };
+    if ((patch.name === undefined || patch.name === current.data.name) &&
+        (patch.archived === undefined || patch.archived === current.data.archived)) {
+      return { project_id: projectId, name: current.data.name, archived: current.data.archived, updated_at: current.data.updated_at };
+    }
+    const { data, error } = await query().update(target).eq('updated_at', current.data.updated_at).eq('id', projectId).eq('user_id', this.principal.userId)
+      .select('name,archived,updated_at').maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new McpToolError('revision_conflict', 'Project metadata changed. Read the project before retrying.');
+    return { project_id: projectId, ...data };
   }
 }
 

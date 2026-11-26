@@ -20,6 +20,7 @@ jest.mock('../service', () => {
       async plan() { return { id: 'free', features: new Set() }; }
       async list() { return { projects: [{ id: '00000000-0000-4000-8000-000000000002', name: 'Test' }], next_offset: null }; }
       async get() { return { name: 'Test', document: structuredClone(document) }; }
+      async changesSince() { return { entities: [], counts: { added: 0, modified: 0, removed: 0 }, more: true }; }
       async receipt(id: string) { return receipts.get(id) ?? null; }
       async write(args: { baseRevision: string; document: typeof document; projectId: string; result: object; requestId: string }) {
         if (args.baseRevision !== document.revision) throw new McpToolError('revision_conflict', 'Read the latest project.');
@@ -44,7 +45,7 @@ async function rpc(method: string, params: unknown, token = 'test-write') {
   return { status: response.status, body: await response.json() };
 }
 function value(response: Awaited<ReturnType<typeof rpc>>) { return JSON.parse(response.body.result.content[0].text); }
-beforeAll(() => { process.env.MCP_ENABLED = 'true'; });
+beforeAll(() => { process.env.MCP_ENABLED = 'true'; process.env.MCP_REQUIRE_PREVIEW = 'false'; process.env.MCP_PREVIEW_SIGNING_KEY = 'test-preview-signing-key'; });
 afterAll(() => { delete process.env.MCP_ENABLED; });
 
 test('official SDK client connects, negotiates, and calls a tool over the HTTP adapter', async () => {
@@ -54,10 +55,18 @@ test('official SDK client connects, negotiates, and calls a tool over the HTTP a
       fetch: async (url, init) => handleMcp(new Request(url, init)),
       requestInit: { headers: { Authorization: 'Bearer test-read' } },
     }));
-    expect((await client.listTools()).tools).toHaveLength(9);
+    expect((await client.listTools()).tools.map(tool => tool.name)).toContain('generate_furniture_glb');
     const result = await client.callTool({ name: 'get_capabilities', arguments: {} });
     expect(result.isError).not.toBe(true);
     expect(JSON.stringify(result.content)).toContain('metres');
+    const model = await client.callTool({ name: 'generate_furniture_glb', arguments: { asset_id: 'cafe_counter', width: 4.2 } });
+    expect(model.isError).not.toBe(true);
+    const asset = (model.structuredContent as { result: { data: string; width: number } }).result;
+    const glb = Buffer.from(asset.data, 'base64');
+    expect(glb.subarray(0, 4).toString()).toBe('glTF');
+    expect(glb.readUInt32LE(8)).toBe(glb.length);
+    const scene = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+    expect(scene.nodes.some((node: { scale: number[] }) => node.scale[0] === 4.2)).toBe(true);
   } finally { await client.close(); }
 });
 
@@ -70,25 +79,74 @@ test('HTTP initialization, tool discovery, resources and prompts work through th
   expect(resources.body.result.contents[0].text).toContain('revision_conflict');
   const prompt = await rpc('prompts/get', { name: 'design_house', arguments: { brief: 'Two bedrooms' } });
   expect(prompt.body.result.messages[0].content.text).toContain('Two bedrooms');
+  const workspace = await rpc('prompts/get', { name: 'design_workspace', arguments: { brief: 'Training studio' } });
+  expect(workspace.body.result.messages[0].content.text).toContain('get_design_guidance');
+});
+
+test('workspace guidance and suitability search guide fixture and surface selection', async () => {
+  const guidance = value(await rpc('tools/call', { name: 'get_design_guidance', arguments: { topic: 'lighting' } }));
+  expect(guidance.lighting.join(' ')).toMatch(/general, task and accent/);
+  const lights = value(await rpc('tools/call', { name: 'search_catalog', arguments: { kind: 'lights', query: 'retail display' } }));
+  expect(lights.entries).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'track_lighting', anchor: 'point' })]));
+  const materials = value(await rpc('tools/call', { name: 'search_catalog', arguments: { kind: 'materials', domain: 'floor' } }));
+  expect(materials.entries).not.toHaveLength(0);
+  expect(materials.entries.every((entry: { domains: string[]; roughness: number }) => entry.domains.includes('floor') && typeof entry.roughness === 'number')).toBe(true);
+});
+
+test('catalog tools expose alias reasons, cursor paging and account-plan filtering', async () => {
+  const lookup = value(await rpc('tools/call', { name: 'search_catalog', arguments: { query: 'gaming system' } }, 'test-read'));
+  expect(lookup.entries).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'gaming_console', match_reason: 'alias' })]));
+  const args = { name: 'list_materials', arguments: { domain: 'floor', limit: 1 } };
+  const first = value(await rpc('tools/call', args, 'test-read'));
+  const second = value(await rpc('tools/call', { ...args, arguments: { ...args.arguments, cursor: first.next_cursor } }, 'test-read'));
+  expect(first.entries[0].id).not.toBe(second.entries[0].id);
+  const restricted = value(await rpc('tools/call', { name: 'get_catalog_item', arguments: { id: 'wood-walnut', kind: 'materials' } }, 'test-read'));
+  expect(restricted.error.code).toBe('not_found');
+});
+
+test('GLB generation accepts a mixed-shape assembly and derives its dimensions', async () => {
+  const glb = value(await rpc('tools/call', { name: 'generate_furniture_glb', arguments: { asset_id: 'custom_model', model_parts: [
+    { shape: 'box', position: [3, 2, 0], size: [2, .2, 1] },
+    { shape: 'cylinder', position: [3, 1, 0], size: [.4, 2, .4], finish: 'metal' },
+  ] } }));
+  expect(glb).toMatchObject({ width: 2, height: 2.1, depth: 1 });
+  const bytes = Buffer.from(glb.data, 'base64');
+  const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+  expect(model.accessors).toHaveLength(6);
+  expect(model.nodes[1].translation).toEqual([0, 1, 0]);
 });
 
 test('real MCP workflow previews, saves, replays a retry, and refuses a stale revision', async () => {
   const project_id = '00000000-0000-4000-8000-000000000002';
   const project = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
-  const operations = [{ op: 'add_room', floor_id: project.floors[0].id, ref: 'kitchen', label: 'Kitchen', x: 0, z: 0, width: 4, depth: 3 }];
+  const operations = [{ op: 'add_room', floor_id: project.floors[0].id, ref: 'kitchen', label: 'Coffee Kitchen', x: 0, z: 0, width: 4, depth: 3 }];
   const preview = value(await rpc('tools/call', { name: 'preview_changes', arguments: { project_id, operations } }));
   expect(preview.proposed.floors[0].rooms).toHaveLength(1);
+  expect(preview.proposed.style_profile.buildingType).toBe('cafe');
+  expect(preview.proposed.roof).toMatchObject({ type: 'flat', visible: true });
+  expect(preview.completion_skipped).toContainEqual({ item: 'outdoor seating', reason: 'the existing frontage has no clear seating bay' });
+  const inferredFromRequest = value(await rpc('tools/call', { name: 'preview_changes',
+    arguments: { project_id, operations, request_text: 'Scandinavian bakery and coffee shop' } }));
+  expect(inferredFromRequest.style_profile.style).toBe('Scandinavian');
+  const design_brief = { brief: 'A small residential kitchen', outdoor: false };
+  const completedPreview = value(await rpc('tools/call', { name: 'preview_changes', arguments: { project_id, operations, design_brief } }));
+  expect(completedPreview.proposed.roof).toMatchObject({ type: 'flat', visible: true });
+  expect(completedPreview.proposed.floors[0].rooms[0].surface_finishes).toMatchObject({ floor: 'concrete' });
   const before = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
   expect(before.floors[0].rooms).toHaveLength(0);
   const args = { project_id, operations, base_revision: project.revision, request_id: '00000000-0000-4000-8000-000000000004' };
   const saved = value(await rpc('tools/call', { name: 'apply_changes', arguments: args }));
   expect(saved.revision).not.toBe(project.revision);
+  expect(saved.style_profile).toEqual(preview.style_profile);
+  expect(saved.completion_skipped).toEqual(preview.completion_skipped);
+  expect(saved.changes).toContain('Skipped outdoor seating: the existing frontage has no clear seating bay.');
   const retry = value(await rpc('tools/call', { name: 'apply_changes', arguments: args }));
   expect(retry.revision).toBe(saved.revision); expect(retry.replayed).toBe(true);
   const conflict = value(await rpc('tools/call', { name: 'apply_changes', arguments: { ...args, request_id: '00000000-0000-4000-8000-000000000005' } }));
   expect(conflict.error.code).toBe('revision_conflict');
   const after = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
   expect(after.floors[0].rooms).toHaveLength(1);
+  expect(after.floors[0].rooms[0].surface_finishes).toEqual(preview.proposed.floors[0].rooms[0].surface_finishes);
 });
 
 test('read-only tokens cannot mutate and invalid tool arguments are rejected', async () => {
@@ -112,4 +170,74 @@ test('HTTP denies missing credentials, foreign origins, oversized payloads, and 
   process.env.MCP_ENABLED = 'false';
   expect((await rpc('tools/list', {})).status).toBe(503);
   process.env.MCP_ENABLED = 'true';
+});
+
+test('set_lighting_mood uses the existing preview and apply paths and defaults to a dry run', async () => {
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const initial = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
+  const floor_id = initial.floors[0].id;
+  const saved = value(await rpc('tools/call', { name: 'apply_changes', arguments: {
+    project_id, base_revision: initial.revision, request_id: '00000000-0000-4000-8000-000000000091', operations: [
+      { op: 'add_room', floor_id, ref: 'room', label: 'Mood room', x: 30, z: 0, width: 4, depth: 4 },
+      { op: 'add_light', floor_id, ref: 'strip', type: 'shelf_strip', anchor: { kind: 'room_wall', room_id: 'room', wall: 'north', position: 2 } },
+    ],
+  } }));
+  const props = { project_id, floor_id, room_id: saved.refs.room, mood: 'cyberpunk' };
+  const preview = value(await rpc('tools/call', { name: 'set_lighting_mood', arguments: props }, 'test-read'));
+  const getStrip = (project: typeof initial) => project.floors[0].lights.find((light: { id: string }) => light.id === saved.refs.strip);
+  expect(getStrip(preview.proposed).color).toBe('#A855F7');
+  const before = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
+  expect(getStrip(before).color).toBe('#FFE5A8');
+  const applyArgs = { ...props, dry_run: false, base_revision: preview.base_revision, request_id: '00000000-0000-4000-8000-000000000092' };
+  const unauthorized = value(await rpc('tools/call', { name: 'set_lighting_mood', arguments: applyArgs }, 'test-read'));
+  expect(unauthorized.error.code).toBe('insufficient_scope');
+  const applied = value(await rpc('tools/call', { name: 'set_lighting_mood', arguments: applyArgs }));
+  expect(applied.changes).toContain('Applied cyberpunk lighting to Mood room');
+  expect(getStrip(value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }))).color).toBe('#A855F7');
+});
+
+test('preview receipts bind the exact proposal through the HTTP transport', async () => {
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const operations = [{ op: 'add_floor', ref: 'reviewed', label: 'Reviewed floor', height: 3 }];
+  const preview = value(await rpc('tools/call', { name: 'preview_changes', arguments: { project_id, operations } }));
+  expect(preview.preview_token).toEqual(expect.any(String));
+  const request_id = '00000000-0000-4000-8000-000000000098';
+  const args = { project_id, operations, request_id, base_revision: preview.base_revision, preview_token: preview.preview_token };
+  const changed = value(await rpc('tools/call', { name: 'apply_changes', arguments: {
+    ...args, operations: [{ ...operations[0], label: 'Unreviewed floor' }],
+  } }));
+  expect(changed.error.code).toBe('preview_mismatch');
+  const saved = value(await rpc('tools/call', { name: 'apply_changes', arguments: args }));
+  expect(saved.error).toBeUndefined();
+  expect(value(await rpc('tools/call', { name: 'apply_changes', arguments: args })).replayed).toBe(true);
+});
+
+test('strict mode refuses unreviewed writes and compares alternatives against one revision', async () => {
+  process.env.MCP_REQUIRE_PREVIEW = 'true';
+  try {
+    const project_id = '00000000-0000-4000-8000-000000000002';
+    const operations = [{ op: 'add_floor', ref: 'strict', label: 'Strict', height: 3 }];
+    const first = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
+    const request_id = '00000000-0000-4000-8000-000000000099';
+    const missing = value(await rpc('tools/call', { name: 'apply_changes',
+      arguments: { project_id, operations, base_revision: first.revision, request_id } }));
+    expect(missing.error.code).toBe('preview_required');
+    const compared = value(await rpc('tools/call', { name: 'compare_designs', arguments: {
+      project_id, request_text: 'Study', alternatives: [
+        { label: 'A', operations },
+        { label: 'B', operations: [{ ...operations[0], label: 'Alternative' }] },
+      ],
+    } }));
+    expect(compared.alternatives).toHaveLength(2);
+    expect(compared.alternatives.every((choice: { applicable: boolean }) => choice.applicable)).toBe(true);
+    expect(compared.alternatives[0].preview_token).not.toBe(compared.alternatives[1].preview_token);
+    expect(compared.alternatives[0].schematic_preview.svg).toContain('<svg');
+    const saved = value(await rpc('tools/call', { name: 'apply_changes', arguments: {
+      project_id, operations, request_text: 'Study', base_revision: compared.base_revision, request_id,
+      preview_token: compared.alternatives[0].preview_token,
+    } }));
+    expect(saved.error).toBeUndefined();
+    expect(saved.proposal_hash).toBe(compared.alternatives[0].proposal_hash);
+    expect(saved.refs).toEqual(compared.alternatives[0].refs);
+  } finally { process.env.MCP_REQUIRE_PREVIEW = 'false'; }
 });

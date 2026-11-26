@@ -3,6 +3,9 @@ import { allowedOrigin, authenticate } from './auth';
 import { createServer } from './server';
 import { McpToolError, publicError } from './errors';
 import { requestOrigin } from './origin';
+import { oauthAvailable, oauthChallenge } from './oauth-metadata';
+import { logMcpRequest, mcpRequestId, withMcpRequest } from './observability';
+import { recordMcpMutation } from './mutation-audit';
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -22,29 +25,42 @@ async function boundedBody(request: Request) {
   catch { throw new McpToolError('invalid_request', 'Invalid JSON.'); }
 }
 
-export async function handleMcp(request: Request) {
-  if (process.env.MCP_ENABLED !== 'true') return Response.json({ error: 'MCP is disabled.' }, { status: 503 });
-  if (!allowedOrigin(request)) return Response.json({ error: 'Origin not allowed.' }, { status: 403 });
+export function handleMcp(request: Request) {
+  return withMcpRequest(() => respond(request));
+}
+
+async function respond(request: Request) {
+  const start = performance.now();
+  const requestId = mcpRequestId();
+  let body: unknown;
+  const finish = (response: Response) => {
+    response.headers.set('X-Request-Id', requestId);
+    logMcpRequest({ request, body, status: response.status, latencyMs: performance.now() - start });
+    return response;
+  };
+  if (process.env.MCP_ENABLED !== 'true') return finish(Response.json({ error: 'RoomSketch MCP is disabled on this deployment. Set MCP_ENABLED=true to enable it.', request_id: requestId }, { status: 503 }));
+  if (!allowedOrigin(request)) return finish(Response.json({ error: 'Origin not allowed.', request_id: requestId }, { status: 403 }));
   // Stateless transport: no persistent GET stream or session deletion.
-  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  if (request.method !== 'POST') return finish(new Response(null, { status: 405, headers: { Allow: 'POST' } }));
   try {
     const principal = await authenticate(request);
-    const body = await boundedBody(request);
+    body = await boundedBody(request);
     const server = createServer(principal, requestOrigin(request));
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {
       await server.connect(transport);
       const response = await transport.handleRequest(request, { parsedBody: body });
       response.headers.set('Cache-Control', 'no-store');
-      return response;
+      await recordMcpMutation({ principal, request, body, status: response.status, latencyMs: performance.now() - start });
+      return finish(response);
     } finally { await server.close(); }
   } catch (error) {
     const code = error instanceof McpToolError ? error.code : 'internal_error';
     const status = code === 'unauthorized' ? 401 : code === 'rate_limited' ? 429 : code === 'payload_too_large' ? 413 :
       code === 'invalid_request' ? 400 : code === 'unavailable' ? 503 : 500;
     const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
-    if (status === 401) headers['WWW-Authenticate'] = 'Bearer realm="RoomSketch MCP"';
+    if (status === 401) headers['WWW-Authenticate'] = oauthAvailable(request) ? oauthChallenge() : 'Bearer realm="RoomSketch MCP"';
     if (status === 429) headers['Retry-After'] = '60';
-    return Response.json({ error: publicError(error) }, { status, headers });
+    return finish(Response.json({ error: publicError(error), request_id: requestId }, { status, headers }));
   }
 }

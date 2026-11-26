@@ -1,0 +1,30 @@
+name: Recover MCP exports
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-export-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: vars.MCP_EXPORT_RECOVERY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Advance queued exports
+        env:
+          ORIGIN: ${{ vars.ROOMSKETCH_ORIGIN }}
+          CRON_SECRET: ${{ secrets.ROOMSKETCH_CRON_SECRET }}
+        run: |
+          test -n "$ORIGIN"
+          test -n "$CRON_SECRET"
+          curl --fail --silent --show-error --max-time 75 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "$ORIGIN/api/internal/mcp-export-worker"

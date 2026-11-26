@@ -1,0 +1,270 @@
+import { entityId } from './entity-ids';
+import { z } from 'zod'
+import { BUILDING_TYPES, defaultDesignProfile } from '@/components/workspace/lib/design-profile'
+import type { FloorMaterial, WallMaterial } from '@/components/workspace/lib/constants'
+import type { Floor } from '@/components/workspace/lib/floor-data'
+import type { RoomSceneConfig } from '@/components/workspace/lib/scene-config'
+import { outdoorBounds, type PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants'
+import { facadePoint, rotateOutdoorOffset } from '@/components/workspace/lib/outdoor-anchors'
+import { materialCatalog } from './catalog'
+import type { DesignDocument, Diagnostic } from './document'
+import type { Operation } from './schemas'
+
+const hex = z.string().regex(/^#[\da-f]{6}$/i)
+export const designBriefSchema = z.object({
+  brief: z.string().trim().min(1).max(4000),
+  building_type: z.enum(BUILDING_TYPES).optional(),
+  style: z.string().trim().min(1).max(120).optional(),
+  mood: z.string().trim().min(1).max(120).optional(),
+  palette: z.object({ dominant: hex, secondary: hex, accent: hex }).strict().optional(),
+  outdoor: z.boolean().optional(),
+}).strict()
+
+export const requestTextSchema = z.string().trim().min(1).max(4000)
+type DesignBrief = z.infer<typeof designBriefSchema>
+type SkippedItem = { item: string; reason: string }
+
+const sides = ['north', 'south', 'east', 'west'] as const
+const wetRoom = /\b(wc|bath\w*|restroom|toilet|wash\w*|shower)\b/i
+const prepRoom = /\b(kitchen|prep|storage|utility|stock\w*|service|back.of.house)\b/i
+const roomConfig = (configs: RoomSceneConfig[], id: string) => configs.find(config => config.roomId === id)
+const availableSlots = ({ state }: Floor) => 2000 -
+  [state.rooms, state.furniture, state.openings, state.lights, state.outdoorObjects, state.wallDecor].reduce((total, items) => total + items.length, 0)
+
+export function validateFinishes(document: DesignDocument): Diagnostic[] {
+  const diagnostics: Diagnostic[] = []
+  for (const floor of document.projectFloorPlan.floors) {
+    for (const room of floor.state.rooms) {
+      const config = roomConfig(document.sceneConfig.rooms, room.id)
+      const missing = [
+        !config?.floorMaterial && 'floor',
+        !(config?.wallMaterial || room.wallMaterial) && 'walls',
+        !(config?.exteriorWallMaterial || room.exteriorWallMaterial) && 'facade',
+        !config?.baseboardColor && 'baseboard',
+        !config?.ceilingColor && 'ceiling',
+      ].filter(Boolean)
+      if (missing.length) diagnostics.push({ severity: 'warning', code: 'missing_finish', floor_id: floor.id,
+        entity_id: room.id, message: `${room.label} has no explicit finish for ${missing.join(', ')}.` })
+    }
+    for (const segment of floor.state.lineSegments) {
+      const config = roomConfig(document.sceneConfig.rooms, segment.id)
+      if (!config?.wallMaterial || !config?.exteriorWallMaterial)
+        diagnostics.push({ severity: 'warning', code: 'missing_finish', floor_id: floor.id,
+          entity_id: segment.id, message: 'Line wall has no explicit finish for one or both faces.' })
+    }
+  }
+  return diagnostics
+}
+
+function addFrontage(floor: Floor, changes: string[], skip: (item: string, reason: string) => void, accent: string, materialId: string) {
+  const fp = floor.state
+  if (fp.outdoorObjects.some(item => item.type === 'terrace' || item.type === 'patio_set')) {
+    skip('outdoor seating', 'existing terrace or seating was preserved')
+    return
+  }
+  const candidates = fp.rooms.flatMap(room => sides.map(side => ({
+    room, side, span: side === 'north' || side === 'south' ? room.width : room.depth,
+    doors: fp.openings.filter(item => item.roomId === room.id && item.type === 'door' && item.wall === side),
+  }))).sort((a, b) => Number(b.doors.length > 0) - Number(a.doors.length > 0) || b.span - a.span)
+
+  for (const { room, side, span, doors } of candidates) {
+    if (wetRoom.test(room.label) || prepRoom.test(room.label)) continue
+    const create = (type: PlacedOutdoorObject['type'], position: number, distance: number, props: Partial<PlacedOutdoorObject> = {}): PlacedOutdoorObject => {
+      const face = facadePoint(room, side, position)
+      return { id: entityId(), type, x: face.x + face.nx * distance, z: face.z + face.nz * distance,
+        scale: 1, rotation: face.rotation, ...props }
+    }
+    const clear = (item: PlacedOutdoorObject, includeOutdoor = true) => {
+      const bounds = outdoorBounds(item)
+      const overlaps = (other: ReturnType<typeof outdoorBounds>) => bounds.minX < other.maxX - 0.001 &&
+        bounds.maxX > other.minX + 0.001 && bounds.minZ < other.maxZ - 0.001 && bounds.maxZ > other.minZ + 0.001
+      return !fp.rooms.some(r => overlaps({ minX: r.x, maxX: r.x + r.width, minZ: r.z, maxZ: r.z + r.depth })) &&
+        !fp.lineNodes.some(node => node.x > bounds.minX && node.x < bounds.maxX && node.z > bounds.minZ && node.z < bounds.maxZ) &&
+        (!includeOutdoor || !fp.outdoorObjects.some(other => overlaps(outdoorBounds(other))))
+    }
+    const walk = create('sidewalk', span / 2, 0.6, { width: span, depth: 1.2, color: '#B6ADA0' })
+    if (!clear(walk, false)) continue
+    const doorIntervals = doors.map(door => [door.position - door.width / 2 - 0.55, door.position + door.width / 2 + 0.55])
+      .sort(([a], [b]) => a - b)
+    const free: [number, number][] = []
+    let start = 0.2
+    for (const [left, right] of doorIntervals) {
+      if (left > start) free.push([start, left])
+      start = Math.max(start, right)
+    }
+    if (span - 0.2 > start) free.push([start, span - 0.2])
+    for (const [left, right] of free.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))) {
+      const width = Math.min(right - left, 10)
+      if (width < 2.7) continue
+      const center = (left + right) / 2
+      const terrace = create('terrace', center, 2.7, { width, depth: 3, materialId, color: '#A78C6F' })
+      if (!clear(terrace)) continue
+      const added: PlacedOutdoorObject[] = [terrace]
+      const count = Math.floor(width / 2.7)
+      for (let i = 0; i < count; i++) {
+        const table = create('patio_set', center - width / 2 + width * (i + 0.5) / count, 2.7)
+        const offset = rotateOutdoorOffset(table.x - terrace.x, table.z - terrace.z, -terrace.rotation)
+        table.anchor = { kind: 'terrace', targetId: terrace.id, offsetX: offset.x, offsetZ: offset.z }
+        added.push(table, create('patio_umbrella', 0, 0, {
+          x: table.x, z: table.z, color: accent, width: 2.35, depth: 2.35, anchor: { kind: 'object', targetId: table.id },
+        }))
+      }
+      const addWalk = clear(walk)
+      if (addWalk) added.unshift(walk)
+      if (availableSlots(floor) < added.length) {
+        skip('outdoor seating', 'the floor entity limit leaves no space for the terrace and seating set')
+        return
+      }
+      if (!addWalk) skip('new sidewalk', 'the entry route overlaps an existing outdoor object')
+      fp.outdoorObjects.push(...added)
+      changes.push(`Added a ${width.toFixed(1)} m terrace at ${room.label} with ${count} shaded seating sets and a clear entry route.`)
+      return
+    }
+  }
+  skip('outdoor seating', 'the existing frontage has no clear seating bay')
+}
+
+function hasUnfinishedEntities(document: DesignDocument) {
+  return validateFinishes(document).length > 0 || document.projectFloorPlan.floors.some(({ state }) =>
+    state.openings.some(opening => (opening.type === 'door' && !opening.material) || (opening.type === 'window' && !opening.variant)) ||
+    state.furniture.some(item => !item.finishPalette && !item.materialId))
+}
+
+export function completeBatchDesign(document: DesignDocument, operations: Operation[], fullMaterials: boolean,
+  context: { name: string; requestText?: string; brief?: DesignBrief }) {
+  const hasStructure = document.projectFloorPlan.floors.some(({ state }) => state.rooms.length || state.lineSegments.length)
+  const build = hasStructure && operations.some(operation => operation.op === 'add_room' || operation.op === 'add_floor')
+  if (!context.brief && !build && !hasUnfinishedEntities(document)) return
+  const roomLabels = document.projectFloorPlan.floors.flatMap(({ state }) => state.rooms.map(room => room.label))
+  const fallback = [context.name, ...roomLabels].join(' ').slice(0, 4000)
+  return completeDesign(document, context.brief ?? { brief: context.requestText ?? fallback }, fullMaterials, {
+    finishesOnly: !context.brief && !build,
+  })
+}
+
+export function completeDesign(document: DesignDocument, input: DesignBrief, fullMaterials: boolean,
+  { finishesOnly = false }: { finishesOnly?: boolean } = {}) {
+  const { projectFloorPlan: plan, sceneConfig: scene } = document
+  const defaults = defaultDesignProfile(input.brief, input.building_type)
+  const profile = { ...defaults, ...plan.styleProfile, buildingType: input.building_type ?? plan.styleProfile?.buildingType ?? defaults.buildingType,
+    style: input.style ?? plan.styleProfile?.style ?? defaults.style, mood: input.mood ?? plan.styleProfile?.mood ?? defaults.mood,
+    palette: input.palette ?? plan.styleProfile?.palette ?? defaults.palette,
+    outdoor: input.outdoor ?? plan.styleProfile?.outdoor }
+  if (!finishesOnly) plan.styleProfile = profile
+  const changes = [`Design brief: ${profile.buildingType}, ${profile.style}, ${profile.mood}.`]
+  const skipped: SkippedItem[] = []
+  const skip = (item: string, reason: string) => {
+    skipped.push({ item, reason })
+    changes.push(`Skipped ${item}: ${reason}.`)
+  }
+  if (finishesOnly) skip('new roof, ground, seating and fixtures', 'the edit only required completion of existing finishes')
+  const missing = validateFinishes(document)
+  const materials = materialCatalog(fullMaterials)
+  const choose = (domain: 'floor' | 'wall', ...choices: string[]) =>
+    choices.find(id => materials.some(material => material.id === id && material.domains.includes(domain)))
+  const facade = choose('wall', ...(/timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
+    /industrial|cafe|warm/i.test(profile.style) ? ['brick-red', 'wood'] : ['painted-bricks-001', 'paint'])) as WallMaterial
+  const ground = choose('floor', 'concrete', 'solid-gray', 'plain') as FloorMaterial
+  if (!finishesOnly && !scene.groundMaterial) {
+    scene.groundMaterial = ground
+    changes.push(`Filled ground material with ${ground}.`)
+  }
+  if (!finishesOnly && (!plan.roof || plan.roof.type === 'none')) {
+    plan.roof = { type: 'flat', visible: true, color: '#54504B', material: 'paint', overhang: 0.12, parapet: 0.18 }
+    changes.push('Added a flat roof with a parapet.')
+  } else if (!finishesOnly && plan.roof.type !== 'flat') {
+    skip('default flat roof', `the existing ${plan.roof.type} roof configuration was preserved`)
+  }
+  const sorted = [...plan.floors].sort((a, b) => a.elevation - b.elevation)
+  for (const floor of sorted) {
+    const fp = floor.state
+    for (const room of fp.rooms) {
+      const wet = wetRoom.test(room.label), prep = prepRoom.test(room.label)
+      let config = roomConfig(scene.rooms, room.id)
+      if (!config) { config = { roomId: room.id }; scene.rooms.push(config) }
+      config.floorMaterial ??= (wet ? choose('floor', 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
+        prep ? choose('floor', 'concrete-smooth', 'concrete', 'solid-gray', 'plain') : choose('floor', 'wood-floor-herringbone', 'wood', 'plain')) as FloorMaterial
+      config.wallMaterial ??= room.wallMaterial ?? (wet ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') : 'paint') as WallMaterial
+      config.wallColor ??= wet || prep ? '#F8F5ED' : profile.palette.dominant
+      config.exteriorWallMaterial ??= room.exteriorWallMaterial ?? facade
+      config.baseboardColor ??= prep || wet ? '#8E918B' : profile.palette.secondary
+      config.ceilingColor ??= '#F6F0E5'
+      if (finishesOnly) continue
+      const roomLights = fp.lights.filter(light => light.roomId === room.id || (light.x !== undefined && light.z !== undefined &&
+        light.x >= room.x && light.x < room.x + room.width && light.z >= room.z && light.z < room.z + room.depth))
+      const fixtureLimit = () => availableSlots(floor) <= 0 || fp.lights.length >= 80
+      if (!roomLights.length && Math.min(room.width, room.depth) < 1.4) {
+        skip(`general light in ${room.label}`, 'the room has less than 1.4 m of clear span')
+      } else if (!roomLights.length && fixtureLimit()) {
+        skip(`general light in ${room.label}`, 'the floor entity or fixture limit was reached')
+      } else if (!roomLights.length) {
+        fp.lights.push({ id: entityId(), type: prep || wet ? 'ceiling_recessed' : 'ceiling_pendant',
+          x: room.x + room.width / 2, z: room.z + room.depth / 2, heightOffset: Math.max(0.2, fp.roomHeight - (prep || wet ? 0.04 : 0.48)),
+          color: prep || wet ? '#FFF1E2' : '#FFD6A0', intensity: prep || wet ? 3 : 2.6, castShadow: false, scale: 1 })
+        changes.push(`Added ${prep || wet ? 'neutral task lighting' : 'warm pendant lighting'} in ${room.label}.`)
+      }
+      if (room.width >= 3.2 && room.depth >= 2.6 && !wet &&
+        !roomLights.some(light => light.type === 'wall_sconce' || light.type === 'shelf_strip')) {
+        if (fixtureLimit()) {
+          skip(`accent light in ${room.label}`, 'the floor entity or fixture limit was reached')
+          continue
+        }
+        if (fp.openings.some(opening => opening.roomId === room.id && opening.wall === 'north' &&
+          Math.abs(opening.position - room.width / 2) < opening.width / 2 + 0.25)) {
+          skip(`accent light in ${room.label}`, 'an opening occupies the mounting position')
+          continue
+        }
+        fp.lights.push({ id: entityId(), type: 'wall_sconce', roomId: room.id, wall: 'north', position: room.width / 2,
+          facingInward: true, heightOffset: Math.min(1.62, fp.roomHeight - 0.2), color: '#FFD3A1',
+          intensity: 1.15, castShadow: false, scale: 1 })
+        changes.push(`Added warm accent lighting in ${room.label}.`)
+      }
+    }
+    for (const segment of fp.lineSegments) {
+      let config = roomConfig(scene.rooms, segment.id)
+      if (!config) { config = { roomId: segment.id }; scene.rooms.push(config) }
+      config.wallMaterial ??= 'paint'
+      config.exteriorWallMaterial ??= facade
+    }
+    for (const opening of fp.openings) {
+      if (opening.type === 'door') opening.material ??= scene.doorStyle
+      if (opening.type === 'window') opening.variant ??= 'window-fixed'
+    }
+    for (const furniture of fp.furniture) {
+      if (!furniture.materialId) {
+        furniture.finishPalette ??= { wood: profile.palette.secondary, upholstery: profile.palette.dominant, metal: '#3C3C39' }
+      }
+    }
+  }
+  const groundFloor = sorted[0]
+  const outdoor = profile.outdoor ?? ['cafe', 'restaurant', 'retail'].includes(profile.buildingType)
+  if (!finishesOnly && !outdoor) {
+    skip('outdoor seating and entry sign', profile.outdoor === false ? 'the brief excluded outdoor features' : 'the building type has no default outdoor program')
+  }
+  if (!finishesOnly && groundFloor && outdoor) {
+    addFrontage(groundFloor, changes, skip, profile.palette.accent, choose('floor', 'paving-stone-149', 'concrete', 'solid-gray', 'plain')!)
+    const fp = groundFloor.state
+    const entry = fp.openings.find(opening => {
+      if (opening.type !== 'door' || opening.segmentNodeIds || opening.height > fp.roomHeight - 0.55) return false
+      const room = fp.rooms.find(item => item.id === opening.roomId)
+      if (!room) return false
+      const span = opening.wall === 'north' || opening.wall === 'south' ? room.width : room.depth
+      if (opening.position < 0.65 || opening.position > span - 0.65) return false
+      const face = facadePoint(room, opening.wall, opening.position)
+      return !fp.rooms.some(other => other.id !== room.id &&
+        face.x + face.nx * 0.2 > other.x && face.x + face.nx * 0.2 < other.x + other.width &&
+        face.z + face.nz * 0.2 > other.z && face.z + face.nz * 0.2 < other.z + other.depth)
+    })
+    if (fp.wallDecor.some(decor => decor.type === 'brand_sign')) skip('entry sign', 'an existing sign was preserved')
+    else if (!entry) skip('entry sign', 'no exterior doorway has enough mounting clearance')
+    else if (availableSlots(groundFloor) <= 0) skip('entry sign', 'the floor entity limit was reached')
+    else {
+      fp.wallDecor.push({ id: entityId(), type: 'brand_sign', roomId: entry.roomId, wall: entry.wall, position: entry.position,
+        width: 1.2, heightOffset: entry.height + 0.26, scale: 1, text: profile.buildingType === 'cafe' ? 'COFFEE' : 'YOUR SIGN',
+        facingInward: false, backgroundColor: profile.palette.accent, textColor: '#FFFFFF' })
+      changes.push('Added a placeholder sign above the exterior entry.')
+    }
+  }
+  changes.push(...missing.map(item => `Filled finishes: ${item.message}`))
+  return { profile, changes, skipped, diagnostics: validateFinishes(document) }
+}

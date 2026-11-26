@@ -1,0 +1,425 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Bathroom archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 0,
+  "layout": [
+    {
+      "rule": "out_of_bounds",
+      "severity": "warning",
+    },
+    {
+      "rule": "wall_intersection",
+      "severity": "error",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#2c6372",
+    "dominant": "#ececef",
+    "secondary": "#5f7180",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Bathroom archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 0,
+  "layout": [
+    {
+      "rule": "out_of_bounds",
+      "severity": "warning",
+    },
+    {
+      "rule": "wall_intersection",
+      "severity": "error",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#2c6372",
+    "dominant": "#ececef",
+    "secondary": "#5f7180",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Bedroom archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#467077",
+    "dominant": "#ded5ce",
+    "secondary": "#7d6157",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Bedroom archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#467077",
+    "dominant": "#ded5ce",
+    "secondary": "#7d6157",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+    {
+      "rule": "collisions",
+      "severity": "error",
+    },
+    {
+      "rule": "seat_clearance",
+      "severity": "warning",
+    },
+    {
+      "rule": "wall_intersection",
+      "severity": "error",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#48796c",
+    "dominant": "#e4d1b7",
+    "secondary": "#906448",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+    {
+      "rule": "collisions",
+      "severity": "error",
+    },
+    {
+      "rule": "seat_clearance",
+      "severity": "warning",
+    },
+    {
+      "rule": "wall_intersection",
+      "severity": "error",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#48796c",
+    "dominant": "#e4d1b7",
+    "secondary": "#906448",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Gaming Room archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 0,
+  "layout": [],
+  "lighting": 1,
+  "palette": {
+    "accent": "#a98aff",
+    "dominant": "#262334",
+    "secondary": "#625b74",
+  },
+  "render": "image/png",
+  "requirements": [
+    {
+      "item": "RGB lighting",
+      "status": "placed",
+    },
+    {
+      "item": "gaming system",
+      "status": "placed",
+    },
+    {
+      "item": "leather rug",
+      "status": "placed",
+    },
+    {
+      "item": "white textured tiles",
+      "status": "placed",
+    },
+  ],
+}
+`;
+
+exports[`Gaming Room archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 0,
+  "layout": [],
+  "lighting": 1,
+  "palette": {
+    "accent": "#a98aff",
+    "dominant": "#262334",
+    "secondary": "#625b74",
+  },
+  "render": "image/png",
+  "requirements": [
+    {
+      "item": "RGB lighting",
+      "status": "placed",
+    },
+    {
+      "item": "gaming system",
+      "status": "placed",
+    },
+    {
+      "item": "leather rug",
+      "status": "placed",
+    },
+    {
+      "item": "white textured tiles",
+      "status": "placed",
+    },
+  ],
+}
+`;
+
+exports[`Home Office archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#8f6246",
+    "dominant": "#ddd9ce",
+    "secondary": "#616d70",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Home Office archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#8f6246",
+    "dominant": "#ddd9ce",
+    "secondary": "#616d70",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Kitchen archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+    {
+      "rule": "seat_clearance",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#649581",
+    "dominant": "#eee9dc",
+    "secondary": "#625f55",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Kitchen archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+    {
+      "rule": "seat_clearance",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#649581",
+    "dominant": "#eee9dc",
+    "secondary": "#625f55",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Living Room archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#51756c",
+    "dominant": "#e1dacc",
+    "secondary": "#705c4e",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Living Room archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#51756c",
+    "dominant": "#e1dacc",
+    "secondary": "#705c4e",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Retail Store archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#9a4c40",
+    "dominant": "#e1d3bd",
+    "secondary": "#6b617b",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Retail Store archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#9a4c40",
+    "dominant": "#e1d3bd",
+    "secondary": "#6b617b",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Studio Apartment archetype validates and keeps requirements visible on full materials false 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#4f8281",
+    "dominant": "#e9e1cb",
+    "secondary": "#7d6f63",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;
+
+exports[`Studio Apartment archetype validates and keeps requirements visible on full materials true 1`] = `
+{
+  "bare_surfaces": 4,
+  "layout": [
+    {
+      "rule": "bare_surfaces",
+      "severity": "warning",
+    },
+  ],
+  "lighting": 1,
+  "palette": {
+    "accent": "#4f8281",
+    "dominant": "#e9e1cb",
+    "secondary": "#7d6f63",
+  },
+  "render": "image/png",
+  "requirements": [],
+}
+`;

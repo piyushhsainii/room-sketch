@@ -1,0 +1,775 @@
+[
+  {
+    "id": "gaming-room",
+    "version": 1,
+    "label": "Gaming Room",
+    "building_type": "residential",
+    "min_width": 6.8,
+    "min_depth": 5.4,
+    "palette": {
+      "dominant": "#262334",
+      "secondary": "#625b74",
+      "accent": "#a98aff",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "tiles-038-wide",
+      "wall": "wood-slat-dark"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Desk",
+        "purpose": "PC gaming and focused play",
+        "required": [
+          {
+            "asset_id": "gaming_desk",
+            "x": 0.25,
+            "z": 0.112
+          },
+          {
+            "asset_id": "gaming_pc",
+            "x": 0.1,
+            "z": 0.12
+          },
+          {
+            "asset_id": "gaming_monitor_dual",
+            "x": 0.25,
+            "z": 0.115,
+            "height_offset": 0.75
+          },
+          {
+            "asset_id": "gaming_chair",
+            "x": 0.25,
+            "z": 0.3
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Lounge",
+        "purpose": "Relaxed viewing and downtime",
+        "required": [
+          {
+            "asset_id": "gaming_media_wall",
+            "x": 0.72,
+            "z": 0.11
+          },
+          {
+            "asset_id": "gaming_bean_bag",
+            "x": 0.72,
+            "z": 0.62
+          },
+          {
+            "asset_id": "gaming_rug_rect",
+            "x": 0.72,
+            "z": 0.49,
+            "rug_finish": "rug-leather"
+          },
+          {
+            "asset_id": "gaming_acoustic_panels",
+            "x": 0.72,
+            "z": 0.034,
+            "height_offset": 1.68
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 4000
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [
+      "RGB lighting",
+      "gaming system",
+      "leather rug",
+      "white textured tiles"
+    ],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "cafe",
+    "version": 1,
+    "label": "Cafe and Restaurant",
+    "building_type": "cafe",
+    "min_width": 8,
+    "min_depth": 6,
+    "palette": {
+      "dominant": "#e4d1b7",
+      "secondary": "#906448",
+      "accent": "#48796c",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "concrete",
+      "wall": "paint"
+    },
+    "outdoor": true,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Service",
+        "purpose": "Order and pickup",
+        "required": [
+          {
+            "asset_id": "cafe_counter",
+            "x": 0.22,
+            "z": 0.15
+          },
+          {
+            "asset_id": "cafe_espresso",
+            "x": 0.2,
+            "z": 0.15,
+            "height_offset": 0.95
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Dining",
+        "purpose": "Eat and gather",
+        "required": [
+          {
+            "asset_id": "dining_table",
+            "x": 0.7,
+            "z": 0.42
+          },
+          {
+            "asset_id": "chair",
+            "x": 0.7,
+            "z": 0.27
+          },
+          {
+            "asset_id": "chair",
+            "x": 0.7,
+            "z": 0.58
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "bedroom",
+    "version": 1,
+    "label": "Bedroom",
+    "building_type": "residential",
+    "min_width": 5.5,
+    "min_depth": 5,
+    "palette": {
+      "dominant": "#ded5ce",
+      "secondary": "#7d6157",
+      "accent": "#467077",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "wood",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Sleep",
+        "purpose": "Rest and bedside access",
+        "required": [
+          {
+            "asset_id": "bed_double",
+            "x": 0.52,
+            "z": 0.31
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Storage",
+        "purpose": "Clothing and dressing",
+        "required": [
+          {
+            "asset_id": "bookcase",
+            "x": 0.14,
+            "z": 0.73
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "living-room",
+    "version": 1,
+    "label": "Living Room",
+    "building_type": "residential",
+    "min_width": 6.4,
+    "min_depth": 5.3,
+    "palette": {
+      "dominant": "#e1dacc",
+      "secondary": "#705c4e",
+      "accent": "#51756c",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "wood",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Seating",
+        "purpose": "Conversation and viewing",
+        "required": [
+          {
+            "asset_id": "sofa",
+            "x": 0.54,
+            "z": 0.68
+          },
+          {
+            "asset_id": "gaming_media_wall",
+            "x": 0.54,
+            "z": 0.16
+          },
+          {
+            "asset_id": "gaming_rug_rect",
+            "x": 0.54,
+            "z": 0.49
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "home-office",
+    "version": 1,
+    "label": "Home Office",
+    "building_type": "office",
+    "min_width": 4.8,
+    "min_depth": 4.1,
+    "palette": {
+      "dominant": "#ddd9ce",
+      "secondary": "#616d70",
+      "accent": "#8f6246",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "wood",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Work",
+        "purpose": "Focused tasks",
+        "required": [
+          {
+            "asset_id": "desk",
+            "x": 0.52,
+            "z": 0.15
+          },
+          {
+            "asset_id": "desk_chair",
+            "x": 0.52,
+            "z": 0.39
+          },
+          {
+            "asset_id": "bookcase",
+            "x": 0.15,
+            "z": 0.62
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "kitchen",
+    "version": 1,
+    "label": "Kitchen",
+    "building_type": "residential",
+    "min_width": 5.5,
+    "min_depth": 4.8,
+    "palette": {
+      "dominant": "#eee9dc",
+      "secondary": "#625f55",
+      "accent": "#649581",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "tile-ceramic",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Prep",
+        "purpose": "Food preparation",
+        "required": [
+          {
+            "asset_id": "cafe_counter",
+            "x": 0.62,
+            "z": 0.17
+          },
+          {
+            "asset_id": "open_shelving",
+            "x": 0.18,
+            "z": 0.17
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Meals",
+        "purpose": "Casual seating",
+        "required": [
+          {
+            "asset_id": "dining_table",
+            "x": 0.66,
+            "z": 0.66
+          },
+          {
+            "asset_id": "chair",
+            "x": 0.66,
+            "z": 0.83
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "bathroom",
+    "version": 1,
+    "label": "Bathroom",
+    "building_type": "residential",
+    "min_width": 3.6,
+    "min_depth": 3.5,
+    "palette": {
+      "dominant": "#ececef",
+      "secondary": "#5f7180",
+      "accent": "#2c6372",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "tiles-038-wide",
+      "wall": "tile-ceramic"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Wash",
+        "purpose": "Washing and personal care",
+        "required": [
+          {
+            "asset_id": "bathtub",
+            "x": 0.23,
+            "z": 0.18
+          },
+          {
+            "asset_id": "toilet",
+            "x": 0.61,
+            "z": 0.18
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "retail-store",
+    "version": 1,
+    "label": "Retail Store",
+    "building_type": "retail",
+    "min_width": 8,
+    "min_depth": 6.3,
+    "palette": {
+      "dominant": "#e1d3bd",
+      "secondary": "#6b617b",
+      "accent": "#9a4c40",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "concrete",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Display",
+        "purpose": "Browse and compare",
+        "required": [
+          {
+            "asset_id": "open_shelving",
+            "x": 0.24,
+            "z": 0.16
+          },
+          {
+            "asset_id": "open_shelving",
+            "x": 0.65,
+            "z": 0.16
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Checkout",
+        "purpose": "Pay and collect",
+        "required": [
+          {
+            "asset_id": "cafe_counter",
+            "x": 0.75,
+            "z": 0.73
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  },
+  {
+    "id": "studio-apartment",
+    "version": 1,
+    "label": "Studio Apartment",
+    "building_type": "residential",
+    "min_width": 7.5,
+    "min_depth": 6.3,
+    "palette": {
+      "dominant": "#e9e1cb",
+      "secondary": "#7d6f63",
+      "accent": "#4f8281",
+      "proportions": [
+        60,
+        30,
+        10
+      ]
+    },
+    "finishes": {
+      "floor": "wood",
+      "wall": "paint"
+    },
+    "outdoor": false,
+    "clearances": {
+      "walkway_m": 0.8,
+      "chair_pullback_m": 0.9
+    },
+    "zones": [
+      {
+        "name": "Sleep",
+        "purpose": "Rest and privacy",
+        "required": [
+          {
+            "asset_id": "bed_double",
+            "x": 0.71,
+            "z": 0.24
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Living",
+        "purpose": "Relax and host",
+        "required": [
+          {
+            "asset_id": "sofa",
+            "x": 0.37,
+            "z": 0.72
+          },
+          {
+            "asset_id": "gaming_rug_rect",
+            "x": 0.49,
+            "z": 0.53
+          }
+        ],
+        "optional": []
+      },
+      {
+        "name": "Work",
+        "purpose": "Work and study",
+        "required": [
+          {
+            "asset_id": "desk",
+            "x": 0.19,
+            "z": 0.15
+          },
+          {
+            "asset_id": "desk_chair",
+            "x": 0.19,
+            "z": 0.35
+          }
+        ],
+        "optional": []
+      }
+    ],
+    "lighting": [
+      {
+        "layer": "ambient",
+        "kelvin": 3200
+      },
+      {
+        "layer": "task",
+        "kelvin": 4000
+      },
+      {
+        "layer": "accent",
+        "kelvin": 3000
+      },
+      {
+        "layer": "decorative",
+        "kelvin": 2700
+      }
+    ],
+    "requirements": [],
+    "self_check": [
+      "Keep the entry approach open.",
+      "Review footprints and openings before applying.",
+      "Inspect the four lighting layers and finish coverage."
+    ]
+  }
+]

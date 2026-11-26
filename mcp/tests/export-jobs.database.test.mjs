@@ -1,0 +1,54 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+test('export jobs enforce ownership, quota, leases and expiry in durable SQL', async () => {
+  const db = new PGlite();
+  const owner = '00000000-0000-4000-8000-000000000001';
+  const project = '00000000-0000-4000-8000-000000000002';
+  const lease = '00000000-0000-4000-8000-000000000003';
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users(id uuid primary key);
+      create table public.projects(id uuid primary key, user_id uuid, floorplan_editor_state jsonb, name text default 'Test');
+      insert into auth.users values ('${owner}');
+      insert into public.projects(id,user_id,floorplan_editor_state) values ('${project}','${owner}','{"revision":"revision-1"}');`);
+    await db.exec(await readFile(new URL('../../supabase/migrations/202611260004_mcp_export_jobs.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migrations/202611270001_mcp_export_reliability.sql', import.meta.url), 'utf8'));
+    const args = [owner, project, '00000000-0000-4000-8000-000000000099', 'hash', 'revision-1'];
+    const retryable = async (values = args) => (await db.query("select public.mcp_enqueue_export_v2($1,$2,'json',null,8,$3,$4,$5) as job", values)).rows[0].job;
+    const stable = await retryable();
+    const pinned = (await db.query('select snapshot, project_name from public.mcp_export_jobs where id=$1', [stable.job_id])).rows[0];
+    assert.equal(pinned.snapshot.revision, 'revision-1');
+    assert.equal(pinned.project_name, 'Test');
+    await db.query('update public.projects set floorplan_editor_state=$1 where id=$2', [{ revision: 'revision-2' }, project]);
+    assert.equal((await retryable([owner, project, args[2], 'hash', 'revision-2'])).job_id, stable.job_id);
+    await db.query('update public.projects set floorplan_editor_state=$1 where id=$2', [{ revision: 'revision-1' }, project]);
+    assert.equal((await retryable()).job_id, stable.job_id);
+    await assert.rejects(retryable([...args.slice(0, 3), 'other-hash', 'revision-1']), /idempotency_mismatch/);
+    await db.query('delete from public.mcp_export_jobs where id=$1', [stable.job_id]);
+    await assert.rejects(retryable([owner, project, args[2], 'hash', 'stale']), /revision_conflict/);
+    const enqueue = async () => (await db.query("select public.mcp_enqueue_export($1,$2,'json',null,8) as job", [owner, project])).rows[0].job;
+    const job = await enqueue();
+    assert.equal(job.status, 'queued');
+    assert.equal(job.revision, 'revision-1');
+    const claim = async () => (await db.query('select public.mcp_claim_export($1,$2,$3) as result', [owner, job.job_id, lease])).rows[0].result;
+    assert.equal((await claim()).lease, lease);
+    assert.equal(await claim(), null);
+    await enqueue();
+    await enqueue();
+    await assert.rejects(enqueue(), /job_quota/);
+    await db.query("update public.mcp_export_jobs set lease_until = now() - interval '1 second' where id=$1", [job.job_id]);
+    assert.equal((await claim()).lease, lease);
+    await db.exec("update public.mcp_export_jobs set expires_at = now() - interval '1 second'");
+    assert.equal(await claim(), null);
+    const expiring = await retryable();
+    await db.query("update public.mcp_export_jobs set expires_at = now() - interval '1 second' where id=$1", [expiring.job_id]);
+    await assert.rejects(retryable(), /export_expired/);
+    await db.exec('select public.cleanup_roomsketch_export_jobs()');
+    assert.equal((await db.query('select count(*)::integer n from public.mcp_export_jobs')).rows[0].n, 0);
+    await db.exec('set role authenticated');
+    await assert.rejects(db.query('select content from public.mcp_export_jobs'), /permission denied/);
+  } finally { await db.close(); }
+});

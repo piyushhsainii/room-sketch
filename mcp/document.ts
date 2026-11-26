@@ -1,18 +1,37 @@
-import { randomUUID } from 'node:crypto';
-import type { EditorRoom, FloorPlanState, FloorMaterial, WallMaterial } from '@/components/workspace/lib/constants';
+import { editPolygon, validatePolygonGeometry } from './polygon-editing';
+import { pointInPolygon, zones } from './scene-inspection';
+import { entityId } from './entity-ids';
+import type { DoorStyle, EditorOpening, EditorRoom, FloorPlanState, FloorMaterial, WallMaterial } from '@/components/workspace/lib/constants';
 import type { ProjectFloorPlan } from '@/components/workspace/lib/floor-data';
 import type { SceneConfig } from '@/components/workspace/lib/scene-config';
-import type { FurnitureType } from '@/components/workspace/lib/furniture-constants';
+import { customFurnitureSize, getFurnitureFootprintFor, type FurnitureType } from '@/components/workspace/lib/furniture-constants';
 import { DEFAULT_FP } from '@/components/workspace/lib/constants';
-import { furnitureCatalog, materialCatalog } from './catalog';
+import { applyBrandTheme, brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from '@/components/workspace/lib/brand-theme';
+import { FURNITURE_SIZE_MULTIPLIER, isCustomAsset } from '@/components/workspace/lib/custom-furniture';
+import { isGamingAsset, isRug } from '@/components/workspace/lib/gaming-catalog';
+import { DOOR_VARIANTS, WINDOW_VARIANTS } from '@/components/workspace/lib/opening-options';
+import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/workspace/lib/outdoor-anchors';
+import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
+import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
+import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
+import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
 import { McpToolError } from './errors';
+import { payloadHash } from './payload-hash';
 import { operationsSchema, type Operation } from './schemas';
 
 export type DesignDocument = { revision: string | null; projectFloorPlan: ProjectFloorPlan; sceneConfig: SceneConfig };
 export type Diagnostic = { severity: 'error' | 'warning'; code: string; floor_id: string; entity_id: string; message: string };
 
+function guardEntity(entity: { id: string }, expected?: string) {
+  if (expected && expected !== payloadHash(entity)) {
+    throw new McpToolError('entity_changed', 'The saved entity no longer matches the expected value.',
+      { id: entity.id, current: entity, entity_hash: payloadHash(entity), retryable: true });
+  }
+}
+
 export function emptyDocument(): DesignDocument {
-  const floorId = randomUUID();
+  const floorId = entityId();
   return { revision: null, projectFloorPlan: { floors: [{ id: floorId, label: 'Ground Floor', order: 0,
     elevation: 0, visible: true, state: structuredClone(DEFAULT_FP) }], activeFloorId: floorId,
     viewMode: 'single', showUnderlay: true, roof: { type: 'none', visible: false } },
@@ -25,12 +44,32 @@ function intersects(a: EditorRoom, b: EditorRoom) {
     Math.min(a.z + a.depth, b.z + b.depth) - Math.max(a.z, b.z) > 0.001;
 }
 
+function wallFits(room: EditorRoom, wall: EditorOpening['wall'], position: number, width: number) {
+  const wallLength = wall === 'north' || wall === 'south' ? room.width : room.depth;
+  return position - width / 2 >= -0.001 && position + width / 2 <= wallLength + 0.001;
+}
+
+function openingOptions(type: EditorOpening['type'], input: { variant?: string; glazing?: EditorOpening['glazing']; material_id?: string }, fullMaterials: boolean) {
+  const variants: readonly string[] = type === 'door' ? DOOR_VARIANTS : type === 'window' ? WINDOW_VARIANTS : [];
+  if (input.variant && !variants.includes(input.variant)) throw new McpToolError('unsupported_variant', 'Opening variant must match the opening type.');
+  if (input.glazing && type !== 'window') throw new McpToolError('unsupported_variant', 'Glazing finish is a window setting.');
+  if (input.material_id && (type !== 'door' || !materialCatalog(fullMaterials).some(entry => entry.id === input.material_id && entry.domains.includes('door'))))
+    throw new McpToolError('unsupported_material', 'Material is unavailable for door openings on this account plan.');
+  return { ...(input.variant && { variant: input.variant }), ...(input.glazing && { glazing: input.glazing }),
+    ...(input.material_id && { material: input.material_id as DoorStyle }) };
+}
+
 export function validateDocument(document: DesignDocument): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  let warnings = 0;
+  let omittedWarnings = 0;
   for (const floor of document.projectFloorPlan.floors) {
-    const add = (severity: Diagnostic['severity'], code: string, entity_id: string, message: string) =>
+    const add = (severity: Diagnostic['severity'], code: string, entity_id: string, message: string) => {
+      if (severity === 'warning' && warnings++ >= 100) { omittedWarnings++; return; }
       diagnostics.push({ severity, code, floor_id: floor.id, entity_id, message });
+    };
     const fp = floor.state;
+    const roomZones = zones(fp);
     for (const room of fp.rooms) {
       if (![room.x, room.z, room.width, room.depth].every(Number.isFinite) || room.width <= 0 || room.depth <= 0)
         add('error', 'invalid_dimensions', room.id, 'Room coordinates must be finite and dimensions positive.');
@@ -42,19 +81,19 @@ export function validateDocument(document: DesignDocument): Diagnostic[] {
     for (const opening of fp.openings.filter(item => !item.segmentNodeIds)) {
       const room = fp.rooms.find(item => item.id === opening.roomId);
       if (!room) { add('error', 'missing_host', opening.id, 'Opening has no host room.'); continue; }
-      const wallLength = opening.wall === 'north' || opening.wall === 'south' ? room.width : room.depth;
       if (![opening.position, opening.width, opening.height, opening.sillHeight].every(Number.isFinite) ||
         opening.width <= 0 || opening.height <= 0 || opening.sillHeight < 0 ||
-        opening.position - opening.width / 2 < -0.001 || opening.position + opening.width / 2 > wallLength + 0.001 ||
+        !wallFits(room, opening.wall, opening.position, opening.width) ||
         opening.height + opening.sillHeight > fp.roomHeight + 0.001)
         add('error', 'opening_outside_wall', opening.id, 'Opening must fit horizontally and vertically within its host wall.');
     }
     for (const furniture of fp.furniture) {
-      if (!fp.rooms.some(room => furniture.x >= room.x && furniture.x <= room.x + room.width &&
-        furniture.z >= room.z && furniture.z <= room.z + room.depth))
-        add('warning', 'furniture_outside_room', furniture.id, 'Furniture centre is outside rectangular rooms; check the preview.');
+      if (!roomZones.some(room => pointInPolygon(furniture, room.polygon)))
+        add('warning', 'furniture_outside_room', furniture.id, 'Furniture centre is outside all rooms; check the preview.');
     }
   }
+  if (omittedWarnings) diagnostics.push({ severity: 'warning', code: 'diagnostics_truncated', floor_id: '', entity_id: '',
+    message: `${omittedWarnings} additional placement warnings omitted. Inspect individual floors for details.` });
   return diagnostics;
 }
 
@@ -67,7 +106,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
   const resolve = (id: string) => Object.hasOwn(refs, id) ? refs[id] : id;
   const issueId = (ref: string) => {
     if (Object.hasOwn(refs, ref)) throw new McpToolError('duplicate_reference', `Duplicate batch reference: ${ref}`);
-    const id = randomUUID(); refs[ref] = id; return id;
+    const id = entityId(); refs[ref] = id; return id;
   };
   for (const operation of operations) {
     if (operation.op === 'add_floor') {
@@ -82,11 +121,18 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
     const floor = document.projectFloorPlan.floors.find(item => item.id === resolve(operation.floor_id));
     if (!floor) throw new McpToolError('not_found', `Floor not found: ${operation.floor_id}`);
     const fp = floor.state;
+    const themeFor = (roomId?: string) => document.sceneConfig.rooms.find(room => room.roomId === roomId)?.brandTheme;
     const roomById = (id: string) => {
       const room = fp.rooms.find(item => item.id === resolve(id));
       if (!room) throw new McpToolError('not_found', `Rectangular room not found: ${id}`);
       return room;
     };
+    if (editPolygon(fp, operation, resolve, issueId)) {
+      changes.push(operation.op);
+      if (operation.op === 'remove_polygon_room') document.sceneConfig.rooms = document.sceneConfig.rooms.filter(room => room.roomId !== resolve(operation.id));
+      validatePolygonGeometry(fp);
+      continue;
+    }
     switch (operation.op) {
       case 'add_room': {
         const id = issueId(operation.ref);
@@ -95,12 +141,18 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       }
       case 'update_room': {
         const room = roomById(operation.id);
+        guardEntity(room, operation.expected_hash);
         for (const key of ['width', 'depth'] as const) if (operation[key] !== undefined && room.dimensionLock?.[key] !== undefined &&
           operation[key] !== room.dimensionLock[key]) throw new McpToolError('dimension_locked', `${key} is locked for room ${room.id}`);
         const dx = (operation.x ?? room.x) - room.x, dz = (operation.z ?? room.z) - room.z;
         if (dx || dz) {
           const inside = fp.furniture.filter(item => item.x >= room.x && item.x <= room.x + room.width && item.z >= room.z && item.z <= room.z + room.depth);
-          if (inside.length) throw new McpToolError('dependent_entities', 'Move the furniture separately before moving this room.');
+          if (operation.carry_contents) {
+            for (const item of inside) { item.x += dx; item.z += dz; }
+            for (const light of fp.lights) if (!light.indoorAnchor && light.x !== undefined && light.z !== undefined &&
+              light.x >= room.x && light.x <= room.x + room.width && light.z >= room.z && light.z <= room.z + room.depth) { light.x += dx; light.z += dz; }
+          }
+          if (inside.length && !operation.carry_contents) throw new McpToolError('dependent_entities', 'Move the furniture separately before moving this room.');
         }
         for (const key of ['label', 'x', 'z', 'width', 'depth'] as const) {
           const value = operation[key];
@@ -112,65 +164,263 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const room = roomById(operation.room_id), id = issueId(operation.ref);
         fp.openings.push({ id, roomId: room.id, wall: operation.wall, type: operation.type,
           variant: operation.type === 'door' ? 'door-swing-single' : 'window-fixed', position: operation.position, width: operation.width, height: operation.height,
-          sillHeight: operation.sill_height, swingDirection: 'inward' });
+          sillHeight: operation.sill_height, swingDirection: 'inward', ...openingOptions(operation.type, operation, fullMaterials) });
         changes.push(`Added ${operation.type} to ${room.label}`); break;
+      }
+      case 'update_opening': {
+        const opening = fp.openings.find(item => item.id === resolve(operation.id));
+        if (!opening) throw new McpToolError('not_found', 'Opening not found.');
+        guardEntity(opening, operation.expected_hash);
+        const options = openingOptions(opening.type, operation, fullMaterials);
+        if (opening.segmentNodeIds && [operation.position, operation.width, operation.height, operation.sill_height].some(value => value !== undefined))
+          throw new McpToolError('unsupported_variant', 'Geometry updates are limited to openings hosted by rectangular rooms.');
+        Object.assign(opening, options, { width: operation.width ?? opening.width, height: operation.height ?? opening.height,
+          sillHeight: operation.sill_height ?? opening.sillHeight, position: operation.position ?? opening.position });
+        changes.push(`Updated opening ${opening.id}`); break;
       }
       case 'place_furniture': {
         const asset = furnitureCatalog().find(item => item.id === operation.asset_id);
         if (!asset) throw new McpToolError('unsupported_asset', 'Use an asset ID returned by search_catalog.');
+        if (asset.id !== 'custom_model' && operation.model_parts)
+          throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
+        if (operation.rug_finish && !isRug(asset.id)) throw new McpToolError('unsupported_material', 'Rug finishes apply only to floor-layer rugs.');
         const id = issueId(operation.ref);
+        const room = fp.rooms.find(({ x, z, width, depth }) => operation.x >= x && operation.x <= x + width && operation.z >= z && operation.z <= z + depth);
+        const theme = isCustomAsset(asset.id) ? themeFor(room?.id) : undefined;
         // Existing renderer multiplies horizontal targets by 1.3. Compensate at this boundary.
+        const width = operation.width ?? (asset.id === 'custom_model' ? undefined : asset.width);
+        const depth = operation.depth ?? (asset.id === 'custom_model' ? undefined : asset.depth);
+        const factor = isGamingAsset(asset.id) ? 1 : FURNITURE_SIZE_MULTIPLIER;
         fp.furniture.push({ id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
-          rotation: operation.rotation * Math.PI / 180, scale: 1, targetWidth: (operation.width ?? asset.width) / 1.3,
-          targetDepth: (operation.depth ?? asset.depth) / 1.3, targetHeight: operation.height ?? asset.height });
+          rotation: operation.rotation * Math.PI / 180, scale: 1,
+          targetWidth: width === undefined ? undefined : width / factor,
+          targetDepth: depth === undefined ? undefined : depth / factor,
+          targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
+          modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
+          heightOffset: operation.height_offset, finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) });
         changes.push(`Placed ${asset.label}`); break;
       }
       case 'move_furniture': {
         const item = fp.furniture.find(item => item.id === resolve(operation.id));
         if (!item) throw new McpToolError('not_found', 'Furniture not found.');
-        item.x = operation.x; item.z = operation.z;
+        guardEntity(item, operation.expected_hash);
+        if (operation.expected_position && (operation.expected_position.x !== item.x || operation.expected_position.z !== item.z))
+          throw new McpToolError('entity_changed', 'The furniture has moved.',
+            { id: item.id, current: { x: item.x, z: item.z }, entity_hash: payloadHash(item), retryable: true });
+        const nextX = operation.x ?? item.x + (operation.delta_x ?? 0);
+        const nextZ = operation.z ?? item.z + (operation.delta_z ?? 0);
+        if ((operation.delta_x !== undefined || operation.delta_z !== undefined) && (Math.abs(nextX) > 1000 || Math.abs(nextZ) > 1000))
+          throw new McpToolError('invalid_geometry', 'The relative move exceeds the supported coordinate bounds.');
+        if (operation.rug_finish && !isRug(item.type)) throw new McpToolError('unsupported_material', 'Rug finishes apply only to floor-layer rugs.');
+        if (operation.rug_finish) item.materialId = operation.rug_finish;
+        if (item.type !== 'custom_model' && operation.model_parts)
+          throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
+        if (operation.model_parts) item.modelParts = operation.model_parts;
+        if (operation.model_label !== undefined) item.modelLabel = operation.model_label;
+        if (operation.x !== undefined || operation.delta_x !== undefined) item.x = nextX;
+        if (operation.z !== undefined || operation.delta_z !== undefined) item.z = nextZ;
         if (operation.rotation !== undefined) item.rotation = operation.rotation * Math.PI / 180;
-        changes.push(`Moved furniture ${item.id}`); break;
+        const factor = isGamingAsset(item.type) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+        if (operation.width !== undefined) item.targetWidth = operation.width / (item.scale * factor);
+        if (operation.depth !== undefined) item.targetDepth = operation.depth / (item.scale * factor);
+        if (operation.height !== undefined) item.targetHeight = operation.height / item.scale;
+        if (operation.height_offset !== undefined) item.heightOffset = operation.height_offset;
+        if (operation.finish_palette !== undefined) item.finishPalette = operation.finish_palette;
+        changes.push(`Updated furniture ${item.id}`); break;
       }
       case 'set_room_material': {
-        const room = roomById(operation.room_id);
+        const room = fp.rooms.find(item => item.id === resolve(operation.room_id)) ?? fp.closedShapes.find(item => item.id === resolve(operation.room_id));
+        if (!room) throw new McpToolError('not_found', 'Room not found.');
+        if ('nodeIds' in room && operation.wall) throw new McpToolError('unsupported_variant', 'Polygon finishes currently apply to the whole wall perimeter.');
         const material = materialCatalog(fullMaterials).find(item => item.id === operation.material_id && item.domains.includes(operation.domain));
         if (!material) throw new McpToolError('unsupported_material', 'Material is unavailable for this domain or account plan.');
-        if (operation.domain === 'wall') room.wallMaterial = operation.material_id as WallMaterial;
+        if (operation.wall && operation.domain !== 'wall') throw new McpToolError('unsupported_material', 'Specify a side only for wall materials.');
+        if (operation.domain === 'wall' && !operation.wall) room.wallMaterial = operation.material_id as WallMaterial;
         let config = document.sceneConfig.rooms.find(item => item.roomId === room.id);
         if (!config) { config = { roomId: room.id }; document.sceneConfig.rooms.push(config); }
         if (operation.domain === 'floor') config.floorMaterial = operation.material_id as FloorMaterial;
+        else if (operation.wall) config.wallOverrides = { ...config.wallOverrides,
+          [operation.wall]: { ...config.wallOverrides?.[operation.wall], material: operation.material_id as WallMaterial } };
         else config.wallMaterial = operation.material_id as WallMaterial;
         changes.push(`Changed ${operation.domain} material for ${room.label}`); break;
       }
+      case 'place_outdoor': {
+        if (['crosswalk', 'dustbin', 'bench', 'mailbox'].includes(operation.type) &&
+            [operation.width, operation.depth, operation.color].some(value => value !== undefined))
+          throw new McpToolError('unsupported_asset', 'This outdoor object uses a fixed footprint and finish.');
+        if (operation.tilt !== undefined && operation.type !== 'patio_umbrella')
+          throw new McpToolError('unsupported_asset', 'Canopy tilt applies to patio umbrellas.');
+        const object: PlacedOutdoorObject = { id: issueId(operation.ref), type: operation.type, x: operation.x, z: operation.z,
+          rotation: operation.rotation * Math.PI / 180, scale: 1, width: operation.width, depth: operation.depth, color: operation.color,
+          ...(operation.tilt !== undefined && { tilt: operation.tilt * Math.PI / 180 }),
+          ...(operation.anchor && { anchor: { ...operation.anchor, targetId: resolve(operation.anchor.targetId) } }) };
+        if (object.anchor) {
+          const target = fp.outdoorObjects.find(item => item.id === object.anchor?.targetId);
+          const valid = (object.type === 'awning' && ['facade', 'opening'].includes(object.anchor.kind)) ||
+            (object.type === 'patio_umbrella' && object.anchor.kind === 'object' && target?.type === 'patio_set') ||
+            (object.type === 'patio_set' && object.anchor.kind === 'terrace' && target?.type === 'terrace');
+          const resolved = valid && resolveOutdoorAnchor(object, fp);
+          if (!resolved) throw new McpToolError('invalid_geometry', 'Outdoor anchor must reference a compatible same-floor host.');
+          Object.assign(object, { x: resolved.x, z: resolved.z, rotation: resolved.rotation });
+        }
+        fp.outdoorObjects.push(object);
+        changes.push(`Placed ${operation.type}`); break;
+      }
+      case 'add_light': {
+        const { type, anchor, indoor_anchor, mode } = operation;
+        const fixture = lightCatalog().find(item => item.id === type)!;
+        if ((indoor_anchor || mode) && (!roomRgbEnabled() || type !== 'shelf_strip'))
+          throw new McpToolError('unsupported_asset', 'RGB modes and indoor anchors require the enabled shelf strip feature.');
+        if (Boolean(anchor) === Boolean(indoor_anchor) || (anchor && fixture.anchor !== anchor.kind))
+          throw new McpToolError('invalid_geometry', `Use one ${fixture.anchor} anchor or a compatible indoor_anchor.`);
+        const defaults = LIGHT_FIXTURE_DEFAULTS[type];
+        let heightOffset = operation.height ?? Math.min(defaults.heightOffset, fp.roomHeight);
+        if (type !== 'outdoor_bollard' && heightOffset > fp.roomHeight)
+          throw new McpToolError('invalid_geometry', 'Light height exceeds the floor ceiling height.');
+        const width = type === 'shelf_strip' ? operation.width ?? 1.2 : undefined;
+        if (operation.width !== undefined && width === undefined)
+          throw new McpToolError('unsupported_asset', 'Width is available for shelf strips.');
+        const location = indoor_anchor ? (() => {
+          if (operation.height !== undefined) throw new McpToolError('invalid_geometry', 'Use the indoor anchor offset to set height.');
+          const indoorAnchor = { ...indoor_anchor, targetId: resolve(indoor_anchor.targetId) };
+          const location = resolveIndoorAnchor(indoorAnchor, fp);
+          if (!location) throw new McpToolError('invalid_geometry', 'Light must fit a compatible same-floor indoor host.');
+          if (indoorAnchor.kind === 'room_edge') {
+            const room = roomById(indoorAnchor.targetId);
+            if (!wallFits(room, indoorAnchor.side, indoorAnchor.position, width ?? 0))
+              throw new McpToolError('invalid_geometry', 'Light does not fit its host edge.');
+          } else {
+            const host = fp.furniture.find(item => item.id === indoorAnchor.targetId)!;
+            if (!isStripHost(host.type))
+              throw new McpToolError('invalid_geometry', 'Use a desk, table or shelf as the strip host.');
+            if (Math.abs(indoorAnchor.offsetX ?? 0) + (width ?? 0) / 2 > getFurnitureFootprintFor(host).w / 2)
+              throw new McpToolError('invalid_geometry', 'Light does not fit across the furniture host.');
+          }
+          heightOffset = location.y;
+          return { x: location.x, z: location.z, indoorAnchor };
+        })() : anchor?.kind === 'point' ? { x: anchor.x, z: anchor.z } : (() => {
+          if (!anchor) throw new McpToolError('invalid_geometry', 'A light anchor is required.');
+          const room = roomById(anchor.room_id);
+          if (!wallFits(room, anchor.wall, anchor.position, width ?? 0)) throw new McpToolError('invalid_geometry', 'Light does not fit its host wall.');
+          return { roomId: room.id, wall: anchor.wall, position: anchor.position, facingInward: true };
+        })();
+        fp.lights.push({ id: issueId(operation.ref), type, ...location, width, heightOffset,
+          color: operation.color ?? defaults.color, intensity: operation.intensity ?? defaults.intensity,
+          castShadow: operation.cast_shadow ?? false, scale: 1, ...(mode && { mode }) });
+        changes.push(`Added ${fixture.label}`); break;
+      }
+      case 'update_light': {
+        if (!roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB light editing is disabled.');
+        const light = fp.lights.find(item => item.id === resolve(operation.id));
+        if (!light) throw new McpToolError('not_found', 'Light not found.');
+        guardEntity(light, operation.expected_hash);
+        if (operation.mode && light.type !== 'shelf_strip') throw new McpToolError('unsupported_asset', 'RGB modes are available for shelf strips.');
+        if (operation.color !== undefined) light.color = operation.color;
+        if (operation.intensity !== undefined) light.intensity = operation.intensity;
+        if (operation.mode !== undefined) light.mode = operation.mode;
+        changes.push(`Updated light ${light.id}`); break;
+      }
+      case 'set_lighting_mood': {
+        if (!roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB lighting moods are disabled.');
+        const room = roomById(operation.room_id);
+        if (!roomMoodLights(fp, room).length) throw new McpToolError('not_found', 'Add a shelf strip in this room before setting a mood.');
+        fp.lights = setRoomMood(fp, room, operation.mood);
+        changes.push(`Applied ${operation.mood} lighting to ${room.label}`); break;
+      }
+      case 'set_scene_lighting': {
+        if (operation.ambient_intensity !== undefined) document.sceneConfig.ambientIntensity = operation.ambient_intensity;
+        if (operation.sun_enabled !== undefined) document.sceneConfig.sunToolEnabled = operation.sun_enabled;
+        if (operation.sun_hour !== undefined) document.sceneConfig.sunTimeOfDay = operation.sun_hour;
+        changes.push('Updated scene lighting'); break;
+      }
+      case 'add_brand_sign': {
+        const room = roomById(operation.room_id);
+        const halfSignHeight = operation.width * 0.3125 / 2 + 0.02;
+        if (!wallFits(room, operation.wall, operation.position, operation.width + 0.04) ||
+            operation.height < halfSignHeight || operation.height + halfSignHeight > fp.roomHeight)
+          throw new McpToolError('invalid_geometry', 'The sign must fit its host wall.');
+        const colors = brandSignColors(themeFor(room.id) ?? DEFAULT_BRAND_THEME);
+        fp.wallDecor.push({ id: issueId(operation.ref), type: 'brand_sign', roomId: room.id,
+          wall: operation.wall, scale: 1, width: operation.width, position: operation.position, heightOffset: operation.height,
+          facingInward: operation.facing_inward, text: operation.text, subtitle: operation.subtitle,
+          backgroundColor: operation.background_color ?? colors.backgroundColor, textColor: operation.text_color ?? colors.textColor });
+        changes.push(`Added brand sign ${operation.text}`); break;
+      }
+      case 'set_brand_theme': {
+        const room = roomById(operation.room_id);
+        const { primary, secondary, accent } = operation;
+        const themed = applyBrandTheme(fp, document.sceneConfig, room, { primary, secondary, accent });
+        floor.state = themed.floor;
+        document.sceneConfig = themed.sceneConfig;
+        changes.push(`Applied brand theme to ${room.label}`); break;
+      }
       case 'remove_entity': {
         const id = resolve(operation.id);
-        const items = operation.kind === 'room' ? fp.rooms : operation.kind === 'opening' ? fp.openings : fp.furniture;
+        const items = { room: fp.rooms, opening: fp.openings, furniture: fp.furniture,
+          light: fp.lights, outdoor: fp.outdoorObjects, wall_decor: fp.wallDecor }[operation.kind];
         const index = items.findIndex(item => item.id === id);
         if (index < 0) throw new McpToolError('not_found', `${operation.kind} not found.`);
+        guardEntity(items[index], operation.expected_hash);
         if (operation.kind === 'room') {
           if (fp.openings.some(item => item.roomId === id)) throw new McpToolError('dependent_entities', 'Remove the room openings first.');
+          if (fp.lights.some(item => item.indoorAnchor ? item.indoorAnchor.kind === 'room_edge' && item.indoorAnchor.targetId === id : item.roomId === id) || fp.wallDecor.some(item => item.roomId === id))
+            throw new McpToolError('dependent_entities', 'Remove the room wall lights and decor first.');
           document.sceneConfig.rooms = document.sceneConfig.rooms.filter(item => item.roomId !== id);
         }
+        if (operation.kind === 'furniture' && fp.lights.some(item => item.indoorAnchor && item.indoorAnchor.kind !== 'room_edge' && item.indoorAnchor.targetId === id))
+          throw new McpToolError('dependent_entities', 'Remove lights mounted to this furniture first.');
         items.splice(index, 1); changes.push(`Removed ${operation.kind} ${id}`); break;
       }
     }
-    if (fp.rooms.length + fp.furniture.length + fp.openings.length > 2000)
-      throw new McpToolError('document_limit', 'Maximum 2000 room/opening/furniture entities per floor.');
+    if ([fp.rooms, fp.furniture, fp.openings, fp.lights, fp.outdoorObjects, fp.wallDecor].reduce((total, items) => total + items.length, 0) > 2000)
+      throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
+  }
+  for (const floor of document.projectFloorPlan.floors) {
+    const fp = floor.state;
+    if (fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length + fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length > 2000)
+      throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
   }
   const diagnostics = validateDocument(document);
-  const errors = diagnostics.filter(item => item.severity === 'error');
+  const errorKey = (item: Diagnostic, state: DesignDocument) => {
+    const floor = state.projectFloorPlan.floors.find(floor => floor.id === item.floor_id);
+    const entity = floor && [...floor.state.rooms, ...floor.state.openings].find(entity => entity.id === item.entity_id);
+    const host = entity && 'roomId' in entity ? floor?.state.rooms.find(room => room.id === entity.roomId) : undefined;
+    return payloadHash({ item, entity, host, height: floor?.state.roomHeight });
+  };
+  const existingErrors = new Set(validateDocument(source).filter(item => item.severity === 'error').map(item => errorKey(item, source)));
+  const errors = diagnostics.filter(item => item.severity === 'error' && !existingErrors.has(errorKey(item, document)));
   if (errors.length) throw new McpToolError('invalid_geometry', 'The batch produces invalid geometry.', errors);
   return { document, refs, changes, diagnostics };
 }
 
 export function summarize(document: DesignDocument) {
-  return { revision: document.revision, units: 'metres', floors: document.projectFloorPlan.floors.map(floor => ({
+  const withHash = <T,>(item: T) => ({ ...item, entity_hash: payloadHash(item) });
+  return { revision: document.revision, units: 'metres', style_profile: document.projectFloorPlan.styleProfile,
+    roof: document.projectFloorPlan.roof, ground_material: document.sceneConfig.groundMaterial, scene_lighting: { ambient_intensity: document.sceneConfig.ambientIntensity,
+    sun_enabled: document.sceneConfig.sunToolEnabled, sun_hour: document.sceneConfig.sunTimeOfDay }, floors: document.projectFloorPlan.floors.map(floor => ({
     id: floor.id, label: floor.label, elevation: floor.elevation, height: floor.state.roomHeight,
-    rooms: floor.state.rooms.map(room => ({ ...room, area_m2: room.width * room.depth })),
-    openings: floor.state.openings, furniture: floor.state.furniture.map(item => ({ ...item, rotation: item.rotation * 180 / Math.PI,
-      targetWidth: item.targetWidth === undefined ? undefined : item.targetWidth * 1.3,
-      targetDepth: item.targetDepth === undefined ? undefined : item.targetDepth * 1.3 })),
+    rooms: floor.state.rooms.map(room => {
+      const config = document.sceneConfig.rooms.find(entry => entry.roomId === room.id);
+      return { ...withHash(room), area_m2: room.width * room.depth, brand_theme: config?.brandTheme,
+        surface_finishes: { floor: config?.floorMaterial ?? document.sceneConfig.globalFloorMaterial,
+          wall: config?.wallMaterial ?? room.wallMaterial ?? document.sceneConfig.globalWallMaterial ?? 'paint',
+          wall_color: config?.wallColor, wall_overrides: config?.wallOverrides, facade: config?.exteriorWallMaterial ?? room.exteriorWallMaterial,
+          baseboard_color: config?.baseboardColor, ceiling_color: config?.ceilingColor } };
+    }),
+    polygon_rooms: floor.state.closedShapes.map(withHash), wall_nodes: floor.state.lineNodes.map(withHash),
+    wall_segments: floor.state.lineSegments.map(withHash),
+    openings: floor.state.openings.map(withHash), furniture: floor.state.furniture.map(item => {
+      const dimensions = isCustomAsset(item.type) ? customFurnitureSize(item, item.type) : undefined;
+      const factor = isGamingAsset(item.type) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+      return { ...withHash(item), rotation: item.rotation * 180 / Math.PI,
+        targetWidth: item.targetWidth === undefined ? undefined : item.targetWidth * factor,
+        targetDepth: item.targetDepth === undefined ? undefined : item.targetDepth * factor,
+        ...(dimensions && { dimensions: { width: dimensions[0], height: dimensions[1], depth: dimensions[2] } }) };
+    }),
+    lights: floor.state.lights.map(withHash), wall_decor: floor.state.wallDecor.map(withHash),
+    outdoor: positionedOutdoorObjects(floor.state).map((item, index) => ({ ...item,
+      entity_hash: payloadHash(floor.state.outdoorObjects[index] ?? item), rotation: item.rotation * 180 / Math.PI,
+      ...(item.tilt !== undefined && { tilt: item.tilt * 180 / Math.PI }) })),
     other_entities: { polygon_rooms: floor.state.closedShapes.length, wall_segments: floor.state.lineSegments.length,
       stairs: floor.state.stairs.length, lights: floor.state.lights.length, outdoor: floor.state.outdoorObjects.length },
   })) };

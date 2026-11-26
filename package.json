@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test": "jest --runInBand",
-    "test:mcp": "jest --config mcp/jest.config.cjs --runInBand && node --test mcp/tests/database.test.mjs",
+    "test:mcp": "jest --config mcp/jest.config.cjs --runInBand && node --test mcp/tests/*.test.mjs",
     "mcp:smoke": "node mcp/scripts/smoke.mjs",
     "mcp:check-build": "node mcp/scripts/check-build.mjs",
     "dev": "next dev",
@@ -45,6 +45,9 @@
     "three": "^0.183.2",
     "uuid": "^13.0.0",
     "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",

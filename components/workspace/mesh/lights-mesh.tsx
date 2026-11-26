@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import { memo, useEffect, useRef } from 'react'
 import { LightFixtureType, PlacedLight } from '../lights-constant'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/Addons.js'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useReducedMotion } from 'motion/react'
+import { lightFrame, roomRgbEnabled } from '../lib/rgb-lighting'
 
 /**
  * Initialize once. Required only if RectAreaLight is used elsewhere in the app.
@@ -9,7 +12,9 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/Addons.js'
  */
 RectAreaLightUniformsLib.init()
 
-function FixtureBody({ type }: { type: LightFixtureType }) {
+function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true }: {
+    type: LightFixtureType; pendantDrop?: number; glow?: string; lit?: boolean
+}) {
     switch (type) {
         case 'wall_sconce':
             return (
@@ -22,13 +27,17 @@ function FixtureBody({ type }: { type: LightFixtureType }) {
         case 'ceiling_pendant':
             return (
                 <group>
-                    <mesh position={[0, 0.2, 0]}>
-                        <cylinderGeometry args={[0.01, 0.01, 0.4, 8]} />
+                    <mesh position={[0, pendantDrop / 2, 0]}>
+                        <cylinderGeometry args={[0.009, 0.009, pendantDrop, 8]} />
                         <meshStandardMaterial color="#2A2A28" roughness={0.5} metalness={0.5} />
                     </mesh>
                     <mesh castShadow>
-                        <sphereGeometry args={[0.12, 16, 16]} />
-                        <meshStandardMaterial color="#EDE8DC" roughness={0.6} side={THREE.DoubleSide} />
+                        <cylinderGeometry args={[0.1, 0.23, 0.21, 24, 1, true]} />
+                        <meshStandardMaterial color="#3C3933" roughness={0.54} side={THREE.DoubleSide} />
+                    </mesh>
+                    <mesh position={[0, -0.098, 0]}>
+                        <cylinderGeometry args={[0.204, 0.204, 0.012, 24]} />
+                        <meshStandardMaterial color="#F5E6D2" emissive={glow} emissiveIntensity={lit ? 0.85 : 0} roughness={0.58} />
                     </mesh>
                 </group>
             )
@@ -154,7 +163,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     onSelect,
     opacity = 1,
     transparent = false,
-    forceCastShadow,
+    forceCastShadow, ceilingHeight, stripRealLight = true,
 }: {
     light: PlacedLight
     position: [number, number, number]
@@ -164,6 +173,8 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     opacity?: number
     transparent?: boolean
     forceCastShadow?: boolean
+    ceilingHeight?: number
+    stripRealLight?: boolean
 }) {
     const bulbPos = bulbLocalPosition(light.type)
     const scale = light.scale ?? 1
@@ -173,6 +184,28 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
 
     const effectiveCastShadow = forceCastShadow ?? false
     const intensity = Math.max(0, light.intensity)
+    const stripMode = roomRgbEnabled() && light.type === 'shelf_strip' ? light.mode : undefined
+    const stripGlow = SHELF_EMISSIVE_INTENSITY * (roomRgbEnabled() ? Math.min(1, intensity) : 1)
+    const reduceMotion = useReducedMotion()
+    const invalidate = useThree(state => state.invalidate)
+    const diffuser = useRef<THREE.MeshStandardMaterial>(null)
+    const stripSpot = useRef<THREE.SpotLight>(null)
+    const animated = !reduceMotion && intensity > 0 && (stripMode === 'breathing' || stripMode === 'rainbow')
+    useEffect(() => {
+        if (animated) invalidate()
+    }, [animated, invalidate])
+    useFrame(({ clock, frameloop, invalidate }) => {
+        if (!animated || !diffuser.current) return
+        const { gain, hue } = lightFrame(stripMode, clock.getElapsedTime())
+        diffuser.current.emissiveIntensity = stripGlow * gain
+        if (hue !== undefined) {
+            diffuser.current.emissive.setHSL(hue, .78, .56)
+            diffuser.current.color.copy(diffuser.current.emissive)
+            stripSpot.current?.color.copy(diffuser.current.emissive)
+        }
+        if (stripSpot.current) stripSpot.current.intensity = Math.min(intensity, 3) * 12 * gain
+        if (frameloop === 'demand') invalidate()
+    })
 
     /*
      * Opacity changes do not normally need a shader recompile.
@@ -250,6 +283,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
      */
     if (light.type === 'shelf_strip') {
         const w = Math.max(0.1, (light.width ?? 1) * scale)
+        const stripIntensity = stripMode === 'music_reactive' ? 0 : intensity
 
         return (
             <group
@@ -262,9 +296,11 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                 <mesh position={[0, 0, 0.018]}>
                     <boxGeometry args={[w * 0.96, 0.032, 0.018]} />
                     <meshStandardMaterial
+                        key={`${stripMode}:${light.color}:${reduceMotion}`}
+                        ref={diffuser}
                         color={light.color}
                         emissive={light.color}
-                        emissiveIntensity={intensity > 0 ? SHELF_EMISSIVE_INTENSITY : 0}
+                        emissiveIntensity={stripIntensity > 0 ? stripGlow : 0}
                         roughness={0.5}
                         metalness={0}
                         toneMapped={false}
@@ -288,11 +324,12 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     position={[0, -1.1, 2.8]}
                 />
 
-                <spotLight
+                {stripRealLight && stripIntensity > 0 && <spotLight
+                    ref={stripSpot}
                     position={[0, -0.025, 0.055]}
                     target={targetRef.current}
                     color={light.color}
-                    intensity={intensity * 12}
+                    intensity={(roomRgbEnabled() ? Math.min(stripIntensity, 3) : stripIntensity) * 12}
                     angle={SHELF_SPOT_ANGLE}
                     penumbra={SHELF_SPOT_PENUMBRA}
                     distance={SHELF_SPOT_DISTANCE}
@@ -300,7 +337,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     castShadow={effectiveCastShadow}
                     shadow-mapSize={[256, 256]}
                     shadow-bias={-0.0005}
-                />
+                />}
 
                 {selected && (
                     <mesh renderOrder={999}>
@@ -404,7 +441,8 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
             scale={scale}
             {...clickHandlers}
         >
-            <FixtureBody type={light.type} />
+            <FixtureBody type={light.type} glow={light.color} lit={intensity > 0}
+                pendantDrop={ceilingHeight === undefined ? undefined : Math.max(0.015, (ceilingHeight - position[1]) / scale)} />
 
             <mesh position={bulbPos}>
                 <sphereGeometry

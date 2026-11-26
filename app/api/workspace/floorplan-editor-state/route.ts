@@ -5,6 +5,9 @@ import type { SceneConfig } from "@/components/workspace/lib/scene-config"
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
 import { migrateToMultiFloor } from "@/components/workspace/lib/migrateToMultiFloor";
+import { z } from "zod";
+import { historyEnabled } from "@/mcp/revisions";
+import { ProjectService } from "@/mcp/service";
 import {
   DEFAULT_FP,
   FloorPlanState,
@@ -72,9 +75,22 @@ export async function POST(request: Request) {
       project_id: string;
       state: FloorplanEditorState;
       base_revision?: string | null;
+      restore_revision?: string | null;
       thumbnail_url?: string;
     };
 
+    if (body.restore_revision !== undefined) {
+      if (!historyEnabled()) return NextResponse.json({ error: "Version history is disabled." }, { status: 404 });
+      if (!z.string().uuid().safeParse(body.project_id).success ||
+        !z.string().uuid().nullable().safeParse(body.restore_revision).success ||
+        !z.string().uuid().nullable().safeParse(body.base_revision).success) {
+        return NextResponse.json({ error: "Invalid restore revision." }, { status: 400 });
+      }
+      const service = new ProjectService({ userId: user.id, tokenId: "", projectIds: [body.project_id], scopes: ["projects:read"] });
+      const row = await service.revision(body.project_id, body.restore_revision, true);
+      if (!row?.snapshot) return NextResponse.json({ error: "Revision unavailable." }, { status: 404 });
+      body.state = row.snapshot;
+    }
     if (
       !body.project_id ||
       !body.state?.sceneConfig ||

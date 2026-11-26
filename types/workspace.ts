@@ -1,10 +1,13 @@
 import {
-  DoorMaterial,
+  EditorOpening,
+  PlacedWallDecor,
   DoorStyle,
   FloorMaterial,
   WallMaterial,
 } from "@/components/workspace/lib/constants";
 import { PlacedFurniture } from "@/components/workspace/lib/furniture-constants";
+import type { BrandTheme } from "@/components/workspace/lib/brand-theme";
+import type { OutdoorAnchor, OutdoorObjectType } from "@/components/workspace/lib/outdoor-constants";
 import { PlacedStairs } from "@/components/workspace/lib/stairs-constants";
 import { WallType } from "@/components/workspace/lib/wall-constants";
 import { SceneLight } from "@/components/workspace/lights-constant";
@@ -15,18 +18,26 @@ export interface WallPoint {
 }
 
 export type RoomDoor = {
+  id?: string;
   wall: "north" | "south" | "east" | "west";
   position: number;
   width: number;
-  material?: DoorMaterial; // ← new: per-door override, undefined = use global door_style
+  material?: DoorStyle;
+  variant?: string;
+  height?: number;
+  sillHeight?: number;
+  swingDirection?: EditorOpening["swingDirection"];
 };
 
 export interface RoomWindow {
+  id?: string;
   wall: "north" | "south" | "east" | "west";
   position: number; // meters from left end of that wall
   width: number; // meters
   height: number; // meters, default 1.2
   sillHeight: number; // meters from floor, default 0.9
+  variant?: string;
+  glazing?: EditorOpening["glazing"];
 }
 
 export interface SceneRoom {
@@ -37,6 +48,11 @@ export interface SceneRoom {
   floor_material: FloorMaterial;
   wall_material: WallMaterial;
   wall_color: string;
+  brand_theme?: BrandTheme;
+  exterior_wall_material?: WallMaterial;
+  baseboard_color?: string;
+  ceiling_color?: string;
+  wall_overrides?: import('@/components/workspace/lib/scene-config').RoomSceneConfig['wallOverrides'];
   doors: RoomDoor[];
   windows: RoomWindow[];
   railings?: RoomRailing[]; // NEW
@@ -62,12 +78,17 @@ export type RoomRailing = {
 
 export type SceneOutdoorObject = {
   id: string;
-  type: "crosswalk" | "dustbin" | "bench" | "mailbox";
+  type: OutdoorObjectType;
+  width?: number;
+  depth?: number;
+  color?: string;
   x: number;
   z: number;
   rotation: number;
   scale: number;
   material_id?: string;
+  anchor?: OutdoorAnchor;
+  tilt?: number;
 };
 
 export type SceneJSON = {
@@ -104,6 +125,7 @@ export type SceneJSON = {
   }[];
   lights?: SceneLight[];
   outdoor_objects: SceneOutdoorObject[];
+  wall_decor?: PlacedWallDecor[];
   segment_openings?: SceneSegmentOpening[]; // NEW
   saved_views?: {
     id: string;
@@ -124,7 +146,9 @@ export type SceneSegmentOpening = {
   width: number;
   height: number;
   sill_height?: number;
-  material?: DoorMaterial;
+  material?: DoorStyle;
+  variant?: string;
+  glazing?: EditorOpening["glazing"];
   railing_style?:
     | "baluster"
     | "glass"

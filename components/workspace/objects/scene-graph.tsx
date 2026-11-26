@@ -28,7 +28,7 @@ function buildSceneGraph(fp: FloorPlanState) {
     }))
 
     const furniture: SceneGraphEntry[] = (fp.furniture ?? []).map(f => ({
-        id: f.id, label: FURNITURE_LABELS[f.type] ?? f.type,
+        id: f.id, label: f.modelLabel || FURNITURE_LABELS[f.type] || f.type,
     }))
     const stairs: SceneGraphEntry[] = (fp.stairs ?? []).map(s => ({
         id: s.id, label: STAIRS_LABELS[s.type] ?? s.type,

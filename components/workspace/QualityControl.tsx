@@ -10,8 +10,8 @@ export function QualityControl() {
                 try { setQuality(event.target.value as SceneQuality); setError('') }
                 catch { setError('Unable to save this device preference.') }
             }}>
-            <option value="performance">Performance</option>
-            <option value="balanced">Balanced</option>
+            <option value="performance">Low · Performance</option>
+            <option value="balanced">Medium · Balanced</option>
             <option value="high">High</option>
         </select>
         {error && <span role="alert" className="text-xs text-red-800">{error}</span>}

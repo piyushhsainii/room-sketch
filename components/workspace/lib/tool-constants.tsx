@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { EditorTool, FurnitureCatalogEntry, FurnitureCategory, ICONS, ToolGroup } from "./constants"
+import { OUTDOOR_OBJECT_LABELS, OUTDOOR_OBJECT_TYPES } from './outdoor-constants'
 import { PresetsPanel } from "@/components/ui/PresetPanel"
 import { RoomTemplate, WallPreset } from "./presets"
 
@@ -102,6 +103,11 @@ export function getToolGroups(ctx: ToolGroupsContext): ToolGroup[] {
           label: "Fixed Window",
           key: "N",
           icon: ICONS["window-fixed"],
+        },
+        {
+          id: "window-storefront",
+          label: "Storefront Window",
+          icon: ICONS["window-storefront"],
         },
         {
           id: "window-sliding",
@@ -211,6 +217,7 @@ export function getToolGroups(ctx: ToolGroupsContext): ToolGroup[] {
           label: "Painting",
           icon: ICONS["wall-decor-painting"],
         },
+        { id: "wall-decor-sign", label: "Brand Sign", icon: ICONS["wall-decor-sign"] },
         { id: "led_tv", label: "Led TV", icon: ICONS["bend"] },
       ],
     },
@@ -269,6 +276,10 @@ export function getToolGroups(ctx: ToolGroupsContext): ToolGroup[] {
       id: "outdoor",
       label: "Outdoor",
       leaves: [
+        ...OUTDOOR_OBJECT_TYPES.filter(type => !['crosswalk', 'dustbin', 'bench', 'mailbox'].includes(type)).map(type => {
+          const id = `outdoor-${type}` as const
+          return { id, label: OUTDOOR_OBJECT_LABELS[type], icon: ICONS[id] }
+        }),
         {
           id: "outdoor-crosswalk",
           label: "Crosswalk",

@@ -1,4 +1,4 @@
-import { DoorStyle } from "../lib/constants";
+import { DoorStyle, MATERIAL_REGISTRY } from "../lib/constants";
 
 const LEGACY_DOOR_STYLE_MAP: Record<string, DoorStyle> = {
   natural: "wood_oak",
@@ -40,5 +40,6 @@ export function normalizeDoorMaterialOverride(
   value: string | undefined | null,
 ): DoorStyle | undefined {
   if (!value) return undefined;
+  if (MATERIAL_REGISTRY[value]?.domains?.includes('door')) return value as DoorStyle;
   return normalizeDoorStyle(value);
 }

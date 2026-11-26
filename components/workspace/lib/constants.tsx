@@ -7,9 +7,10 @@ import { FurnitureType, PlacedFurniture } from "./furniture-constants"
 import { PlacedOutdoorObject } from "./outdoor-constants"
 import { PlacedStairs, RailingStyle, StairsType } from "./stairs-constants"
 import { WallType } from "./wall-constants"
+import { CUSTOM_ASSET_ENTRIES } from './custom-furniture'
 
 
-export type MaterialDomain = 'wall' | 'floor' | 'door' | 'furniture' | 'outdoor' | 'stairs'
+export type MaterialDomain = 'wall' | 'floor' | 'door' | 'furniture' | 'outdoor' | 'stairs' | 'window'
 
 export type MaterialDef = {
     color: string
@@ -91,6 +92,7 @@ function buildTileEntries(): Record<string, MaterialDef> {
 export const TILE_MATERIALS: Record<string, MaterialDef> = buildTileEntries()
 
 export const MATERIAL_REGISTRY: Record<string, MaterialDef> = {
+    'window-powder-coated-charcoal': { label: 'Charcoal Powder Coat', color: '#373C3C', roughness: 0.46, metalness: 0.28, repeatScale: 1, category: 'metal', domains: ['window'] },
     // ── Solids — usable everywhere ──────────────────────────────────────
     paint: { color: '#FFFFFF', roughness: 0.85, metalness: 0, repeatScale: 0.1, category: 'solid', domains: ['wall', 'door', 'furniture'], preview: '⬜' },
     plain: { color: '#C8A878', roughness: 0.7, metalness: 0, repeatScale: 1, category: 'solid', domains: ['floor'], preview: '🪵' },
@@ -342,6 +344,7 @@ export interface EditorOpening {
     isOpen?: boolean
     openAmount?: number
     bayPanelCount?: number   // defaults to 3
+    glazing?: 'clear' | 'frosted' | 'smoked'
     bayDoorIndex?: number
 
     railingStyle?: 'baluster' | 'glass' | 'cable' | 'solid-panel' | 'criss-cross'
@@ -655,6 +658,10 @@ export const TOOL_CONFIG = {
             <line x1="2" y1="12" x2="22" y2="12" />
         </>),
     },
+    'window-storefront': {
+        cursor: DOOR_WINDOW_CURSOR,
+        icon: S(<path d="M2 5h20v14H2zM9 5v14m6-14v14" />),
+    },
     'window-sliding': {
         cursor: DOOR_WINDOW_CURSOR,
         icon: S(<>
@@ -867,6 +874,18 @@ export const TOOL_CONFIG = {
     },
 
     // ── Outdoor ──
+    'wall-decor-sign': { cursor: 'crosshair', icon: S(<path d="M3 5h18v14H3zM7 10h10M7 14h6" />) },
+    'outdoor-terrace': { cursor: 'crosshair', icon: S(<path d="M3 6h18v12H3zM8 6v12m8-12v12" />) },
+    'outdoor-landscape_tile': { cursor: 'crosshair', icon: S(<path d="M3 21h18M12 18v-7m0 3c-5 0-7-3-7-7 4 0 7 2 7 7zm0-3c0-4 3-7 7-7 0 4-3 7-7 7z" />) },
+    'outdoor-patio_set': { cursor: 'crosshair', icon: S(<path d="M7 9h10m-5 0v10m-3 0h6M2 15h4m-2-4v8m14-4h4m-2-4v8" />) },
+    'outdoor-planter': { cursor: 'crosshair', icon: S(<path d="M6 13h12l-2 8H8zm6 0V5m0 4L7 5m5 4 5-4" />) },
+    'outdoor-outdoor_string_lights': { cursor: 'crosshair', icon: S(<path d="M3 5v15m18-15v15M3 6q9 8 18 0M8 9v4m8-4v4" />) },
+    'outdoor-bollard': { cursor: 'crosshair', icon: S(<path d="M9 20V6h6v14m-8 0h10" />) },
+    'outdoor-outdoor_railing': { cursor: 'crosshair', icon: S(<path d="M3 20V5m6 15V5m6 15V5m6 15V5M3 8h18m-18 8h18" />) },
+    'outdoor-awning': { cursor: 'crosshair', icon: S(<path d="M3 8h18l-2-4H5zm0 0v3a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V8" />) },
+    'outdoor-sandwich_board': { cursor: 'crosshair', icon: S(<path d="M5 21 8 4h8l3 17M7 16h10M10 8h4m-4 4h4" />) },
+    'outdoor-sidewalk': { cursor: 'crosshair', icon: S(<path d="M3 7h18v10H3zM8 7v10m8-10v10" />) },
+    'outdoor-patio_umbrella': { cursor: 'crosshair', icon: S(<path d="M2 12a10 8 0 0 1 20 0H2zm10 0v7m-4 0h8" />) },
     'outdoor-crosswalk': { cursor: 'crosshair', icon: S(<path d="M4 20L8 4M10 20L14 4M16 20L20 4" />) },
     'outdoor-dustbin': {
         cursor: 'crosshair',
@@ -1063,6 +1082,7 @@ export const OPENING_VARIANT_LABELS: Record<string, string> = {
     'door-folding': 'Bi-fold Door',
     'door-garage': 'Garage Door',
     'window-fixed': 'Fixed Window',
+    'window-storefront': 'Storefront Window',
     'window-sliding': 'Sliding Window',
     'window-casement': 'Casement Window',
     'window-bay': 'Bay Window',
@@ -1072,6 +1092,7 @@ export const OPENING_VARIANT_LABELS: Record<string, string> = {
 }
 
 export type FurnitureCategory =
+    | 'custom'
     | 'seating'
     | 'tables'
     | 'bedroom'
@@ -1093,6 +1114,7 @@ export interface FurnitureCatalogEntry {
 }
 
 export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
+    ...CUSTOM_ASSET_ENTRIES,
     { type: 'sofa', label: 'Sofa', icon: 'Sofa', category: 'seating' },
     { type: 'single_sofa', label: 'Armchair', icon: 'Armchair', category: 'seating' },
     { type: 'chair', label: 'Chair', icon: 'Armchair', category: 'seating' },
@@ -1278,6 +1300,7 @@ export function isMaterialNew(entry: MaterialCatalogEntry, windowDays = 30): boo
 }
 
 export const FURNITURE_CATEGORIES: { id: FurnitureCategory; label: string; items: FurnitureType[] }[] = [
+    { id: 'custom', label: 'Custom Models', items: CUSTOM_ASSET_ENTRIES.map(entry => entry.type) },
     { id: 'seating', label: 'Seating', items: ['sofa', 'single_sofa', 'chair', "lounge_recliner"] },
     { id: 'bedroom', label: 'Bedroom', items: ['bed', 'wardrobe'] },
     { id: 'tables', label: 'Tables', items: ['dining_table', 'coffee_table', 'desk'] },
@@ -1288,7 +1311,7 @@ export const FURNITURE_CATEGORIES: { id: FurnitureCategory; label: string; items
 ]
 
 
-export type WallDecorType = 'led_strip' | 'wall_panel_pvc' | 'painting' | "led_tv"
+export type WallDecorType = 'led_strip' | 'wall_panel_pvc' | 'painting' | 'brand_sign' | "led_tv"
 
 export type PlacedWallDecor = {
     id: string
@@ -1313,6 +1336,7 @@ export const WALL_DECOR_LABELS: Record<WallDecorType, string> = {
     led_strip: 'LED Strip',
     wall_panel_pvc: 'PVC Wall Panel',
     painting: 'Painting',
+    brand_sign: 'Brand Sign',
     led_tv: "Led TV"
 }
 
@@ -1320,6 +1344,7 @@ export const WALL_DECOR_DEFAULTS: Record<WallDecorType, { width: number; heightO
     led_strip: { width: 1.2, heightOffset: 2.4 },
     wall_panel_pvc: { width: 1.2, heightOffset: 0.0 },
     painting: { width: 0.9, heightOffset: 1.5 },
+    brand_sign: { width: 1.8, heightOffset: 2 },
     led_tv: { width: 1.2, heightOffset: 1.3 }
 }
 

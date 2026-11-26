@@ -20,7 +20,7 @@ export function WallDecorMesh({ decor, angle, basePos, opacity = 1, transparent 
     const itemOpacity = opacity
     const itemTransparent = transparent || opacity < 1
 
-    if (decor.text) return <WallSign decor={decor} basePos={basePos} rotation={groupRot} width={w} opacity={itemOpacity} />
+    if (decor.type === 'brand_sign' || decor.text) return <WallSign decor={decor} basePos={basePos} rotation={groupRot} width={w} opacity={itemOpacity} />
 
     switch (decor.type) {
         case 'led_strip': {

@@ -1,8 +1,10 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { getFurnitureFootprint, PlacedFurniture } from '../lib/furniture-constants'
 import { getMaterialsFor } from '../texture/universalMaterials'
+import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
+import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -284,6 +286,19 @@ export function FurnitureMesh({
         : f.type === 'led_strip' || f.type === 'painting' || f.type === 'wall_panel_pvc' || f.type === 'mirror' ? 0
             : 1.0 * s
 
+    useLayoutEffect(() => {
+        const group = groupRef.current
+        if (!group) return
+        group.scale.set(1, 1, 1)
+        if (f.targetWidth === undefined && f.targetHeight === undefined && f.targetDepth === undefined) return
+        const size = workspaceObjectBounds(group, group).getSize(new THREE.Vector3())
+        group.scale.set(
+            f.targetWidth !== undefined && size.x > 0 ? f.targetWidth * FURNITURE_SIZE_MULTIPLIER * s / size.x : 1,
+            f.targetHeight !== undefined && size.y > 0 ? f.targetHeight * s / size.y : 1,
+            f.targetDepth !== undefined && size.z > 0 ? f.targetDepth * FURNITURE_SIZE_MULTIPLIER * s / size.z : 1,
+        )
+    }, [f.type, f.variant, f.orientation, f.targetWidth, f.targetHeight, f.targetDepth, s])
+
     useEffect(() => {
         const root = groupRef.current
         if (!root) return
@@ -308,11 +323,12 @@ export function FurnitureMesh({
     return (
         <group
             ref={groupRef}
+            userData={{ workspaceFurnitureAxes: true }}
             position={[f.x, f.heightOffset ?? 0, f.z]}
             rotation={[0, f.rotation, 0]}
-            onClick={handleClick}
-            onPointerOver={handleOver}
-            onPointerOut={handleOut}
+            onClick={interactive ? handleClick : undefined}
+            onPointerOver={interactive ? handleOver : undefined}
+            onPointerOut={interactive ? handleOut : undefined}
         >
             {placeholderHeight !== undefined && (
                 <mesh position={[0, placeholderHeight * s / 2, 0]} castShadow receiveShadow>
@@ -1608,7 +1624,7 @@ export function FurnitureMesh({
                 </group>
             )}
             {interactive && (selected || hovered) && highlightH > 0 && (
-                <mesh position={[0, highlightH / 2, 0]} renderOrder={999}>
+                <mesh position={[0, highlightH / 2, 0]} renderOrder={999} userData={{ workspaceIgnorePicking: true }}>
                     <boxGeometry args={[fp2.w * s * 1.08, highlightH * 1.05, fp2.d * s * 1.08]} />
                     <meshBasicMaterial
                         color={selected ? '#3B82F6' : '#93C5FD'}
@@ -1620,7 +1636,7 @@ export function FurnitureMesh({
                 </mesh>
             )}
             {overlapping && highlightH > 0 && (
-                <mesh position={[0, highlightH / 2, 0]} renderOrder={1000}>
+                <mesh position={[0, highlightH / 2, 0]} renderOrder={1000} userData={{ workspaceIgnorePicking: true }}>
                     <boxGeometry args={[fp2.w * s * 1.12, highlightH * 1.1, fp2.d * s * 1.12]} />
                     <meshBasicMaterial
                         color="#EF4444"

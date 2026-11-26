@@ -1,5 +1,6 @@
 import type { FloorPlanState } from "../constants";
 import type { PlacedLight } from "../../lights-constant";
+import { resolveIndoorAnchor } from '../indoor-anchors';
 
 export type ResolvedLightTransform = {
   pos: [number, number, number];
@@ -18,6 +19,8 @@ export function resolveLightTransform(
   light: PlacedLight,
   fp: FloorPlanState,
 ): ResolvedLightTransform {
+  const host = light.indoorAnchor && resolveIndoorAnchor(light.indoorAnchor, fp);
+  if (host) return { pos: [host.x, host.y, host.z], rot: host.rotation };
   const inward = light.facingInward ?? true;
   const faceDir = inward ? 1 : -1;
 

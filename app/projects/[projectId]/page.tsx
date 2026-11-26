@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { FloorPlanState } from "@/components/workspace/lib/constants";
@@ -9,6 +9,9 @@ import type { SceneConfig } from "@/components/workspace/lib/scene-config"
 import { migrateToMultiFloor } from "@/components/workspace/lib/migrateToMultiFloor";
 import { SaveAuthError } from "@/lib/workspace/save-auth-error";
 import PageFailure from "@/components/ui/PageFailure";
+import { editorLiveSync, ProjectRevisionControls } from "@/components/workspace/ProjectRevisionControls";
+import { clearEditorDraft, getEditorDraft, saveEditorDraft, type EditorDraft, type EditorSnapshot } from "@/lib/workspace/editor-drafts";
+import type { RevisionSummary } from "@/lib/workspace/revision-types";
 
 
 const WorkspaceContainer = dynamic(
@@ -34,7 +37,35 @@ export default function ProjectViewerPage() {
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
+    const [base, setBase] = useState<string | null>(null);
+    const [dirty, setDirty] = useState(false);
+    const [conflict, setConflict] = useState(false);
+    const [draft, setDraft] = useState<EditorDraft>();
+    const [recovered, setRecovered] = useState<EditorSnapshot>();
+    const [highlights, setHighlights] = useState<RevisionSummary>();
+    const [editorInstance, setEditorInstance] = useState(0);
+    const latestDraft = useRef<EditorSnapshot>(undefined);
+    const recoveredSource = useRef<EditorDraft>(undefined);
+    const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const projectId = params.projectId;
     const loginHref = `/login?${new URLSearchParams({ redirectTo: `/projects/${params.projectId}` })}`;
+
+    const trackDraft = useCallback((snapshot: EditorSnapshot, changed: boolean) => {
+        setDirty(changed);
+        latestDraft.current = snapshot;
+        clearTimeout(draftTimer.current);
+        if (changed) draftTimer.current = setTimeout(() => {
+            void saveEditorDraft(projectId, revisionRef.current, snapshot).catch(() => {});
+        }, 700);
+    }, [projectId]);
+
+    useEffect(() => () => clearTimeout(draftTimer.current), [projectId]);
+
+    useEffect(() => {
+        if (!highlights) return;
+        const timer = setTimeout(() => setHighlights(undefined), 4500);
+        return () => clearTimeout(timer);
+    }, [highlights]);
 
     useEffect(() => {
         let cancelled = false;
@@ -64,7 +95,17 @@ export default function ProjectViewerPage() {
                 if (cancelled) return;
                 const loadedProject = body.project ?? body;
                 revisionRef.current = loadedProject.floorplan_editor_state?.revision ?? null;
+                setBase(revisionRef.current);
+                setDirty(false);
+                setConflict(false);
+                setRecovered(undefined);
+                setDraft(undefined);
                 setProject(loadedProject);
+                if (editorLiveSync) {
+                    void getEditorDraft(params.projectId).then(local => {
+                        if (!cancelled && local) setDraft(local);
+                    }).catch(() => {});
+                }
             } catch (err) {
                 if (cancelled) return;
                 console.error("Failed to load project:", err);
@@ -99,12 +140,14 @@ export default function ProjectViewerPage() {
     }
 
     async function saveProject(projectFloorPlan: ProjectFloorPlan, cfg: SceneConfig) {
+        const prior = revisionRef.current;
+        const started = Date.now();
         const res = await fetch("/api/workspace/floorplan-editor-state", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 project_id: project.id,
-                base_revision: revisionRef.current,
+                base_revision: prior,
                 state: { projectFloorPlan, sceneConfig: cfg },
             }),
         });
@@ -113,42 +156,97 @@ export default function ProjectViewerPage() {
         }
         const body = await res.json();
         if (!res.ok) {
+            if (res.status === 409 && editorLiveSync) {
+                setConflict(true);
+                void saveEditorDraft(projectId, prior, { projectFloorPlan, sceneConfig: cfg }).catch(() => {});
+            }
             throw new Error(body.error ?? "Save failed. Try again.");
         }
         revisionRef.current = body.revision;
+        setBase(body.revision);
+        if (editorLiveSync) {
+            setDraft(undefined);
+            void clearEditorDraft(projectId, prior, started).catch(() => {});
+            const source = recoveredSource.current;
+            if (source) void clearEditorDraft(projectId, source.base || null, source.savedAt, source.tabId ?? 'legacy').catch(() => {});
+            recoveredSource.current = undefined;
+        }
         return { projectId: project.id as string, revision: body.revision as string };
     }
 
-    if (!project.floorplan_editor_state && !project.floorplan_url) {
-        return (
-            <FloorPlanEditor
-                projectId={project.id}
-                onSave={saveProject}
-                onClose={() => router.push("/dashboard")}
-            />
-        );
+    async function reload(changes?: RevisionSummary) {
+        clearTimeout(draftTimer.current);
+        if (editorLiveSync && dirty && latestDraft.current) {
+            await saveEditorDraft(projectId, revisionRef.current, latestDraft.current);
+        } else if (editorLiveSync) await clearEditorDraft(projectId, revisionRef.current).catch(() => {});
+        setHighlights(changes);
+        setLoadAttempt(attempt => attempt + 1);
     }
 
-    if (project.floorplan_editor_state) {
+    async function saveCopy() {
+        if (!latestDraft.current) throw new Error("The current draft is unavailable.");
+        const response = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: `${String(project.name ?? "Project").slice(0, 113)} (copy)`, state: latestDraft.current }),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.project?.id) throw new Error(response.status === 402
+            ? "Your plan has reached its project limit." : "Could not save a copy. Your edits are still open.");
+        clearTimeout(draftTimer.current);
+        await clearEditorDraft(projectId, revisionRef.current).catch(() => {});
+        setConflict(false);
+        router.push(`/projects/${body.project.id}`);
+    }
 
+    async function restoreRevision(revision: string | null) {
+        const response = await fetch("/api/workspace/floorplan-editor-state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ project_id: projectId, base_revision: revisionRef.current, restore_revision: revision }),
+        });
+        if (!response.ok) throw new Error(response.status === 409
+            ? "The project changed again. Load the latest revision before restoring." : "Could not restore this revision.");
+        await reload();
+    }
+
+    if (project.floorplan_editor_state || !project.floorplan_url) {
         const rawState = project.floorplan_editor_state as {
             projectFloorPlan?: ProjectFloorPlan;
             floorPlanState?: FloorPlanState;
             sceneConfig: SceneConfig;
-        };
-
-        const projectFloorPlan: ProjectFloorPlan =
-            rawState.projectFloorPlan ?? migrateToMultiFloor(rawState.floorPlanState!);
-        const sceneConfig = rawState.sceneConfig;
+        } | null;
+        const initialPlan = recovered?.projectFloorPlan ?? rawState?.projectFloorPlan ??
+            (rawState?.floorPlanState && migrateToMultiFloor(rawState.floorPlanState));
 
         return (
+          <>
             <FloorPlanEditor
+                key={`${projectId}/${editorInstance}`}
                 projectId={project.id}
-                initialProjectFloorPlan={projectFloorPlan}
-                initialSceneConfig={sceneConfig}
+                initialProjectFloorPlan={initialPlan}
+                initialSceneConfig={recovered?.sceneConfig ?? rawState?.sceneConfig}
+                recoveredDraft={Boolean(recovered)}
+                revisionHighlights={highlights?.entities}
+                onRevisionDraft={editorLiveSync ? trackDraft : undefined}
                 onSave={saveProject}
                 onClose={() => router.push("/dashboard")}
             />
+            {editorLiveSync && <ProjectRevisionControls projectId={projectId} base={base} dirty={dirty} draft={draft}
+                conflict={conflict} onCancelConflict={() => setConflict(false)} onCopy={saveCopy} onReload={reload}
+                getSnapshot={() => latestDraft.current} onRestore={restoreRevision} onRecover={local => {
+                    if (dirty && !window.confirm("Replace the current unsaved edits with the recovered draft?")) return;
+                    revisionRef.current = local.base || null;
+                    setBase(revisionRef.current);
+                    recoveredSource.current = local;
+                    setRecovered(local);
+                    setDraft(undefined);
+                    setEditorInstance(instance => instance + 1);
+                }} onDismissDraft={local => {
+                    void clearEditorDraft(projectId, local.base || null, local.savedAt, local.tabId ?? 'legacy').catch(() => {});
+                    setDraft(undefined);
+                }} />}
+          </>
         );
     }
 

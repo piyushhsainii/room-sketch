@@ -1,8 +1,10 @@
 import { drawStairIcon, getSegmentOpeningWorldPos, toCanvas } from "@/lib/helpers";
 import { EditorTool, FloorPlanState, LineNode, MIN_ROOM, PX_PER_M, STAIRS_LABELS, WALL_DECOR_LABELS } from "./lib/constants";
 import { LIGHT_FIXTURE_LABELS, LIGHT_PLACEMENT_KIND } from "./lights-constant";
-import { OUTDOOR_FLAT_TYPES, OUTDOOR_OBJECT_FOOTPRINTS, OUTDOOR_OBJECT_LABELS } from "./lib/outdoor-constants";
-import { FURNITURE_COLORS, FURNITURE_LABELS, getFurnitureFootprint } from "./lib/furniture-constants";
+import { resolveLightTransform } from './lib/lights/resolveLightPosition';
+import { positionedOutdoorObjects, previewOutdoorAnchor, resolveOutdoorAnchor } from './lib/outdoor-anchors';
+import { OUTDOOR_FLAT_TYPES, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from "./lib/outdoor-constants";
+import { FURNITURE_COLORS, FURNITURE_LABELS, getFurnitureFootprintFor, PLAN_FURNITURE_FALLBACK, PLAN_FURNITURE_SELECTED } from "./lib/furniture-constants";
 
 const labelWidthCache = new Map<string, number>()
 
@@ -54,8 +56,7 @@ function findClearSpot(w: number, h: number, startX: number, startY: number) {
         const collides = placedLabelRects.some(r => rectsOverlap(rect, r))
         if (!collides) return { x: startX, y: cy }
     }
-    // Give up avoiding — better to overlap slightly than fly off-plan.
-    return { x: startX, y: startY }
+    return null
 }
 
 type LabelAnchor = 'center' | 'left'
@@ -68,7 +69,15 @@ function drawPlainLabel(
     const fontSize = opts?.fontSize ?? 11
     const weight = opts?.weight ?? 600
     ctx.save()
-    ctx.font = `${weight} ${fontSize}px system-ui`
+    const font = `${weight} ${fontSize}px system-ui`
+    ctx.font = font
+    const w = measureCached(ctx, text, font) + 6
+    const h = fontSize + 5
+    const spot = findClearSpot(w, h, x, y)
+    if (!spot) { ctx.restore(); return }
+    x = spot.x
+    y = spot.y
+    placedLabelRects.push({ x: x - w / 2, y: y - h / 2, w, h })
     ctx.textAlign = opts?.align ?? 'center'
     ctx.textBaseline = 'middle'
     // Thin white halo so black text stays readable over dark room fills,
@@ -96,7 +105,7 @@ interface ChipLabelOpts {
     leaderFrom?: { x: number; y: number }
 }
 
-function drawChipLabel(ctx: CanvasRenderingContext2D, opts: ChipLabelOpts) {
+function paintChipLabel(ctx: CanvasRenderingContext2D, opts: ChipLabelOpts) {
     const { x, y, text, dotColor, zoom, selected, hovered, anchor = 'center', leaderFrom } = opts
 
     const fontSize = Math.max(9.5, 10.5 * Math.min(zoom, 1.3))
@@ -122,6 +131,7 @@ function drawChipLabel(ctx: CanvasRenderingContext2D, opts: ChipLabelOpts) {
     // anchored ones (e.g. the cursor-tag) it's the box's own center.
     const intendedCenterX = anchor === 'left' ? x + chipW / 2 : x
     const resolved = findClearSpot(chipW, chipH, intendedCenterX, y)
+    if (!resolved) { ctx.restore(); return }
     const finalCenterX = resolved.x
     const finalCenterY = resolved.y
 
@@ -224,6 +234,7 @@ export function draw2D(
     roomsById: Map<string, FloorPlanState['rooms'][number]>,
     showFurniture: boolean = true,
     showLabels: boolean = true,
+    detail: 'clean' | 'detailed' | 'ghost' = 'detailed',
 ) {
     const W = ctx.canvas.width
     const H = ctx.canvas.height
@@ -233,6 +244,16 @@ export function draw2D(
     placedLabelRects = []
 
 
+    const detailed = showLabels && detail === 'detailed'
+    const ghost = detail === 'ghost'
+    const visibleLabel = (id: string) => showLabels && (selectedIds.includes(id) || hoveredId === id)
+    const roomLabels: Array<() => void> = []
+    const detailLabels: Array<() => void> = []
+    const drawChipLabel = (canvas: CanvasRenderingContext2D, options: ChipLabelOpts) => {
+        if (ghost) return
+        const position = canvas.getTransform().transformPoint({ x: options.x, y: options.y })
+        detailLabels.push(() => paintChipLabel(canvas, { ...options, x: position.x, y: position.y }))
+    }
     const scale = PX_PER_M * zoom
     // ── Grid ──────────────────────────────────────────────────────────────────
     ctx.save()
@@ -240,14 +261,33 @@ export function draw2D(
     ctx.lineWidth = 1
     const gx = ((pan.x % scale) + scale) % scale
     const gy = ((pan.y % scale) + scale) % scale
-    for (let x = gx; x < W; x += scale) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
-    for (let y = gy; y < H; y += scale) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
+    if (!ghost) for (let x = gx; x < W; x += scale) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
+    if (!ghost) for (let y = gy; y < H; y += scale) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
     ctx.restore()
 
     const cx = (m: number) => toCanvas(m, pan.x, zoom)
     const cy = (m: number) => toCanvas(m, pan.y, zoom)
 
     const wallT = 0.15 * scale
+    const outdoorObjects = positionedOutdoorObjects(fp)
+    for (const object of outdoorObjects) {
+        if (!OUTDOOR_FLAT_TYPES.has(object.type)) continue
+        const selected = selectedIds.includes(object.id)
+        const footprint = outdoorFootprint(object)
+        const w = footprint.w * (object.scale ?? 1) * scale
+        const d = footprint.d * (object.scale ?? 1) * scale
+        ctx.save()
+        ctx.translate(cx(object.x), cy(object.z))
+        ctx.rotate(-object.rotation)
+        ctx.fillStyle = selected ? 'rgba(99,102,241,0.25)' :
+            object.type === 'terrace' ? '#DED1BC' : object.type === 'landscape_tile' ? '#CDDACA' : '#DEDAD3'
+        ctx.strokeStyle = selected ? '#4F46E5' : '#766B5B'
+        if (object.type === 'terrace' || object.type === 'landscape_tile') ctx.setLineDash([4, 3])
+        ctx.lineWidth = selected ? 1.5 : 1
+        ctx.fillRect(-w / 2, -d / 2, w, d)
+        ctx.strokeRect(-w / 2, -d / 2, w, d)
+        ctx.restore()
+    }
 
     // ── Rooms ─────────────────────────────────────────────────────────────────
     for (const room of fp.rooms) {
@@ -273,20 +313,19 @@ export function draw2D(
         // (no background chip). Rooms tile the whole plan, so a boxed
         // label per room reads as visual clutter; the halo alone gives
         // enough contrast against both light and dark room fills.
-        if (showLabels) {
-
-            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 - 9, room.label, {
-                fontSize: Math.max(11, 13 * zoom),
+        if (showLabels) roomLabels.push(() => {
+            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 - (detailed ? 10 : 0), room.label, {
+                fontSize: Math.max(12, Math.min(18, 14 * zoom)),
                 weight: 700,
                 color: isSel ? '#4F46E5' : '#1a1a1a',
             })
-            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 10, `${room.width.toFixed(1)}m × ${room.depth.toFixed(1)}m`, {
+            if (detailed) drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 13, `${room.width.toFixed(1)}m × ${room.depth.toFixed(1)}m`, {
                 fontSize: Math.max(9, 10.5 * zoom),
                 weight: 500,
                 color: isSel ? 'rgba(79,70,229,0.75)' : 'rgba(30,30,30,0.65)',
             })
 
-        }
+        })
         // ── Room Openings ────────────────────────────────────────────────────
         // was: fp.openings.filter(o => o.roomId === room.id && !o.segmentNodeIds)
         // now: O(1) map lookup instead of an O(M) scan per room, every frame
@@ -326,7 +365,7 @@ export function draw2D(
                 const isGarage = dv === 'door-garage'
 
                 ctx.save()
-                ctx.strokeStyle = isOpSel ? '#4F46E5' : isOpHov ? '#A5A9FF' : '#818CF8'
+                ctx.strokeStyle = isOpSel ? '#4F46E5' : isOpHov ? '#8A3343' : '#974253'
                 ctx.lineWidth = isOpSel ? 2.5 : 1.5
 
                 const midX = (gx1 + gx2) / 2
@@ -478,8 +517,8 @@ export function draw2D(
             } else {
                 ctx.save()
                 ctx.fillStyle = isOpSel ? 'rgba(79,70,229,0.6)' : 'rgba(147,197,253,0.5)'
-                ctx.strokeStyle = isOpSel ? '#4F46E5' : '#60A5FA'
-                ctx.lineWidth = isOpSel ? 2.2 : 1.5
+                ctx.strokeStyle = isOpSel ? '#4F46E5' : '#316784'
+                ctx.lineWidth = isOpSel ? 1.8 : 1
                 ctx.fillRect(gx1, gy1, gx2 - gx1, gy2 - gy1)
                 ctx.strokeRect(gx1, gy1, gx2 - gx1, gy2 - gy1)
                 ctx.restore()
@@ -604,11 +643,11 @@ export function draw2D(
         ctx.restore()
         const normalX = Math.sin(angle) * faceDir, normalZ = -Math.cos(angle) * faceDir
         const labelOffset = 20
-        const label = WALL_DECOR_LABELS[d.type]
+        const label = d.text || WALL_DECOR_LABELS[d.type]
         const anchorX = cx(dx), anchorY = cy(dz)
         const lx = anchorX + normalX * labelOffset
         const ly = anchorY + normalZ * labelOffset
-        drawChipLabel(ctx, {
+        if (detailed || visibleLabel(d.id)) drawChipLabel(ctx, {
             x: lx, y: ly, text: label, dotColor: DOT_DECOR, zoom,
             selected: isSel, hovered: isHov,
             leaderFrom: { x: anchorX + normalX * (6 * faceDir), y: anchorY + normalZ * (6 * faceDir) },
@@ -648,7 +687,11 @@ export function draw2D(
         // ── wall-point / wall-strip — resolve wall-anchored position ──
         if (kind === 'wall-point' || kind === 'wall-strip') {
             let dx: number, dz: number, angle: number
-            if (l.segmentNodeIds) {
+            const indoor = l.indoorAnchor && resolveLightTransform(l, fp)
+            if (indoor) {
+                const [x, , z] = indoor.pos
+                dx = x; dz = z; angle = -indoor.rot
+            } else if (l.segmentNodeIds) {
                 const a = nodesById.get(l.segmentNodeIds![0])
                 const b = nodesById.get(l.segmentNodeIds![1])
                 if (!a || !b) continue
@@ -664,6 +707,8 @@ export function draw2D(
                 else if (l.wall === 'south') { dx = room.x + (l.position ?? 0); dz = room.z + room.depth; angle = 0 }
                 else if (l.wall === 'west') { dx = room.x; dz = room.z + (l.position ?? 0); angle = Math.PI / 2 }
                 else { dx = room.x + room.width; dz = room.z + (l.position ?? 0); angle = Math.PI / 2 }
+            } else if (l.x !== undefined && l.z !== undefined && kind === 'wall-strip') {
+                dx = l.x; dz = l.z; angle = 0
             } else continue
 
             const px = cx(dx), pz = cy(dz)
@@ -674,7 +719,7 @@ export function draw2D(
                 ctx.save()
                 ctx.translate(px, pz)
                 ctx.rotate(angle)
-                ctx.fillStyle = isSel ? 'rgba(99,102,241,0.7)' : isHov ? 'rgba(255,217,138,0.85)' : 'rgba(255,217,138,0.7)'
+                ctx.fillStyle = isSel ? 'rgba(99,102,241,0.7)' : isHov ? 'rgba(255,217,138,0.85)' : l.mode ? l.color : 'rgba(255,217,138,0.7)'
                 ctx.fillRect(-widthPx / 2, -3, widthPx, 6)
                 ctx.restore()
             } else {
@@ -700,7 +745,7 @@ export function draw2D(
             }
 
             const lx = px, ly = pz + (kind === 'wall-strip' ? 20 : 22)
-            if (showLabels) {
+            if (visibleLabel(l.id)) {
                 drawChipLabel(ctx, {
                     x: lx, y: ly, text: label, dotColor: DOT_LIGHT, zoom,
                     selected: isSel, hovered: isHov,
@@ -733,7 +778,7 @@ export function draw2D(
         ctx.restore()
 
         const lx = px, ly = pz + 22
-        drawChipLabel(ctx, {
+        if (visibleLabel(l.id)) drawChipLabel(ctx, {
             x: lx, y: ly, text: label, dotColor: DOT_LIGHT, zoom,
             selected: isSel, hovered: isHov,
             leaderFrom: { x: px, y: pz + 9 },
@@ -835,17 +880,11 @@ export function draw2D(
         // font choice) so a wall with many short segments doesn't turn into
         // a wall of oversized badges, while still reading clearly over the
         // wall stroke and grid.
-        for (let i = 0; i < nodes.length - 1; i++) {
+        if (detailed || visibleLabel(seg.id)) for (let i = 0; i < nodes.length - 1; i++) {
             const a = nodes[i]!, b = nodes[i + 1]!
             const lenM = quantizeMeters(Math.hypot(b.x - a.x, b.z - a.z)).toFixed(2)
             const midX = cx((a.x + b.x) / 2), midZ = cy((a.z + b.z) / 2)
-            const angle = Math.atan2(cy(b.z) - cy(a.z), cx(b.x) - cx(a.x))
-            const displayAngle = angle > Math.PI / 2 || angle < -Math.PI / 2 ? angle + Math.PI : angle
-            ctx.save()
-            ctx.translate(midX, midZ)
-            ctx.rotate(displayAngle)
-            drawPlainLabel(ctx, 0, -12, `${lenM}m`, { fontSize: Math.max(9, 10 * zoom), weight: 600 })
-            ctx.restore()
+            drawChipLabel(ctx, { x: midX, y: midZ - 12, text: `${lenM}m`, zoom })
         }
         ctx.restore()
         // Draw openings on line segments
@@ -873,7 +912,7 @@ export function draw2D(
                 const isFolding = dv === 'door-folding' || dv === 'door-folding-single' || dv === 'door-folding-french'
                 const isGarage = dv === 'door-garage'
 
-                ctx.strokeStyle = isOpSel ? '#4F46E5' : isOpHov ? '#A5A9FF' : '#818CF8'
+                ctx.strokeStyle = isOpSel ? '#4F46E5' : isOpHov ? '#8A3343' : '#974253'
                 ctx.lineWidth = isOpSel ? 2.5 : 1.5
 
                 if (isGarage) {
@@ -969,8 +1008,8 @@ export function draw2D(
                 }
             } else {
                 ctx.fillStyle = isOpSel ? 'rgba(79,70,229,0.6)' : 'rgba(147,197,253,0.5)'
-                ctx.strokeStyle = isOpSel ? '#4F46E5' : '#60A5FA'
-                ctx.lineWidth = isOpSel ? 2.2 : 1.5
+                ctx.strokeStyle = isOpSel ? '#4F46E5' : '#316784'
+                ctx.lineWidth = isOpSel ? 1.8 : 1
                 ctx.fillRect(-hw, -wallT / 2, hw * 2, wallT)
                 ctx.strokeRect(-hw, -wallT / 2, hw * 2, wallT)
             }
@@ -981,7 +1020,7 @@ export function draw2D(
             for (let i = 0; i < nodes.length - 1; i++) {
                 const a = nodes[i]!, b = nodes[i + 1]!
                 const midX = cx((a.x + b.x) / 2), midZ = cy((a.z + b.z) / 2)
-                if (showLabels) {
+                if (detailed || visibleLabel(seg.id)) {
                     drawChipLabel(ctx, {
                         x: midX, y: midZ + 16, text: `H: ${seg.height.toFixed(2)}m`,
                         dotColor: DOT_LIGHT, zoom,
@@ -1036,8 +1075,10 @@ export function draw2D(
         const cz_ = nodes.reduce((s, n) => s + n.z, 0) / nodes.length
         const minX = Math.min(...nodes.map(n => n.x)), maxX = Math.max(...nodes.map(n => n.x))
         const minZ = Math.min(...nodes.map(n => n.z)), maxZ = Math.max(...nodes.map(n => n.z))
-        drawPlainLabel(ctx, cx(cx_), cy(cz_) - 9, shapeMatch?.label || 'Area', { fontSize: Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
-        drawPlainLabel(ctx, cx(cx_), cy(cz_) + 10, `${(maxX - minX).toFixed(1)}m × ${(maxZ - minZ).toFixed(1)}m`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? 'rgba(79,70,229,0.75)' : 'rgba(30,30,30,0.65)' })
+        if (showLabels) roomLabels.push(() => {
+        drawPlainLabel(ctx, cx(cx_), cy(cz_) - (detailed ? 9 : 0), shapeMatch?.label || 'Area', { fontSize: Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
+        if (detailed) drawPlainLabel(ctx, cx(cx_), cy(cz_) + 13, `${(maxX - minX).toFixed(1)}m × ${(maxZ - minZ).toFixed(1)}m`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? '#4F46E5' : '#454545' })
+        })
         ctx.restore()
     }
     // ── Line nodes ─────────────────────────────────────────────────────────────
@@ -1073,9 +1114,10 @@ export function draw2D(
         ctx.restore()
     }
     // ── Furniture overlays (2D top-down icons) ────────────────────────────────
+    const furnitureLabels = new Map<string, { x: number; y: number; count: number; name: string }>()
     for (const f of fp.furniture ?? []) {
         if (!showFurniture) continue
-        const fp2 = getFurnitureFootprint(f.type, f.scale)
+        const fp2 = getFurnitureFootprintFor(f)
         const fw = fp2.w * scale   // `scale` here is the canvas zoom, not furniture scale
         const fd = fp2.d * scale
         const fx = toCanvas(f.x, pan.x, zoom)
@@ -1096,16 +1138,12 @@ export function draw2D(
         // Body fill
         ctx.beginPath()
         ctx.rect(-fw / 2, -fd / 2, fw, fd)
-        ctx.fillStyle = isSel
-            ? 'rgba(99,102,241,0.55)'
-            : isHov
-                ? (FURNITURE_COLORS[f.type] ?? 'rgba(180,160,130,0.9)').replace('0.88', '1.0')
-                : FURNITURE_COLORS[f.type] ?? 'rgba(180,160,130,0.88)'
+        ctx.fillStyle = isSel ? PLAN_FURNITURE_SELECTED : FURNITURE_COLORS[f.type] ?? PLAN_FURNITURE_FALLBACK
         ctx.fill()
 
         // Border
-        ctx.strokeStyle = isSel ? 'rgba(165,168,255,0.9)' : 'rgba(255,255,255,0.35)'
-        ctx.lineWidth = isSel ? 1.5 : 1
+        ctx.strokeStyle = isSel || isHov ? '#40368F' : 'rgba(255,255,255,0.35)'
+        ctx.lineWidth = isSel || isHov ? 1.5 : 1
         ctx.stroke()
         if (overlappingIds.has(f.id)) {
             ctx.save()
@@ -1125,20 +1163,15 @@ export function draw2D(
         ctx.fillStyle = 'rgba(255,255,255,0.5)'
         ctx.fill()
 
-        // Label — kept inline on the piece itself (space allowing) with a
-        // text shadow for contrast; falls back visually fine since the
-        // furniture body already has a solid fill.
-        if (showLabels) {
-            const fs = Math.max(8, Math.min(11, (fw / 4)))
-            ctx.font = `600 ${fs}px system-ui`
-            ctx.shadowColor = 'rgba(0,0,0,0.5)'
-            ctx.shadowBlur = 3
-            ctx.fillStyle = 'rgba(255,255,255,0.98)'
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'middle'
-            ctx.fillText(FURNITURE_LABELS[f.type] ?? f.type, 0, 0)
-            ctx.shadowColor = 'transparent'
-            ctx.shadowBlur = 0
+        const name = f.modelLabel || FURNITURE_LABELS[f.type] || f.type
+        if (visibleLabel(f.id)) {
+            detailLabels.push(() => paintChipLabel(ctx, { x: fx, y: fz, text: name, zoom, selected: isSel, hovered: isHov }))
+        } else if (detailed || (showLabels && zoom >= 1.8)) {
+            const room = fp.rooms.find(r => f.x >= r.x && f.x <= r.x + r.width && f.z >= r.z && f.z <= r.z + r.depth)
+            const key = (room?.id ?? `${Math.floor(f.x / 3)},${Math.floor(f.z / 3)}`) + ':' + name
+            const current = furnitureLabels.get(key)
+            if (current) current.count++
+            else furnitureLabels.set(key, { x: fx, y: fz, count: 1, name })
         }
 
         // Selection rotation handles
@@ -1177,7 +1210,7 @@ export function draw2D(
         drawStairIcon(ctx, s.type, sw, sd)
 
         ctx.restore()
-        if (showLabels) {
+        if (detailed || visibleLabel(s.id)) {
             drawChipLabel(ctx, {
                 x: sx, y: sz + sd / 2 + 16, text: STAIRS_LABELS[s.type],
                 dotColor: DOT_OUTDOOR, zoom, selected: isSel, hovered: isHov,
@@ -1186,8 +1219,9 @@ export function draw2D(
     }
     // ── Annotations ──────────────────────────────────────────────────────────
     for (const ann of fp.annotations ?? []) {
-        if (!ann.text || !showLabels) continue
-        const ax = cx(ann.x), az = cy(ann.z)
+        roomLabels.push(() => {
+        if (!ann.text || !showLabels) return
+        let ax = cx(ann.x), az = cy(ann.z)
         const isSel = selectedIds.includes(ann.id)
         const isHov = hoveredId === ann.id
         const fontSize = Math.max(11, (ann.fontSize ?? 13) * zoom)
@@ -1196,6 +1230,11 @@ export function draw2D(
         ctx.font = annFont
         const tw = measureCached(ctx, ann.text, annFont)
         const padX = 12, padY = 7
+        const w = tw + padX * 2, h = fontSize + padY * 2
+        const spot = findClearSpot(w, h, ax, az)
+        if (!spot) { ctx.restore(); return }
+        ax = spot.x; az = spot.y
+        placedLabelRects.push({ x: ax - w / 2, y: az - h / 2, w, h })
         // Annotation chip — light background, black text, indigo border
         // only when selected. User-authored notes still get a background
         // (unlike room/area labels) since they can sit anywhere, but the
@@ -1220,45 +1259,76 @@ export function draw2D(
         ctx.textBaseline = 'middle'
         ctx.fillText(ann.text, ax, az)
         ctx.restore()
+        })
     }
     // ── Outdoor Objects ───────────────────────────────────────────────────
-    for (const o of fp.outdoorObjects ?? []) {
+    for (const o of outdoorObjects) {
         const isSel = selectedIds.includes(o.id)
         const isHov = hoveredId === o.id
         const label = OUTDOOR_OBJECT_LABELS[o.type]
-        const fp2 = OUTDOOR_OBJECT_FOOTPRINTS[o.type]
+        const fp2 = outdoorFootprint(o)
         const isFlat = OUTDOOR_FLAT_TYPES.has(o.type)
 
         ctx.save()
         ctx.translate(cx(o.x), cy(o.z))
-        ctx.rotate(o.rotation)
+        ctx.rotate(-o.rotation)
 
-        if (isFlat) {
-            // Crosswalk — draw its actual footprint rectangle, not a dot
-            const w = fp2.w * (o.scale ?? 1) * PX_PER_M * zoom
-            const d = fp2.d * (o.scale ?? 1) * PX_PER_M * zoom
-            ctx.fillStyle = isSel ? 'rgba(99,102,241,0.25)' : 'rgba(180,180,180,0.4)'
-            ctx.strokeStyle = isSel ? 'rgba(99,102,241,0.8)' : 'rgba(120,120,120,0.6)'
-            ctx.lineWidth = isSel ? 1.5 : 1
-            ctx.fillRect(-w / 2, -d / 2, w, d)
-            ctx.strokeRect(-w / 2, -d / 2, w, d)
-        } else {
+        if (o.type === 'patio_umbrella') {
+            const factor = (o.scale ?? 1) * PX_PER_M * zoom / 2
+            ctx.beginPath()
+            ctx.ellipse(0, 0, fp2.w * factor, fp2.d * factor, 0, 0, Math.PI * 2)
+            ctx.fillStyle = o.color ?? '#414A39'
+            ctx.globalAlpha *= isSel ? 0.36 : 0.2
+            ctx.fill()
+            ctx.globalAlpha /= isSel ? 0.36 : 0.2
+            ctx.strokeStyle = isSel ? '#6366F1' : '#414A39'
+            ctx.stroke()
+        } else if (o.type === 'patio_set') {
+            const w = fp2.w * o.scale * scale, d = fp2.d * o.scale * scale
+            ctx.fillStyle = '#8B6F55'
+            ctx.strokeStyle = isSel ? '#4F46E5' : '#605145'
+            ctx.beginPath()
+            ctx.arc(0, 0, Math.min(w, d) * 0.23, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.stroke()
+            for (const sign of [-1, 1]) {
+                ctx.fillRect(sign * (w / 2 - 0.2 * scale) - 0.16 * scale, -0.21 * scale, 0.32 * scale, 0.42 * scale)
+            }
+        } else if (!isFlat) {
             ctx.beginPath()
             ctx.arc(0, 0, isSel ? 8 : isHov ? 7 : 6, 0, Math.PI * 2)
-            ctx.fillStyle = isSel ? 'rgba(99,102,241,0.65)' : '#8B7355'
+            ctx.fillStyle = isSel ? '#4F46E5' : o.type === 'planter' ? '#53754D' : '#8B7355'
             ctx.strokeStyle = isSel ? 'rgba(165,168,255,0.9)' : 'rgba(0,0,0,0.25)'
             ctx.lineWidth = isSel ? 1.5 : 1
             ctx.fill()
             ctx.stroke()
         }
         ctx.restore()
-        if (showLabels) {
+        if (visibleLabel(o.id) || (detailed && isFlat)) {
             drawChipLabel(ctx, {
                 x: cx(o.x), y: cy(o.z) + (isFlat ? 0 : 18), text: label,
                 dotColor: DOT_OUTDOOR, zoom, selected: isSel, hovered: isHov,
             })
         }
     }
+
+    const guideObject = fp.outdoorObjects?.find(item => item.id === selectedId)
+    const snap = !ghost && (previewOutdoorAnchor(tool, preview, fp) ?? (guideObject && resolveOutdoorAnchor(guideObject, fp)))
+    if (snap) {
+        ctx.save()
+        ctx.strokeStyle = '#344E8E'
+        ctx.setLineDash([4, 3])
+        ctx.beginPath()
+        ctx.moveTo(cx(snap.from.x), cy(snap.from.z))
+        ctx.lineTo(cx(snap.x), cy(snap.z))
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(cx(snap.x), cy(snap.z), 5, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+    }
+    for (const { x, y, count, name } of furnitureLabels.values())
+        drawChipLabel(ctx, { x, y, text: count > 1 ? `${name} × ${count}` : name, zoom })
 
     // ── Live measurement rubber band ──────────────────────────────────────────
     if ((tool === 'line' || tool === 'bend') && activeLineNodeId && preview) {
@@ -1327,4 +1397,6 @@ export function draw2D(
             }
         }
     }
+    roomLabels.forEach(draw => draw())
+    detailLabels.forEach(draw => draw())
 }

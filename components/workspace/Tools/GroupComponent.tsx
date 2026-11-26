@@ -33,7 +33,7 @@ function Tooltip({ label, shortcut, children }: { label: string; shortcut?: stri
     const hide = () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); setVisible(false) }
 
     return (
-        <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }} onMouseEnter={show} onMouseLeave={hide} onMouseDown={hide} aria-describedby={id}>
+        <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }} onMouseEnter={show} onMouseLeave={hide} onMouseDown={hide} onFocus={show} onBlur={hide} aria-describedby={id}>
             {children}
             {rect && typeof document !== 'undefined' && createPortal(
                 <div
@@ -140,7 +140,7 @@ export function GroupButton({
                         if (trigger === "click") toggleOpen()
                     }}
                     style={{
-                        width: 48, height: 48, borderRadius: 10,
+                        width: 52, height: 52, borderRadius: 10,
                         border: isActive ? '1.5px solid rgba(99,102,241,0.7)' : hover ? '1.5px solid rgba(15,15,15,0.14)' : '1.5px solid transparent',
                         background: isActive ? 'rgba(99,102,241,0.14)' : hover ? 'rgba(15,15,15,0.05)' : 'transparent',
                         color: isActive ? '#6366F1' : '#1A1A1A',

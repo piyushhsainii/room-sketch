@@ -1,10 +1,53 @@
+import { OutdoorDetails } from './outdoor-details';
 import * as THREE from 'three'
-import { OUTDOOR_FLAT_TYPES, OutdoorObjectType, PlacedOutdoorObject } from '../lib/outdoor-constants'
+import { OUTDOOR_FLAT_TYPES, outdoorFootprint, PlacedOutdoorObject } from '../lib/outdoor-constants'
 import { MATERIAL_REGISTRY } from '../lib/constants';
 import { useEffect, useRef } from 'react';
 
-function ObjectBody({ type, materialId }: { type: OutdoorObjectType; materialId?: string }) {
+function ObjectBody({ object }: { object: PlacedOutdoorObject }) {
+    const { type, materialId, color } = object
+    const { w, d } = outdoorFootprint(object)
     switch (type) {
+        case 'sidewalk': {
+            const joints = Math.min(40, Math.ceil(w / 1.2))
+            return (
+                <group>
+                    <mesh position={[0, 0.025, 0]} receiveShadow>
+                        <boxGeometry args={[w, 0.05, d]} />
+                        <meshStandardMaterial color={color ?? '#B5ADA1'} roughness={0.95} />
+                    </mesh>
+                    {Array.from({ length: joints - 1 }, (_, i) => (
+                        <mesh key={i} position={[(i + 1) * w / joints - w / 2, 0.051, 0]} receiveShadow>
+                            <boxGeometry args={[0.016, 0.002, d]} />
+                            <meshStandardMaterial color="#89837A" roughness={1} />
+                        </mesh>
+                    ))}
+                </group>
+            )
+        }
+
+        case 'patio_umbrella':
+            return (
+                <group>
+                    <mesh position={[0, 0.055, 0]} castShadow>
+                        <cylinderGeometry args={[0.25, 0.29, 0.11, 16]} />
+                        <meshStandardMaterial color="#303330" roughness={0.85} />
+                    </mesh>
+                    <mesh position={[0, 1.19, 0]} castShadow>
+                        <cylinderGeometry args={[0.024, 0.024, 2.38, 12]} />
+                        <meshStandardMaterial color="#373632" metalness={0.5} roughness={0.5} />
+                    </mesh>
+                    <mesh position={[0, 2.24, 0]} rotation={[0, 0, object.tilt ?? 0]} scale={[w / 2, 1, d / 2]} castShadow receiveShadow>
+                        <coneGeometry args={[1, 0.34, 8, 1, true]} />
+                        <meshStandardMaterial color={color ?? '#414A39'} side={THREE.DoubleSide} roughness={0.92} />
+                    </mesh>
+                    <mesh position={[0, 2.41, 0]} castShadow>
+                        <sphereGeometry args={[0.034, 10, 6]} />
+                        <meshStandardMaterial color="#373632" roughness={0.5} />
+                    </mesh>
+                </group>
+            )
+
         case 'crosswalk': {
             const matDef = materialId ? MATERIAL_REGISTRY[materialId] : undefined
             return (
@@ -106,24 +149,19 @@ function ObjectBody({ type, materialId }: { type: OutdoorObjectType; materialId?
         }
 
         default:
-            if (process.env.NODE_ENV !== 'production') {
-                console.warn(
-                    `[OutdoorObjectMesh] type "${type}" has no ObjectBody case — ` +
-                    `it will render (and export to glTF/OBJ) as nothing, silently.`
-                )
-            }
-            return null
+            return <OutdoorDetails object={object} />
     }
 }
 
 
 
 export function OutdoorObjectMesh({
-    obj, selected = false, interactive = false, onSelect,
+    obj, elevation = 0, selected = false, interactive = false, onSelect,
     opacity = 1,          // NEW
     transparent = false,  // NEW
 }: {
     obj: PlacedOutdoorObject
+    elevation?: number
     selected?: boolean
     interactive?: boolean
     onSelect?: () => void
@@ -132,7 +170,7 @@ export function OutdoorObjectMesh({
 }) {
     const isFlat = OUTDOOR_FLAT_TYPES.has(obj.type)
     const scale = obj.scale ?? 1
-    const fp2 = { crosswalk: { w: 2.0, d: 3.0 }, dustbin: { w: 0.5, d: 0.5 }, bench: { w: 1.6, d: 0.5 }, mailbox: { w: 0.35, d: 0.35 } }[obj.type]
+    const fp2 = outdoorFootprint(obj)
     const groupRef = useRef<THREE.Group>(null)
     const itemTransparent = transparent || opacity < 1
 
@@ -155,12 +193,12 @@ export function OutdoorObjectMesh({
                 }
             }
         })
-    }, [opacity, itemTransparent, obj.type, obj.materialId])
+    }, [opacity, itemTransparent, obj.type, obj.materialId, obj.color])
 
     return (
         <group
             ref={groupRef}
-            position={[obj.x, isFlat ? 0.003 : 0, obj.z]}
+            position={[obj.x, elevation + (isFlat ? 0.003 : 0), obj.z]}
             rotation={[0, obj.rotation, 0]}
             scale={scale}
             userData={{ __meshType: obj.type, __id: obj.id }}
@@ -168,10 +206,10 @@ export function OutdoorObjectMesh({
             onPointerOver={onSelect ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={onSelect ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
-            <ObjectBody type={obj.type} materialId={obj.materialId} />
+            <ObjectBody object={obj} />
             {interactive && selected && (
                 isFlat ? (
-                    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} renderOrder={999}>
+                    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, obj.type === 'sidewalk' ? 0.057 : 0.002, 0]} renderOrder={999}>
                         <planeGeometry args={[fp2.w * 1.03, fp2.d * 1.03]} />
                         <meshBasicMaterial color="#3B82F6" wireframe transparent opacity={0.7} depthTest={false} />
                     </mesh>

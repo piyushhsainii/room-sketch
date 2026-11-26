@@ -1,8 +1,11 @@
+import { Line } from '@react-three/drei'
+import { RoomTrim } from './mesh/building-shell'
+import type { InspectionMode } from './mesh/inspection-wall'
+import { positionedOutdoorObjects, previewOutdoorAnchor, resolveOutdoorAnchor } from './lib/outdoor-anchors'
 import { memo } from "react"
 import { Room3D } from "./3dRoom"
 import { LineWalls3D } from "./objects/line-walls-3d"
 import { StairsMesh } from "./mesh/stairsMesh"
-import { FurnitureMesh } from "./mesh/furnitureMesh"
 import { OutdoorObjectMesh } from "./mesh/outdoor-object-mesh"
 import type { FloorPlanState } from "./lib/constants"
 import type { SceneConfig } from "./lib/scene-config"
@@ -15,21 +18,23 @@ type FloorGeometryProps = {
     fp: FloorPlanState
     cfg: SceneConfig
     exportRootRef?: RefObject<any>
-    interactive: boolean
-    selectedId?: string | null
-    onSelect?: (id: string | null) => void
-    onToggleDoorOpen?: (openingId: string) => void
     opacity: number
     overlappingIds?: Set<string>
     shadowEligibleIds?: Set<string>
+    stripRealLightIds?: Set<string>
     cutoutDrawInProgress: boolean
+    inspection?: InspectionMode
+    selectedId?: string | null
+    outdoorGuide?: ReturnType<typeof previewOutdoorAnchor>
 }
 
 function FloorGeometryImpl({
-    fp, cfg, exportRootRef, interactive, selectedId, onSelect, onToggleDoorOpen,
-    opacity, overlappingIds, shadowEligibleIds, cutoutDrawInProgress
+    fp, cfg, exportRootRef,
+    opacity, overlappingIds, shadowEligibleIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', selectedId, outdoorGuide
 }: FloorGeometryProps) {
     const transparent = opacity < 1
+    const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
+    const anchorGuide = outdoorGuide ?? (selectedOutdoor && resolveOutdoorAnchor(selectedOutdoor, fp))
 
     return (
         <>
@@ -41,11 +46,14 @@ function FloorGeometryImpl({
                         .map(sh => sh.nodeIds.map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as { x: number; z: number }[])
                         .filter(poly => poly.some(p => p.x >= room.x && p.x <= room.x + room.width && p.z >= room.z && p.z <= room.z + room.depth))
 
+                    const openings = fp.openings.filter(o => o.roomId === room.id)
                     return (
+                        <group key={room.id}>
                         <Room3D
-                            key={room.id}
                             room={room}
-                            openings={fp.openings.filter(o => o.roomId === room.id)}
+                            openings={openings}
+                            inspection={inspection}
+                            neighbors={fp.rooms}
                             roomHeight={fp.roomHeight}
                             wallColor={roomCfg?.wallColor ?? '#FFFFFF'}
                             wallRoughness={cfg.wallRoughness}
@@ -53,51 +61,40 @@ function FloorGeometryImpl({
                             floorMat={roomCfg?.floorMaterial ?? cfg.globalFloorMaterial ?? 'plain'}
                             doorStyle={cfg.doorStyle ?? 'natural'}
                             wallDecor={fp.wallDecor}
-                            interactive={interactive}
-                            selectedId={selectedId}
-                            onSelect={onSelect}
                             wallMaterial={roomCfg?.wallMaterial ?? cfg.globalWallMaterial ?? 'paint'}
-                            onSelectRoom={(roomId) => onSelect?.(roomId)}
-                            onToggleDoorOpen={onToggleDoorOpen}
                             roomWallOverrides={roomCfg?.wallOverrides}
+                            exteriorMaterial={roomCfg?.exteriorWallMaterial}
                             opacity={opacity}
                             transparent={transparent}
                             cutouts={roomCutouts}
                         />
+                        {inspection === 'solid' && <RoomTrim room={room} height={fp.roomHeight} openings={openings}
+                            baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms} />}
+                        </group>
                     )
                 })}
                 <LightsLayer
                     fp={fp}
                     shadowEligibleIds={shadowEligibleIds}
-                    interactive={interactive}
-                    selectedId={selectedId}
-                    onSelect={onSelect}
+                    stripRealLightIds={stripRealLightIds}
                     opacity={opacity}
                     transparent={transparent}
                 />
-                {(fp.outdoorObjects ?? []).map(o => (
-                    <OutdoorObjectMesh
-                        key={o.id}
-                        obj={o}
-                        selected={interactive && selectedId === o.id}
-                        interactive={interactive}
-                        onSelect={interactive ? () => onSelect?.(o.id) : undefined}
-                        opacity={opacity}
-                        transparent={transparent}
-                    />
+                {positionedOutdoorObjects(fp).map(o => (
+                    <group key={o.id} userData={{ workspaceId: o.id }}>
+                        <OutdoorObjectMesh obj={o} opacity={opacity} transparent={transparent}
+                            elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} />
+                    </group>
                 ))}
                 <LineWalls3D
                     fp={fp}
+                    inspection={inspection}
                     wallRoughness={cfg.wallRoughness}
                     wallColor="#FFFFFF"
                     wallMaterial={cfg.globalWallMaterial ?? 'paint'}
                     floorMaterial={cfg.globalFloorMaterial ?? 'plain'}
                     doorStyle={cfg.doorStyle ?? 'natural'}
                     closedShapes={fp.closedShapes}
-                    interactive={interactive}
-                    selectedId={selectedId}
-                    onSelect={onSelect}
-                    onToggleDoorOpen={onToggleDoorOpen}
                     roomSceneConfigs={cfg.rooms}
                     opacity={opacity}
                     transparent={transparent}
@@ -107,25 +104,19 @@ function FloorGeometryImpl({
                     !fp.lineSegments.some(segment => segment.nodeIds.some(id => shape.nodeIds.includes(id))))
                     .map(shape => <CutoutGuard3D key={shape.id} shape={shape} nodesById={new Map(fp.lineNodes.map(node => [node.id, node]))}
                         wallMaterial={cfg.globalWallMaterial ?? 'paint'} wallColor="#292e30" wallRoughness={cfg.wallRoughness}
-                        height={fp.roomHeight} opacity={opacity} transparent={transparent} interactive={interactive}
-                        selectedId={selectedId} onSelect={id => onSelect?.(id)} />)}
+                        height={fp.roomHeight} opacity={opacity} transparent={transparent}
+                    />)}
             </group>
-            {/* {cfg.showFurniture !== false && (fp.furniture ?? []).map(f => (
-                <group key={f.id}>
-                    <FurnitureMesh f={f} selected={interactive && selectedId === f.id} opacity={opacity} transparent={transparent}
-                        overlapping={overlappingIds?.has(f.id)} />
-                </group>
-            ))} */}
+            {anchorGuide && <Line color="#4766AF" lineWidth={2} dashed dashSize={0.09} gapSize={0.06}
+                points={[[anchorGuide.from.x, 0.16, anchorGuide.from.z], [anchorGuide.x, Math.max(0.26, anchorGuide.y), anchorGuide.z]]}
+                raycast={() => {}} />}
             {cfg.showFurniture !== false && (fp.furniture ?? []).map(f => (
-                <group key={f.id}>
+                <group key={f.id} userData={{ workspaceId: f.id }}>
                     <FurnitureRenderer
                         f={f}
-                        selected={interactive && selectedId === f.id}
                         opacity={opacity}
                         transparent={transparent}
                         overlapping={overlappingIds?.has(f.id)}
-                        interactive={interactive}
-                        onSelect={onSelect}
                     />
                 </group>
             ))}
@@ -134,24 +125,8 @@ function FloorGeometryImpl({
                     ? fp.lineSegments?.find(seg => seg.id === s.anchorSegmentId)
                     : undefined
                 const effectiveHeight = anchorSeg?.height ?? fp.roomHeight
-                const stairDownPos = { current: null as { x: number; y: number } | null }
-
                 return (
-                    <group
-                        key={s.id}
-                        onPointerDown={interactive ? (e) => { stairDownPos.current = { x: e.clientX, y: e.clientY } } : undefined}
-                        onPointerUp={interactive ? (e) => {
-                            const d = stairDownPos.current
-                            stairDownPos.current = null
-                            if (!d) return
-                            if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) {
-                                e.stopPropagation()
-                                onSelect?.(s.id)
-                            }
-                        } : undefined}
-                        onPointerOver={interactive ? () => { document.body.style.cursor = 'pointer' } : undefined}
-                        onPointerOut={interactive ? () => { document.body.style.cursor = 'auto' } : undefined}
-                    >
+                    <group key={s.id} userData={{ workspaceId: s.id }}>
                         <StairsMesh s={s} roomHeight={effectiveHeight} opacity={opacity} transparent={transparent} />
                     </group>
                 )
@@ -160,10 +135,4 @@ function FloorGeometryImpl({
     )
 }
 
-// Wrapped in memo with the default shallow prop comparison. This is safe here
-// (unlike Scene3D, no custom comparator needed) as long as the parent passes
-// stable references for onSelect/onToggleDoorOpen (see Scene3D fix — those
-// must be wrapped in useCallback upstream) and overlappingIds (useState/useMemo,
-// not recreated inline). If FloorGeometry still re-renders unexpectedly after
-// this, the leak is a prop reference from Scene3D or its parent, not this file.
 export const FloorGeometry = memo(FloorGeometryImpl)

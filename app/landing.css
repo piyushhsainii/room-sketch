@@ -1,5 +1,6 @@
 .landing,
-.login {
+.login,
+.mcp-docs {
   --landing-max-width: 80rem;
   --landing-canvas: #f1f1f0;
   --landing-paper: #fff;

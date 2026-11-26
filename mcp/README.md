@@ -2,16 +2,18 @@
 
 RoomSketch's hosted MCP server lives here. The Next.js adapters are intentionally small; this directory owns authentication, schemas, tools, editing logic, previews, documentation, and MCP-specific tests.
 
-This release is a **token-authenticated pilot**, suitable for connecting Codex and Claude Code to real saved projects. It is not yet the public OAuth onboarding flow described in the broader [implementation plan](../MCP_IMPLEMENTATION_PLAN.md).
+Codex and Claude Code connect through RoomSketch browser sign-in. Enable connector OAuth for Claude.ai and ChatGPT following the [connection guide](../docs/CONNECTING.md). Manual access tokens are available for scoped and automated workflows.
 
 ## What works
 
 - Stateless Streamable HTTP at `/api/mcp`, using the official MCP TypeScript SDK.
 - Account-owned, expiring, hashed, revocable access tokens; read/write scopes and optional project restrictions.
-- Token creation/revocation and client configuration examples at `/mcp`.
+- OAuth discovery, client registration, and browser approval tied to the user’s RoomSketch account. Connector OAuth adds client metadata documents, hosted callbacks, and refresh tokens.
+- Connection management and manual token creation at `/mcp`, with client setup at `/docs/mcp`.
 - Project listing, inspection, and idempotent creation subject to plan project limits.
-- Catalog search for built-in GLB furniture and materials available to the account's plan.
-- Previewing and atomically applying batches of rectangular room, door/window, furniture, material, and floor operations.
+- Catalog search for furniture, materials, opening variants, lighting fixtures, and outdoor objects.
+- Previewing and atomically applying batches for layout, glazed storefronts, furniture, lighting, signage, room themes, and outdoor objects.
+- Standalone GLB generation for configurable presets and custom assemblies.
 - Runtime argument validation; dimension locks, opening bounds, dependent-opening checks, and placement warnings.
 - Canonical document persistence plus existing derived 3D scene/workspace conversion.
 - Revision conflict detection, retry receipts, per-token request limits, and a bounded request body.
@@ -23,8 +25,8 @@ MCP edits work without an editor tab being open. Open tabs currently require rel
 
 Generated CLI configuration, documentation, and plugin downloads use `NEXT_PUBLIC_MCP_URL`, defaulting to `https://roomsketch.vercel.app/api/mcp`. This stays public even when the page is viewed on localhost. For local-server testing, explicitly set `NEXT_PUBLIC_MCP_URL=http://localhost:3000/api/mcp` before building. This public setting is embedded at build time; rebuild after changing it. Create tokens on the same account/database as the server you connect to.
 
-1. Install dependencies using the existing repository workflow. If npm reports the pre-existing payment-package/Next.js peer conflict, use `npm install --legacy-peer-deps`. Do not use `--force` to upgrade the application indiscriminately.
-2. Apply `supabase/migrations/202611190002_mcp.sql` to the intended development/staging Supabase environment using your migration workflow. The migration assumes the existing projects table already has the workspace columns. It adds two tables and two service-role-only functions; it does not change existing project policies.
+1. Install dependencies with `npm ci`. The payment adapter is pinned to a compatible version; keep the committed lockfile so production uses the same dependency graph.
+2. Apply all MCP and project-revision migrations in chronological order, including the connector OAuth, custom objects, export jobs, mutation audit, catalog gaps, and 202611270001 export reliability migrations, before enabling their feature flags. These migrations assume the existing projects table has the workspace columns.
 3. Configure these server environment variables:
 
    ```dotenv
@@ -34,50 +36,31 @@ Generated CLI configuration, documentation, and plugin downloads use `NEXT_PUBLI
    SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
    ```
 
-   The service key is used only inside server modules and must never be supplied to an MCP client. Existing browser login uses the public anon key. `MCP_ALLOWED_ORIGINS` optionally accepts a comma-separated list of additional browser origins for `/api/mcp`; native clients normally omit Origin. Token-management writes always require the deployment's own Origin.
+   Set `MCP_OAUTH_SIGNING_KEY` to a stable random secret across instances to sign OAuth client registrations independently of the service role key. It defaults to the existing server-only service role key. Changing the signing key requires clients to register again. The service key is used only inside server modules and must never be supplied to an MCP client. Existing browser login uses the public anon key. `MCP_ALLOWED_ORIGINS` optionally accepts a comma-separated list of additional browser origins for `/api/mcp`; native clients normally omit Origin. Token-management writes always require the deployment's own Origin.
 4. Start RoomSketch with `npm run dev`.
-5. Sign in at `http://localhost:3000/mcp` and create a token. Choose read/edit access to create projects. A project-restricted token can edit its selected existing projects but cannot create new ones.
-6. Copy the token while it is displayed. The database stores its SHA-256 digest, not its plaintext. Default expiry is 30 days, maximum 90 days. Create a replacement if it is lost.
-
-No live Supabase migration, deployment, or credential creation is performed by the test suite.
+5. Open `/docs/mcp` and connect using your client. The configured MCP endpoint and the RoomSketch OAuth pages must be served from the same origin. In Supabase Auth, ensure the app’s existing `/auth/callback` URL is allowed for that deployment.
 
 ## Connect Codex
 
-Set the secret in the environment from which you launch Codex. For a PowerShell session:
-
-```powershell
-$env:ROOMSKETCH_MCP_TOKEN = 'your-token-from-roomsketch'
+```sh
+codex mcp add roomsketch --url https://roomsketch.vercel.app/api/mcp
 ```
 
-Add this to your Codex configuration, substituting the actual local port or deployment URL:
-
-```toml
-[mcp_servers.roomsketch]
-url = "http://localhost:3000/api/mcp"
-bearer_token_env_var = "ROOMSKETCH_MCP_TOKEN"
-```
-
-For a desktop application launched earlier, the new shell environment may not be inherited. Configure the environment for that application and restart it, or launch a CLI client from the prepared shell. This pilot uses bearer tokens, so `codex mcp login` is not the connection flow.
+Codex can start browser sign-in when it discovers OAuth. Run `codex mcp login roomsketch` if prompted to sign in separately. In the desktop app, open **Settings → MCP servers**, add the URL using Streamable HTTP, restart, and select **Authenticate**.
 
 ## Connect Claude Code
 
-A public, themed connection guide is available at `/docs/mcp`, linked from the application sidebar and landing page. It covers CLI setup and a downloadable local Claude Code plugin template at `/api/mcp/plugin-template`. Extract the template, set `ROOMSKETCH_MCP_TOKEN` in your environment, then launch `claude --plugin-dir ./roomsketch-plugin`. This is a local template, not a marketplace listing; no token is embedded. Codex continues to use direct MCP configuration.
-
-Set `ROOMSKETCH_MCP_TOKEN` in the environment, then use this `.mcp.json` configuration:
-
-```json
-{
-  "mcpServers": {
-    "roomsketch": {
-      "type": "http",
-      "url": "http://localhost:3000/api/mcp",
-      "headers": { "Authorization": "Bearer ${ROOMSKETCH_MCP_TOKEN}" }
-    }
-  }
-}
+```sh
+claude mcp add --transport http --scope user roomsketch https://roomsketch.vercel.app/api/mcp && claude mcp login roomsketch
 ```
 
-Use `/mcp` in Claude Code to inspect the connection. Keep actual tokens out of committed configuration. Remote clients cannot reach your computer's localhost; use the deployed HTTPS endpoint for those clients.
+In Windows PowerShell 5.1, run the two commands separately. You can also select **Authenticate** from Claude Code’s `/mcp` menu after adding the server.
+
+Sign in to RoomSketch if prompted, approve access, and return to the assistant. Browser connections last 30 days. Use the client’s login command to renew access. Review or revoke connections from `/mcp`.
+
+## Connect with a manual token
+
+Open `/mcp#create-token` to create a revocable token. For project-level restrictions or token-authenticated setup, follow `/docs/mcp#tokens`. Save the token when it is shown and keep it out of chat and source control. The optional Claude Code plugin template at `/docs/mcp#plugins` uses this authentication method.
 
 ## Verify the connection
 
@@ -103,13 +86,15 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 | `list_projects` | Paginated owned projects, additionally filtered by grant |
 | `get_project` | Latest revision and entity IDs; optional floor filter |
 | `create_project` | Blank canonical project, initial floor, private editor URL |
-| `search_catalog` | Paginated furniture/material IDs and dimensions/domains |
+| `get_design_guidance` | Activity-based guidance on workflow, objects, surfaces, textures and lighting |
+| `search_catalog` | Supported IDs, dimensions, material domains, fixture anchors, and suitability hints |
+| `generate_furniture_glb` | Standalone GLB from a configurable preset or shape assembly |
 | `preview_changes` | Validate proposed edits without saving; IDs are provisional |
 | `apply_changes` | Atomic commit with `base_revision` and retry-safe `request_id` |
 | `validate_project` | Geometry errors and placement/layout warnings |
 | `get_preview` | Schematic SVG text bound to the saved revision and requested floor |
 
-The `roomsketch://guide` resource provides cross-tool instructions. The `design_house` prompt collects a design brief. All essential context is also provided through tools and server instructions.
+The `roomsketch://guide` resource includes the design guidance and edit workflow. Start any brief with `design_workspace`. Existing clients can continue to use `design_house`.
 
 ### Batch example
 
@@ -134,7 +119,17 @@ Use actual project/floor IDs from the tools. `ref` is a batch-local alias for a 
 }
 ```
 
-Supported operations: `add_room`, `update_room`, `add_opening`, `place_furniture`, `move_furniture`, `set_room_material`, `remove_entity`, and `add_floor`. Read `schemas.ts` for exact runtime contracts. A room with openings cannot be deleted until those openings are explicitly removed in the batch. Moving a furnished room is rejected until furniture is handled separately. Resizing respects dimension locks and revalidates attached openings.
+Use `get_capabilities` for the current operation list and `schemas.ts` for the runtime contracts. A room with openings, wall lights, or decor requires explicit removal of those entities before deleting the room. Moving a furnished room requires moving its furniture separately. Resizing respects dimension locks and revalidates attached openings.
+
+### Design any workspace
+
+- Use `get_design_guidance` before choosing assets. Search the catalog with activity terms such as `focused work`, `reception`, or `ambient`. To check finish choices, filter `materials` by `domain` and review `textured`, `roughness`, and `suitable_for`.
+- The catalog includes work surfaces, shelving and dividers alongside the original café pieces. Glazing and outer areas use the same tools in retail, offices, homes, and other spaces.
+- `set_brand_theme` sets a room's palette. `add_brand_sign` places an editable wall sign with optional local color overrides. Use `set_room_material` with `domain: "wall"` and a wall name for an accent wall.
+- `add_light` accepts the anchor reported by the catalog. Use `set_scene_lighting` to set project-wide ambient intensity and daylight.
+- `place_outdoor` can position sidewalks and patio umbrellas with custom width, depth, and color. The preview includes their footprints.
+- `generate_furniture_glb` returns a standalone base64-encoded GLB. Use the same asset, dimensions, finishes, and parts with `place_furniture` for an editable object. Use `height_offset` for equipment placed on a support surface.
+- For bespoke pieces, use `asset_id: "custom_model"` and provide up to 32 `model_parts`. Each box or cylinder has a center `position: [x, y, z]` and `size: [width, height, depth]` in metres. Optional `finish`, `color`, and `opacity` customize the parts. RoomSketch centers the horizontal bounds and grounds the assembly at its lowest point. Overall dimensions default to the assembly bounds. The Custom Models category in the editor exposes the same model controls.
 
 ### Coordinates and dimensions
 
@@ -144,7 +139,7 @@ Supported operations: `add_room`, `update_room`, `add_opening`, `place_furniture
 - An opening's position is its centre offset along the wall, measured from the room's minimum X or Z corner.
 - Furniture position is its centre. Tool rotations use degrees, converted to the editor's stored radians. `get_project` converts them back to degrees.
 - Furniture width/depth arguments describe target physical dimensions; the adapter compensates for the current renderer's 1.3 target multiplier. Returned inspection targets use physical dimensions. Model-specific orientation offsets remain the editor's responsibility.
-- Existing polygon rooms, stairs, lights, outdoor items, and other unsupported entities are preserved, but cannot yet be authored through these commands.
+- Existing polygon rooms, stairs, and string-light paths are preserved. These entities can be authored in the editor.
 
 ## Request lifecycle
 
@@ -172,12 +167,13 @@ The SDK implementation currently installed is 1.32.x. The automated handshake te
 - Elevated Supabase access is restricted to server code. Every project read explicitly filters `user_id`; grant restrictions are also checked. The write RPC repeats ownership, scope, expiry, and revocation checks at commit.
 - Only `service_role` can execute MCP RPCs or access token hashes and operation receipts. Browser roles have no direct access to those tables/functions.
 - A new SDK server and transport are created for each request, preventing cross-user mutable server/session state.
-- MCP defaults off until explicitly enabled. Browser cookie refresh is bypassed only for `/api/mcp`; token management uses normal browser authentication plus same-origin checks.
+- MCP defaults off until explicitly enabled. Native MCP transport and OAuth protocol endpoints bypass browser cookie refresh. Browser approval and connection management use the RoomSketch session and same-origin checks.
+- OAuth requires S256 PKCE and a registered callback. Codes expire after two minutes and are atomically consumed at exchange. OAuth tokens are bound to the configured endpoint and revocable from Connections. Connector OAuth adds one-hour access tokens and rotates refresh tokens for up to 30 days.
 - Maximum 120 authenticated requests per minute per token, 100 operations per batch, 256 KiB request body, 20 floors, and 2 MiB saved documents for MCP inspection. These are initial bounds to tune after measurement.
 - `request_id` is scoped to a token. Reusing it with the same arguments returns the original result; changing the payload is rejected. The receipt and document update share a database transaction.
 - The canonical revision remains compatible with the editor save endpoint. On conflict, read again and replan. Do not automatically overwrite with a fresh revision.
 - MCP creates serialize per account and enforce current plan limits. The existing browser create route uses a separate count/insert path; unifying account-wide creation locking across both surfaces remains a follow-up.
-- Retry receipts persist until token deletion. Define a retention policy before high-volume public rollout, retaining receipts for the documented retry window.
+- Successful retry receipts remain valid for 24 hours. The revision cleanup function removes expired receipts.
 - Unexpected tool errors return a generic message; credentials are never logged. Known errors return codes such as `revision_conflict`, `invalid_geometry`, `insufficient_scope`, `unsupported_asset`, and `project_limit`.
 
 The SVG is a schematic, not a photorealistic render. Room overlap and furniture-centre warnings are not full collision detection. Shared-wall topology repair, regulation checks, and design optimization are not implied by validation success.
@@ -202,6 +198,12 @@ The SVG is a schematic, not a photorealistic render. Room overlap and furniture-
 | `../app/mcp/` | Connection/token UI |
 | `../supabase/migrations/202611190002_mcp.sql` | Database changes |
 
+## Complete a new design
+
+For a new build, send the same `design_brief` to `preview_changes` and `apply_changes`. For example, use `{ "brief": "Warm neighborhood coffee shop with timber counters, dark metal window frames, shaded seating, and warm task lighting", "building_type": "cafe", "outdoor": true }`. Use operations for specific catalog materials and lights.
+
+Completion still runs on new builds when the brief is omitted. Optional `request_text` gives it context. Otherwise it uses the project and room names. Existing projects with unfinished entities receive missing finishes on ordinary edits. An ordinary edit leaves the roof, ground, seating and fixtures in place. Both tools return `completion_skipped` entries with an item and reason. See [the editor audit and catalog notes](../INTERIOR_ENHANCEMENTS.md).
+
 ## Automated checks
 
 ```powershell
@@ -216,10 +218,45 @@ The MCP suite runs Jest tests plus real SQL against a disposable in-memory PGlit
 
 ## Future scope
 
-1. Public OAuth discovery/consent and compatible client registration; account connection settings and provider-backed grants.
-2. Browser remote-change notifications and explicit unsaved-edit conflict resolution.
-3. Polygon/shared-wall editing, stairs/roof/light/outdoor commands, full history and restore.
-4. Background 3D previews and exports using the same renderer and permission-checked artifacts.
-5. Custom GLB upload and generation, private asset metadata/storage, optimization, versioned asset references, and explicit community publishing. Supabase Storage can store the GLBs; generation requires a separate procedural or 3D-generation pipeline. Do not send binary GLBs through tool arguments.
+1. Architectural optimization and automatic splitting of partially overlapping wall spans.
+2. Hardware-rendered remote 3D previews and complete scene GLB fidelity.
+3. Broader custom-object primitives and a dedicated custom-asset library browser.
+4. Fine-grained mcp:* scope migration and plan-specific request quotas.
+
+The current implementation, flags, migrations, activation steps, and remaining acceptance checks are recorded in [the progress report](../docs/PROGRESS.md). OAuth connector setup is described in [Connecting](../docs/CONNECTING.md).
 
 Official references: [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk), [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp).
+
+## Reliability contract 0.3.0
+
+Preview responses include an expiring preview_token bound to the account, saved document, name, material entitlement, operations, and brief. Pass it unchanged to apply_changes. Preview receipts are required by default. MCP_REQUIRE_PREVIEW=false is the explicit legacy-client compatibility setting. MCP_PREVIEW_SIGNING_KEY must be stable across server instances. It falls back to the OAuth signing key or service-role key.
+
+Completed draft previews and saves reject newly introduced blocking layout issues. Existing issues may remain during incremental repairs. check_layout remains available for the full heuristic report.
+
+requested_requirements supports room_id, floor_id, quantity, and excluded. Use explicit structured requirements for constraints involving placement, counts, or exclusions. Room evidence supports rectangular and polygon rooms using positioned furniture centers. Quantities count primary gaming devices independently of their monitors.
+
+get_scene returns opaque continuation strings bound to the document and selected filters. Restart pagination after revision_conflict. Oversized tool responses return response_limit with recovery guidance.
+
+Export enqueue calls accept a required request_id for retry safety. The export snapshot and revision are captured in one transaction. Next.js after starts processing after the enqueue response. get_job recovers queued or interrupted work. This is bounded background processing within the hosting request lifetime. Schedule GET /api/internal/mcp-export-worker every few minutes with Authorization Bearer CRON_SECRET for recovery after process termination. Configure CRON_SECRET on the server and scheduler. The worker processes up to three eligible jobs per call using the existing leases.
+
+The capability response advertises active feature groups and strict preview mode. Use tools/list for exact tool contracts. CI includes loopback compatibility checks and TypeScript validation.
+
+### Geometry and design review
+
+add_polygon_room creates editable closed shapes and reuses exactly matching existing vertices and wall edges. move_wall_node edits shared vertices and requires the IDs of all affected polygon rooms. add_wall_opening places a hosted opening on a wall segment edge. remove_polygon_room preserves shared walls and requires removal of fixtures on unshared walls first. Polygon floor and whole-perimeter wall finishes use set_room_material. get_scene returns vertex coordinates, node IDs and shape hashes for subsequent edits.
+
+update_room accepts carry_contents to move the room's furniture and point lights with its origin. Mounted openings and room-relative fixtures follow their hosts.
+
+check_routes analyzes a saved floor or draft for a route between two X/Z points with a requested clearance. It uses a bounded sampled grid, rotated furniture footprints, walls, and door openings. Its response includes grid resolution and a bounded path. This geometric heuristic has a 100,000-cell budget and does not assess statutory access requirements.
+
+compare_designs evaluates two or three alternatives using the same structured brief and saved revision. Each valid alternative includes a schematic preview, requirement coverage, layout metrics, a proposal hash and its own preview_token. Apply the chosen operations with the identical brief and that token. Completed draft generation uses deterministic IDs, so the saved proposal hash matches the reviewed proposal.
+
+Editor tabs detect remote revisions by polling. Review changes shows the current active-floor design beside the saved design and lists entity differences across floors. Loading the saved state first stores dirty edits as a recoverable local draft. Draft storage upgrades older records and isolates simultaneous tabs.
+
+### Scheduled export recovery
+
+The workflow .github/workflows/mcp-export-recovery.yml runs every five minutes when the repository variable MCP_EXPORT_RECOVERY_ENABLED is true. Configure ROOMSKETCH_ORIGIN as a repository variable and ROOMSKETCH_CRON_SECRET as a repository secret matching the deployment's CRON_SECRET. The workflow can also be run manually.
+
+### Local acceptance checks
+
+Run npm run test:mcp, npm test, npx tsc --noEmit --incremental false, and npm run build. Run node mcp/scripts/check-editor-revisions.mjs with Chrome installed for the editor browser regression. Set ROOMSKETCH_UI_ORIGIN to an existing local development server to reuse it. The browser regression checks visual comparison, draft recovery, version-one draft migration, and isolation between two tabs.

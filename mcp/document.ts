@@ -379,6 +379,22 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           backgroundColor: operation.background_color ?? colors.backgroundColor, textColor: operation.text_color ?? colors.textColor });
         changes.push(`Added brand sign ${operation.text}`); break;
       }
+      case 'add_wall_art': {
+        const room = roomById(operation.room_id);
+        const { wall, position, width, height } = operation;
+        const halfHeight = .35;
+        if ((room.wallType && room.wallType !== 'solid') || !wallFits(room, wall, position, width + .1) ||
+          height < halfHeight || height + halfHeight > fp.roomHeight)
+          throw new McpToolError('invalid_geometry', 'The artwork must fit a solid host wall.');
+        if (fp.openings.some(opening => opening.roomId === room.id && opening.wall === wall &&
+          Math.abs(opening.position - position) < (opening.width + width) / 2 + .03 &&
+          opening.sillHeight < height + halfHeight && opening.sillHeight + opening.height > height - halfHeight))
+          throw new McpToolError('invalid_geometry', 'The artwork overlaps an opening. Choose a clear part of the wall.');
+        fp.wallDecor.push({ id: issueId(operation.ref), type: 'painting', roomId: room.id, wall, position,
+          heightOffset: height, width, scale: 1, facingInward: true });
+        changes.push(`Added framed artwork in ${room.label}.`);
+        break;
+      }
       case 'set_brand_theme': {
         const room = roomById(operation.room_id);
         const { primary, secondary, accent } = operation;

@@ -4,6 +4,7 @@ import { stageDesignPreview } from '../stage-preview';
 import { reviewWorkspace } from '../workspace-review';
 import { getStairConnections, withStairOpenings } from '@/components/workspace/lib/stair-connections';
 import { parseDocument } from '../document-schema';
+import { inspectRequirements } from '../design-requirements';
 
 function estate(angle = 0) {
   const source = emptyDocument();
@@ -84,4 +85,14 @@ test('opt-in draft repair preserves the source and replays deterministically', (
   expect(payloadHash(result.preview.document)).toBe(payloadHash(stage().preview.document));
   expect(reviewWorkspace(result.preview.document).findings.some(item => item.code === 'outdoor_surface_in_room')).toBe(false);
   expect(project.document.projectFloorPlan.floors[0].state.outdoorObjects).toHaveLength(1);
+});
+
+test('wall art is verified in the room where it is mounted', () => {
+  const { project, floor_id, refs } = estate();
+  const result = applyOperations(project.document, [{ op: 'add_wall_art', floor_id, room_id: refs.foyer, ref: 'art',
+    wall: 'north', position: 2, width: .9, height: 1.5 }]);
+  expect(inspectRequirements(result.document, undefined, [{ item: 'wall art', room_id: refs.foyer }]))
+    .toEqual([expect.objectContaining({ status: 'placed', evidence: [result.refs.art] })]);
+  expect(inspectRequirements(result.document, undefined, [{ item: 'wall art', room_id: refs.landing }]))
+    .toEqual([expect.objectContaining({ status: 'unsupported' })]);
 });

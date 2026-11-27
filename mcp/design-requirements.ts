@@ -99,6 +99,11 @@ function inspectUnscopedRequirements(document: DesignDocument, text?: string, re
     const approximate = (evidence: string[], detail: string): Requirement => ({ item, status: 'approximated', evidence, detail });
     const custom = (detail: string): Requirement => ({ item, status: 'needs_custom', detail });
     const missing = (catalog_ids: string[], detail: string): Requirement => ({ item, status: 'unsupported', detail, catalog_ids });
+    if (/^(?:framed |wall )?(?:art|artwork|painting)s?$/i.test(item)) {
+      const art = floors.flatMap(({ state }) => state.wallDecor.filter(decor => decor.type === 'painting').map(decor => decor.id));
+      return art.length ? exact(art, 'Framed artwork is mounted in the requested scope.') :
+        missing([], 'Mount artwork with add_wall_art and choose a clear wall span.');
+    }
     if (match?.key === 'rgb') {
       const rgb = lights.filter(light => {
         if (light.intensity <= 0 || light.mode === 'music_reactive') return false;
@@ -191,6 +196,7 @@ export function inspectRequirements(document: DesignDocument, text?: string, req
       host.state.furniture = contents;
       host.state.lights = lights;
       host.state.openings = host.state.openings.filter(opening => opening.roomId === room.id);
+      host.state.wallDecor = host.state.wallDecor.filter(decor => decor.roomId === room.id);
       host.state.outdoorObjects = [];
       scoped.projectFloorPlan.floors = [host];
     }

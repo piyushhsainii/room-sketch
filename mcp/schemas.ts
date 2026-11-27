@@ -107,6 +107,8 @@ const operations = [
   z.object({ op: z.literal('add_brand_sign'), floor_id: id, ref: id, room_id: id, wall, position: coordinate,
     width: length.max(4), height: elevation, text: z.string().trim().min(1).max(40), subtitle: z.string().max(80).optional(),
     background_color: color.optional(), text_color: color.optional(), facing_inward: z.boolean().default(true) }).strict(),
+  z.object({ op: z.literal('add_wall_art'), floor_id: id, ref: id, room_id: id, wall, position: coordinate,
+    width: length.min(.25).max(3).default(.9), height: elevation.default(1.5) }).strict(),
   z.object({ op: z.literal('set_brand_theme'), floor_id: id, room_id: id,
     primary: color, secondary: color, accent: color }).strict(),
   z.object({ op: z.literal('remove_entity'), floor_id: id, id, expected_hash: entityHash,

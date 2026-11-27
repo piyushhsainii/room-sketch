@@ -24,7 +24,7 @@ export class ProjectService {
 
   async list(offset: number, limit: number) {
     authorize(this.principal, 'projects:read');
-    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId);
+    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId).eq('archived', false);
     if (this.principal.projectIds) query = query.in('id', this.principal.projectIds);
     const { data, error } = await query.order('updated_at', { ascending: false }).order('id').range(offset, offset + limit);
     if (error) throw new Error(error.message);

@@ -57,7 +57,7 @@ export function furnitureCatalog() {
     const model = FURNITURE_MODELS[entry.type]!;
     return { id: entry.type, label: entry.label, category: entry.category,
       width: model.defaultTargetWidth ?? model.nativeSize[0],
-      depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.nativeSize[1],
+      depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
       suitable_for: furnitureUses[entry.type] };
   });
   return [...library, ...Object.entries(CUSTOM_ASSETS).map(([id, { label, size }]) => ({

@@ -63,3 +63,14 @@ test('add_stair creates a persisted destination connection and derived slab open
   expect(reviewWorkspace(document).findings.some(item => item.code === 'missing_floor_connection')).toBe(false);
   expect(() => applyOperations(project.document, [{ ...operation, depth: 2 }])).toThrow('tread depth');
 });
+
+test('new sofas use overall model height and old short targets get an explicit suggestion', () => {
+  const { project, floor_id } = estate();
+  const { document, refs } = applyOperations(project.document, [
+    { op: 'place_furniture', floor_id, ref: 'new', asset_id: 'sofa', x: 2, z: 1, rotation: 0 },
+    { op: 'place_furniture', floor_id, ref: 'legacy', asset_id: 'sofa_l', x: 2, z: 3, rotation: 0, height: .4 },
+  ]);
+  expect(document.projectFloorPlan.floors[0].state.furniture[0].targetHeight).toBe(.85);
+  expect(reviewWorkspace(document).findings.filter(item => item.code === 'compressed_sofa'))
+    .toEqual([expect.objectContaining({ repair: { op: 'move_furniture', floor_id, id: refs.legacy, height: .85 } })]);
+});

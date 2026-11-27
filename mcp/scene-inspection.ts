@@ -127,6 +127,18 @@ export function roomFinishes(document: DesignDocument, zone: Zone) {
     ceiling_color: config?.ceilingColor };
 }
 
+export function unfinishedRoomSurfaces(document: DesignDocument, zone: Zone) {
+  const config = document.sceneConfig.rooms.find(room => room.roomId === zone.id);
+  const known = (id?: string) => !!id && Object.hasOwn(MATERIAL_REGISTRY, id);
+  const floor = config?.floorMaterial ?? zone.floorMaterial ?? document.sceneConfig.globalFloorMaterial;
+  const base = config?.wallMaterial ?? zone.rect?.wallMaterial ?? zone.wallMaterial ?? document.sceneConfig.globalWallMaterial;
+  const floorMissing = floor === 'plain' || !known(floor);
+  const wallsMissing = zone.rect?.wallType === 'open' ? 0 : zone.rect
+    ? SIDES.filter(side => !known(config?.wallOverrides?.[side]?.material ?? base)).length
+    : Number(!known(base));
+  return { floorMissing, wallsMissing };
+}
+
 function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<SceneField>) {
   const fp = floor.state;
   const all: { field: SceneField; id: string; [key: string]: unknown }[] = [];
@@ -403,11 +415,16 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       }
       if (rules.has('seat_clearance') && seats.test(item.type)) {
         const { x, z } = boxPoint(item.box, 0, item.box.hd + SEAT_CLEARANCE / 2);
-        const area = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
+        const front = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
+        const pullback = (item.type === 'chair' || item.type === 'desk_chair' || item.type === 'stool_bar') &&
+          ground.some(other => /^(dining_table|desk|work_surface|cafe_counter)$/.test(other.type) && rotRectsOverlap(front, other.box));
+        const behind = pullback ? boxPoint(item.box, 0, -item.box.hd - .3) : null;
+        const area = behind ? { ...item.box, cx: behind.x, cz: behind.z, hd: .3 } : front;
         const blocker = ground.find(other => other.id !== item.id && rotRectsOverlap(area, other.box));
         const zone = rooms.find(room => pointInPolygon(point, room.polygon));
         if (blocker || (zone && !boxCorners(area).every(corner => pointInPolygon(corner, zone.polygon)))) {
-          add('seat_clearance', 'warning', [item.id, ...(blocker ? [blocker.id] : [])], 'Leave around 0.9 m clear in front of the seat.');
+          add('seat_clearance', 'warning', [item.id, ...(blocker ? [blocker.id] : [])],
+            pullback ? 'Leave around 0.6 m behind the chair for pullback and check the surrounding walkway.' : 'Leave around 0.9 m clear in front of the seat.');
         }
       }
       if (rules.has('rug_alignment') && isRug(item.type)) {
@@ -460,11 +477,9 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         add('walkway', 'warning', [room.id], 'Widen the zone so it can accommodate a 0.8 m route.');
       }
       if (rules.has('bare_surfaces')) {
-        const finishes = roomFinishes(document, room);
-        const untextured = (id: string | undefined) => !id || !Object.hasOwn(MATERIAL_REGISTRY, id) || !MATERIAL_REGISTRY[id].textureUrl;
-        const surfaces = [untextured(finishes.floor) ? 'floor' : '',
-          room.rect?.wallType === 'open' ? '' : Object.values(finishes.walls).some(untextured) ? 'walls' : ''].filter(Boolean);
-        if (surfaces.length) add('bare_surfaces', 'warning', [room.id], 'Review untextured ' + surfaces.join(' and ') + ' and apply a finish where appropriate.');
+        const { floorMissing, wallsMissing } = unfinishedRoomSurfaces(document, room);
+        const surfaces = [floorMissing ? 'floor' : '', wallsMissing ? 'walls' : ''].filter(Boolean);
+        if (surfaces.length) add('bare_surfaces', 'warning', [room.id], 'Select a finish for the ' + surfaces.join(' and ') + '.');
       }
       if (rules.has('lighting') && !roomLights(fp, room).some(light => light.intensity > 0)) {
         add('lighting', 'warning', [room.id], 'Add an active light fixture to the room zone.');

@@ -2,6 +2,7 @@ import type { Floor } from '@/components/workspace/lib/floor-data';
 import { positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anchors';
 import { OUTDOOR_FLAT_TYPES, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '@/components/workspace/lib/outdoor-constants';
 import { getStairConnections } from '@/components/workspace/lib/stair-connections';
+import { FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
 import { entityId } from './entity-ids';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
@@ -105,15 +106,12 @@ export function repairWorkspaceSurface(floor: Floor, surfaceId: string): string 
   return 'Trimmed ' + OUTDOOR_OBJECT_LABELS[source.type] + ' to ' + replacements.length + ' exterior surface(s).';
 }
 
-export const SOFA_TYPES = new Set(['sofa', 'sofa_l', 'single_sofa']);
-export const DEFAULT_SOFA_HEIGHT = .85;
-
 export function reviewWorkspace(document: DesignDocument, options: { floor?: string; layout?: Layout } = {}) {
   const floors = document.projectFloorPlan.floors.filter(floor => !options.floor || floor.id === options.floor);
   if (!floors.length) throw new McpToolError('not_found', 'Floor not found.');
   const layout = options.layout ?? checkLayout(document, { floor: options.floor, rules: [
     'collisions', 'door_swing', 'window_blocking', 'walkway', 'seat_clearance', 'out_of_bounds',
-    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability',
+    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'bare_surfaces',
   ] });
   const findings: Finding[] = [];
   let omitted = 0;
@@ -146,15 +144,15 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
       }
     }
     for (const item of fp.furniture) {
-      if (!SOFA_TYPES.has(item.type) || item.targetHeight === undefined || item.targetHeight * (item.scale ?? 1) >= .55) continue;
+      const height = FURNITURE_MODELS[item.type]?.defaultTargetHeight;
+      if (height === undefined || item.targetHeight === undefined || item.targetHeight * (item.scale ?? 1) >= .55) continue;
       add({ code: 'compressed_sofa', severity: 'review', floor_id: floor.id, entity_ids: [item.id],
         message: 'The saved height applies to the entire sofa, including the back and arms.',
         suggestion: 'Use the intended overall height. Review furniture-mounted lights before resizing.',
-        repair: { op: 'move_furniture', floor_id: floor.id, id: item.id, height: DEFAULT_SOFA_HEIGHT } });
+        repair: { op: 'move_furniture', floor_id: floor.id, id: item.id, height } });
     }
   }
   for (const issue of layout.issues) {
-    if (issue.rule === 'bare_surfaces') continue;
     add({ code: issue.rule, severity: issue.severity === 'error' ? 'blocking' : 'review', floor_id: issue.floor_id,
       entity_ids: issue.entity_ids, message: issue.rule.replaceAll('_', ' ') + ' needs attention.', suggestion: issue.fix_hint });
   }

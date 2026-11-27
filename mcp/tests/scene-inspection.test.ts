@@ -60,6 +60,16 @@ test.each(LAYOUT_RULES)('%s reports a failing fixture and accepts the clear fixt
   expect(result.issues).toEqual([expect.objectContaining({ rule, entity_ids: expect.any(Array), fix_hint: expect.any(String) })]);
 });
 
+test('checks dining chair pullback instead of treating its own table as a blocker', () => {
+  const { document, state } = fixture();
+  state.furniture.push(item('chair', 3, 2, { type: 'chair' }),
+    item('table', 3, 3, { type: 'dining_table' }));
+  const issues = () => checkLayout(document, { rules: ['seat_clearance'] }).issues;
+  expect(issues()).toEqual([]);
+  state.furniture.push(item('behind', 3, 1.2));
+  expect(issues()).toEqual([expect.objectContaining({ entity_ids: ['chair', 'behind'], fix_hint: expect.stringContaining('pullback') })]);
+});
+
 test('looks up openings and effective finishes, with free wall spans and floor area', () => {
   const { document, state, floor } = fixture();
   state.openings.push(opening());

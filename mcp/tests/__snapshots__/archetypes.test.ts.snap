@@ -50,13 +50,8 @@ exports[`Bathroom archetype validates and keeps requirements visible on full mat
 
 exports[`Bedroom archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#467077",
@@ -70,13 +65,8 @@ exports[`Bedroom archetype validates and keeps requirements visible on full mate
 
 exports[`Bedroom archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#467077",
@@ -90,19 +80,11 @@ exports[`Bedroom archetype validates and keeps requirements visible on full mate
 
 exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
+  "bare_surfaces": 0,
   "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
     {
       "rule": "collisions",
       "severity": "error",
-    },
-    {
-      "rule": "seat_clearance",
-      "severity": "warning",
     },
     {
       "rule": "wall_intersection",
@@ -122,19 +104,11 @@ exports[`Cafe and Restaurant archetype validates and keeps requirements visible 
 
 exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
+  "bare_surfaces": 0,
   "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
     {
       "rule": "collisions",
       "severity": "error",
-    },
-    {
-      "rule": "seat_clearance",
-      "severity": "warning",
     },
     {
       "rule": "wall_intersection",
@@ -218,13 +192,8 @@ exports[`Gaming Room archetype validates and keeps requirements visible on full 
 
 exports[`Home Office archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#8f6246",
@@ -238,13 +207,8 @@ exports[`Home Office archetype validates and keeps requirements visible on full 
 
 exports[`Home Office archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#8f6246",
@@ -258,12 +222,8 @@ exports[`Home Office archetype validates and keeps requirements visible on full 
 
 exports[`Kitchen archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
+  "bare_surfaces": 0,
   "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
     {
       "rule": "seat_clearance",
       "severity": "warning",
@@ -282,12 +242,8 @@ exports[`Kitchen archetype validates and keeps requirements visible on full mate
 
 exports[`Kitchen archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
+  "bare_surfaces": 0,
   "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
     {
       "rule": "seat_clearance",
       "severity": "warning",
@@ -306,13 +262,8 @@ exports[`Kitchen archetype validates and keeps requirements visible on full mate
 
 exports[`Living Room archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#51756c",
@@ -326,13 +277,8 @@ exports[`Living Room archetype validates and keeps requirements visible on full 
 
 exports[`Living Room archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#51756c",
@@ -346,13 +292,8 @@ exports[`Living Room archetype validates and keeps requirements visible on full 
 
 exports[`Retail Store archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#9a4c40",
@@ -366,13 +307,8 @@ exports[`Retail Store archetype validates and keeps requirements visible on full
 
 exports[`Retail Store archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#9a4c40",
@@ -386,13 +322,8 @@ exports[`Retail Store archetype validates and keeps requirements visible on full
 
 exports[`Studio Apartment archetype validates and keeps requirements visible on full materials false 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#4f8281",
@@ -406,13 +337,8 @@ exports[`Studio Apartment archetype validates and keeps requirements visible on 
 
 exports[`Studio Apartment archetype validates and keeps requirements visible on full materials true 1`] = `
 {
-  "bare_surfaces": 4,
-  "layout": [
-    {
-      "rule": "bare_surfaces",
-      "severity": "warning",
-    },
-  ],
+  "bare_surfaces": 0,
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#4f8281",

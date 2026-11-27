@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { guardProjectSlot } from "@/lib/entitlements";
 
 export async function GET(
   req: NextRequest,
@@ -97,7 +98,7 @@ export async function PATCH(
 
   const { data: project, error: fetchErr } = await supabase
     .from("projects")
-    .select("id, user_id")
+    .select("id, user_id, archived")
     .eq("id", id)
     .single();
 
@@ -105,6 +106,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (project.user_id !== user.id)
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  if (archived === false && project.archived === true) {
+    const blocked = await guardProjectSlot(supabase, user.id);
+    if (blocked) return blocked;
+  }
 
   const patch: Record<string, unknown> = {
     updated_at: new Date().toISOString(),

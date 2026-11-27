@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getEntitlements, PlanLimitError } from '@/lib/entitlements';
+import { getEntitlements, PlanLimitError, requireProjectSlot } from '@/lib/entitlements';
 import { projectFloorPlanToSceneJSON } from '@/lib/workspace/floorPlanConvertor';
 import { sceneConfigToWorkspaceConfig } from '@/lib/workspace/sceneConfigToWorkspaceConfig';
 import { migrateToMultiFloor } from '@/components/workspace/lib/migrateToMultiFloor';
@@ -24,7 +24,8 @@ export class ProjectService {
 
   async list(offset: number, limit: number) {
     authorize(this.principal, 'projects:read');
-    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId).eq('archived', false);
+    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId)
+      .or('archived.is.null,archived.eq.false');
     if (this.principal.projectIds) query = query.in('id', this.principal.projectIds);
     const { data, error } = await query.order('updated_at', { ascending: false }).order('id').range(offset, offset + limit);
     if (error) throw new Error(error.message);
@@ -167,6 +168,9 @@ export class ProjectService {
     const current = await query().select('id,name,archived,updated_at').eq('id', projectId).eq('user_id', this.principal.userId).maybeSingle();
     if (current.error) throw new Error(current.error.message);
     if (!current.data) throw new McpToolError('not_found', 'Project not found or not authorized.');
+    if (patch.archived === false && current.data.archived === true) {
+      await requireProjectSlot(this.db, this.principal.userId);
+    }
     const target = { ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.archived !== undefined && { archived: patch.archived, archived_at: patch.archived ? new Date().toISOString() : null }) };
     if ((patch.name === undefined || patch.name === current.data.name) &&

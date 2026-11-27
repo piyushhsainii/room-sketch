@@ -1,7 +1,8 @@
 // PATH: lib/hooks/usePlan.ts
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { useVisibleRefresh } from "./useVisibleRefresh";
 
 export type PlanInfo = {
   planId: "free" | "pro";
@@ -20,10 +21,9 @@ export function usePlan() {
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    setLoading(true);
+  const refresh = useCallback((signal?: AbortSignal) => {
     setError(null);
-    return fetch("/api/me/plan")
+    return fetch("/api/me/plan", { cache: "no-store", signal })
       .then(async (res) => {
         if (!res.ok) {
           if (res.status === 401) {
@@ -33,15 +33,14 @@ export function usePlan() {
           const body = await res.json().catch(() => ({}));
           throw new Error(body.error ?? `Failed to load plan (${res.status})`);
         }
-        setPlan(await res.json());
+        const data = await res.json();
+        if (!signal?.aborted) setPlan(data);
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => { if (!signal?.aborted) setError(err.message); })
+      .finally(() => { if (!signal?.aborted) setLoading(false); });
   }, []);
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  useVisibleRefresh(refresh);
 
   const atProjectLimit =
     plan?.projectLimit != null && plan.projectsUsed >= plan.projectLimit;

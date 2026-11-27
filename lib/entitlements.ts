@@ -59,7 +59,8 @@ export async function requireProjectSlot(
   const { count, error } = await supabase
     .from("projects")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .or("archived.is.null,archived.eq.false");
 
   if (error) throw error;
   if ((count ?? 0) >= plan.projectLimit)

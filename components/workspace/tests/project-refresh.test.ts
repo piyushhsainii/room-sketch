@@ -1,0 +1,41 @@
+jest.mock("react", () => ({ useEffect: jest.fn() }));
+
+import { useEffect } from "react";
+import { useVisibleRefresh } from "@/lib/hooks/useVisibleRefresh";
+
+test("refresh discovers remote projects, pauses when hidden, prevents overlap and cleans up", async () => {
+  jest.useFakeTimers();
+  const events = new EventTarget();
+  const page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const windowMock = Object.assign(events, { setInterval, clearInterval });
+  Object.defineProperty(globalThis, "window", { value: windowMock, configurable: true });
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true });
+  let finish: () => void = () => {};
+  const refresh = jest.fn((signal: AbortSignal) => new Promise<void>(resolve => { finish = resolve; }));
+  useVisibleRefresh(refresh);
+  const cleanup = jest.mocked(useEffect).mock.calls[0][0]() as () => void;
+  expect(refresh).toHaveBeenCalledTimes(1);
+  jest.advanceTimersByTime(5000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  finish();
+  await Promise.resolve();
+  page.visibilityState = "hidden";
+  jest.advanceTimersByTime(5000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  page.visibilityState = "visible";
+  page.dispatchEvent(new Event("visibilitychange"));
+  expect(refresh).toHaveBeenCalledTimes(2);
+  finish();
+  await Promise.resolve();
+  events.dispatchEvent(new Event("roomsketch:projects-changed"));
+  expect(refresh).toHaveBeenCalledTimes(3);
+  const signal = refresh.mock.calls[2][0];
+  cleanup();
+  expect(signal.aborted).toBe(true);
+  events.dispatchEvent(new Event("focus"));
+  jest.advanceTimersByTime(5000);
+  expect(refresh).toHaveBeenCalledTimes(3);
+  Reflect.deleteProperty(globalThis, "window");
+  Reflect.deleteProperty(globalThis, "document");
+  jest.useRealTimers();
+});

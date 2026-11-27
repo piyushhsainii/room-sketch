@@ -18,7 +18,8 @@ export async function GET() {
   const { count, error } = await admin
     .from("projects")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .or("archived.is.null,archived.eq.false");
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
 

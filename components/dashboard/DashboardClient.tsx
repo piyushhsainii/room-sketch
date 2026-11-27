@@ -2,7 +2,8 @@
 
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useVisibleRefresh } from "@/lib/hooks/useVisibleRefresh";
 import { Sidebar, type ActiveFeature } from "@/components/sidebar/Sidebar";
 import QuickStart from "@/components/dashboard/QuickStart";
 
@@ -35,12 +36,15 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
   const [sortMode, setSortMode] = useState<"newest" | "oldest" | "name">("newest");
   const quickStartRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const projectMutation = useRef(0);
+  const pendingMutations = useRef(0);
 
-  async function refreshProjects() {
-    setProjectsLoading(true);
-    setProjectsError(null);
+  const refreshProjects = useCallback(async (signal?: AbortSignal) => {
+    if (pendingMutations.current > 0) return;
+    const mutation = projectMutation.current;
     try {
-      const res = await fetch("/api/projects", { method: "GET" });
+      const res = await fetch("/api/projects", { method: "GET", cache: "no-store", signal });
+      if (signal?.aborted || mutation !== projectMutation.current) return;
       if (res.status === 401) {
         setProjects([]);
         invalidateCache();
@@ -52,14 +56,16 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
         return;
       }
       const body = await res.json();
+      if (signal?.aborted || mutation !== projectMutation.current) return;
       setProjects(body.projects);
+      setProjectsError(null);
       setCache({ projects: body.projects, me: { authed: true, email: userEmail, plan } });
     } catch {
-      setProjectsError("Failed to load projects.");
+      if (!signal?.aborted) setProjectsError("Failed to load projects.");
     } finally {
-      setProjectsLoading(false);
+      if (!signal?.aborted) setProjectsLoading(false);
     }
-  }
+  }, [router, userEmail, plan]);
 
   useEffect(() => {
     const cached = getCache();
@@ -68,9 +74,10 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       setProjectsLoading(false);
       return;
     }
-    void refreshProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useVisibleRefresh(refreshProjects);
 
   function handleSignIn() {
     router.push("/login?redirectTo=/dashboard");
@@ -82,11 +89,13 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       await supabase.auth.signOut();
     } finally {
       invalidateCache();
-      window.location.reload();
+      window.location.replace("/");
     }
   }
 
   async function handleRenameProject(projectId: string, newName: string) {
+    projectMutation.current++;
+    pendingMutations.current++;
     try {
       const res = await fetch(`/api/projects/${projectId}`, {
         method: "PATCH",
@@ -102,6 +111,9 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       }
     } catch (err) {
       console.error("Failed to rename project", err);
+    } finally {
+      pendingMutations.current--;
+      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 
@@ -110,6 +122,8 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
   }
 
   async function handleArchiveProject(projectId: string) {
+    projectMutation.current++;
+    pendingMutations.current++;
     const prev = projects;
     // optimistic: remove from the visible list immediately
     setProjects((p: any[]) => {
@@ -128,10 +142,15 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       console.error("Failed to archive project", err);
       setProjects(prev); // rollback
       setCache({ projects: prev, me: { authed: true, email: userEmail, plan } });
+    } finally {
+      pendingMutations.current--;
+      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 
   async function handleDeleteProject(projectId: string) {
+    projectMutation.current++;
+    pendingMutations.current++;
     const prev = projects;
     setProjects((p: any[]) => {
       const next = p.filter((proj) => proj.id !== projectId);
@@ -145,6 +164,9 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       console.error("Failed to delete project", err);
       setProjects(prev); // rollback — card reappears if the server rejected it
       setCache({ projects: prev, me: { authed: true, email: userEmail, plan } });
+    } finally {
+      pendingMutations.current--;
+      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 

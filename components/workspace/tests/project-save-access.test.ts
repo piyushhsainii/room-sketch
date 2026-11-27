@@ -25,11 +25,12 @@ test('guest save requires authentication before any account query or insert', as
 
 test.each([
     ['free', 0, 201], ['free', 1, 402], ['pro', 1, 201], ['pro', 5, 402],
-])('saving the same draft on %s with %i existing projects returns %i', async (plan, count, status) => {
+])('saving the same draft on %s with %i active projects returns %i', async (plan, count, status) => {
     const insert = jest.fn((payload: Record<string, unknown>) => ({
         select: () => ({ single: async () => ({ data: { id: 'saved', ...payload } }) }),
     }))
-    const projectQuery = { select: () => ({ eq: async () => ({ count }) }), insert }
+    const or = jest.fn(async () => ({ count }))
+    const projectQuery = { select: () => ({ eq: () => ({ or }) }), insert }
     ;(createServerSupabaseClient as jest.Mock).mockResolvedValue({
         auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) },
         from: (table: string) => table === 'subscriptions'
@@ -38,6 +39,7 @@ test.each([
     })
     const response = await POST(request())
     expect(response.status).toBe(status)
+    expect(or).toHaveBeenCalledWith('archived.is.null,archived.eq.false')
     if (status === 402) {
         expect(await response.json()).toMatchObject({ error: 'plan_limit', plan })
         expect(insert).not.toHaveBeenCalled()

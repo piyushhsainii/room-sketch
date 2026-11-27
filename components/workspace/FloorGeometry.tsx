@@ -80,10 +80,10 @@ function FloorGeometryImpl({
                     opacity={opacity}
                     transparent={transparent}
                 />
-                {positionedOutdoorObjects(fp).map(o => (
+                {positionedOutdoorObjects(fp).map((o, index) => (
                     <group key={o.id} userData={{ workspaceId: o.id }}>
                         <OutdoorObjectMesh obj={o} opacity={opacity} transparent={transparent}
-                            elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} />
+                            elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} stackIndex={index} />
                     </group>
                 ))}
                 <LineWalls3D

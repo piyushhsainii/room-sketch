@@ -7,24 +7,26 @@ type Vector = [number, number, number]
 const metal = '#363C38'
 const timber = '#90664B'
 
-function Box({ size, at, color, rotate, children }: {
-    size: Vector; at: Vector; color: string; rotate?: Vector; children?: ReactNode
+function Box({ size, at, color, rotate, children, polygonOffsetUnits = 0 }: {
+    size: Vector; at: Vector; color: string; rotate?: Vector; children?: ReactNode; polygonOffsetUnits?: number
 }) {
     return <mesh position={at} rotation={rotate} castShadow receiveShadow>
         <boxGeometry args={size} />
-        {children ?? <meshStandardMaterial color={color} roughness={0.8} />}
+        {children ?? <meshStandardMaterial color={color} roughness={0.8}
+            polygonOffset={polygonOffsetUnits !== 0} polygonOffsetUnits={polygonOffsetUnits} />}
     </mesh>
 }
 
-export function OutdoorDetails({ object }: { object: PlacedOutdoorObject }) {
+export function OutdoorDetails({ object, surfaceOffset }: { object: PlacedOutdoorObject; surfaceOffset: number }) {
     const { w, d } = outdoorFootprint(object)
     const color = object.color
     switch (object.type) {
         case 'terrace':
         case 'landscape_tile':
             return <Box at={[0, 0.01, 0]} size={[w, 0.025, d]}
-                color={color ?? (object.type === 'terrace' ? '#A78C6F' : '#78896B')}>
-                {object.materialId && <FloorMat mat={object.materialId as FloorMaterial} width={w} depth={d} />}
+                color={color ?? (object.type === 'terrace' ? '#A78C6F' : '#78896B')} polygonOffsetUnits={surfaceOffset}>
+                {object.materialId ? <FloorMat mat={object.materialId as FloorMaterial} width={w} depth={d}
+                    polygonOffsetUnits={surfaceOffset} /> : null}
             </Box>
         case 'patio_set':
             return <>

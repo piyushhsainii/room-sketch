@@ -4,9 +4,13 @@ import { OUTDOOR_FLAT_TYPES, outdoorFootprint, PlacedOutdoorObject } from '../li
 import { MATERIAL_REGISTRY } from '../lib/constants';
 import { useEffect, useRef } from 'react';
 
-function ObjectBody({ object }: { object: PlacedOutdoorObject }) {
+function ObjectBody({ object, stackIndex }: { object: PlacedOutdoorObject; stackIndex: number }) {
     const { type, materialId, color } = object
     const { w, d } = outdoorFootprint(object)
+    // Match the plan's stacking order for coplanar paving without changing its height.
+    // Leave room between objects for markings on the same surface.
+    const surfaceOffset = -4 * stackIndex
+    const markingOffset = surfaceOffset - 2
     switch (type) {
         case 'sidewalk': {
             const joints = Math.min(40, Math.ceil(w / 1.2))
@@ -14,12 +18,14 @@ function ObjectBody({ object }: { object: PlacedOutdoorObject }) {
                 <group>
                     <mesh position={[0, 0.025, 0]} receiveShadow>
                         <boxGeometry args={[w, 0.05, d]} />
-                        <meshStandardMaterial color={color ?? '#B5ADA1'} roughness={0.95} />
+                        <meshStandardMaterial color={color ?? '#B5ADA1'} roughness={0.95}
+                            polygonOffset polygonOffsetUnits={surfaceOffset} />
                     </mesh>
                     {Array.from({ length: joints - 1 }, (_, i) => (
-                        <mesh key={i} position={[(i + 1) * w / joints - w / 2, 0.051, 0]} receiveShadow>
-                            <boxGeometry args={[0.016, 0.002, d]} />
-                            <meshStandardMaterial color="#89837A" roughness={1} />
+                        <mesh key={i} position={[(i + 1) * w / joints - w / 2, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                            <planeGeometry args={[0.016, d]} />
+                            <meshStandardMaterial color="#89837A" roughness={1}
+                                polygonOffset polygonOffsetUnits={markingOffset} />
                         </mesh>
                     ))}
                 </group>
@@ -57,12 +63,14 @@ function ObjectBody({ object }: { object: PlacedOutdoorObject }) {
                         <meshStandardMaterial
                             color={matDef?.color ?? '#A8A8A0'}
                             roughness={matDef?.roughness ?? 0.85}
+                            polygonOffset polygonOffsetUnits={surfaceOffset}
                         />
                     </mesh>
                     {Array.from({ length: 5 }, (_, i) => (
-                        <mesh key={i} position={[0, -0.6 + i * 0.3, 0.001]}>
+                        <mesh key={i} position={[0, -0.6 + i * 0.3, -0.001]}>
                             <planeGeometry args={[1.8, 0.22]} />
-                            <meshStandardMaterial color="#F0F0F0" roughness={0.9} />
+                            <meshStandardMaterial color="#F0F0F0" roughness={0.9}
+                                polygonOffset polygonOffsetUnits={markingOffset} />
                         </mesh>
                     ))}
                 </group>
@@ -149,19 +157,20 @@ function ObjectBody({ object }: { object: PlacedOutdoorObject }) {
         }
 
         default:
-            return <OutdoorDetails object={object} />
+            return <OutdoorDetails object={object} surfaceOffset={surfaceOffset} />
     }
 }
 
 
 
 export function OutdoorObjectMesh({
-    obj, elevation = 0, selected = false, interactive = false, onSelect,
+    obj, elevation = 0, selected = false, interactive = false, onSelect, stackIndex = 0,
     opacity = 1,          // NEW
     transparent = false,  // NEW
 }: {
     obj: PlacedOutdoorObject
     elevation?: number
+    stackIndex?: number
     selected?: boolean
     interactive?: boolean
     onSelect?: () => void
@@ -206,7 +215,7 @@ export function OutdoorObjectMesh({
             onPointerOver={onSelect ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={onSelect ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
-            <ObjectBody object={obj} />
+            <ObjectBody object={obj} stackIndex={stackIndex} />
             {interactive && selected && (
                 isFlat ? (
                     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, obj.type === 'sidewalk' ? 0.057 : 0.002, 0]} renderOrder={999}>

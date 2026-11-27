@@ -74,19 +74,20 @@ function createFloorTexture(mat: FloorMaterial, def: MaterialDef): THREE.CanvasT
 }
 
 function ProceduralFloorMat({
-    mat, def, width, depth, opacity = 1, transparent = false,
-}: { mat: FloorMaterial; def: MaterialDef; width: number; depth: number; opacity?: number; transparent?: boolean }) {
+    mat, def, width, depth, opacity = 1, transparent = false, polygonOffsetUnits = 0,
+}: { mat: FloorMaterial; def: MaterialDef; width: number; depth: number; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
     const texture = useMemo(() => {
         const tex = createFloorTexture(mat, def)
         if (tex) { tex.repeat.set(width * def.repeatScale, depth * def.repeatScale); tex.needsUpdate = true }
         return tex
-    }, [mat, width, depth, def.repeatScale, def.color])
+    }, [mat, width, depth, def])
 
-    return <meshStandardMaterial attach="material" side={THREE.DoubleSide} forceSinglePass color={def.color} roughness={def.roughness} metalness={def.metalness} map={texture || undefined} opacity={opacity} transparent={transparent} />
+    return <meshStandardMaterial attach="material" side={THREE.DoubleSide} forceSinglePass color={def.color} roughness={def.roughness} metalness={def.metalness} map={texture || undefined} opacity={opacity} transparent={transparent}
+        polygonOffset={polygonOffsetUnits !== 0} polygonOffsetUnits={polygonOffsetUnits} />
 }
 function RealTextureFloorMat({
-    width, depth, def, opacity = 1, transparent = false,
-}: { width: number; depth: number; def: MaterialDef; opacity?: number; transparent?: boolean }) {
+    width, depth, def, opacity = 1, transparent = false, polygonOffsetUnits = 0,
+}: { width: number; depth: number; def: MaterialDef; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
     const { textures } = useTextureMaterialProps({
         map: def.textureUrl,
         normalMap: def.normalMapUrl,
@@ -104,6 +105,8 @@ function RealTextureFloorMat({
             metalness={def.metalness}
             opacity={opacity}
             transparent={transparent}
+            polygonOffset={polygonOffsetUnits !== 0}
+            polygonOffsetUnits={polygonOffsetUnits}
             map={textures.map ?? null}
             normalMap={textures.map ? textures.normalMap ?? null : null}
             roughnessMap={textures.map ? textures.roughnessMap ?? null : null}
@@ -113,21 +116,24 @@ function RealTextureFloorMat({
 
 export function FloorMat({
     mat = 'plain', width = 10, depth = 10,
-    opacity = 1, transparent = false,   // NEW
-}: { mat?: FloorMaterial; width?: number; depth?: number; opacity?: number; transparent?: boolean }) {
+    opacity = 1, transparent = false, polygonOffsetUnits = 0,
+}: { mat?: FloorMaterial; width?: number; depth?: number; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
     const def = FLOOR_MAT_DEFS[mat] || FLOOR_MAT_DEFS['plain']
     const finalTransparent = transparent || opacity < 1
 
     if (def.textureUrl) {
         return (
-            <RealTextureFloorMat width={width} depth={depth} def={def} opacity={opacity} transparent={finalTransparent} />
+            <RealTextureFloorMat width={width} depth={depth} def={def} opacity={opacity} transparent={finalTransparent}
+                polygonOffsetUnits={polygonOffsetUnits} />
         )
     }
 
     const isSolid = mat === 'plain' || mat.startsWith('solid-')
     if (isSolid) {
-        return <meshStandardMaterial attach="material" side={THREE.DoubleSide} forceSinglePass color={def.color} roughness={def.roughness} metalness={def.metalness} opacity={opacity} transparent={finalTransparent} />
+        return <meshStandardMaterial attach="material" side={THREE.DoubleSide} forceSinglePass color={def.color} roughness={def.roughness} metalness={def.metalness} opacity={opacity} transparent={finalTransparent}
+            polygonOffset={polygonOffsetUnits !== 0} polygonOffsetUnits={polygonOffsetUnits} />
     }
 
-    return <ProceduralFloorMat mat={mat} def={def} width={width} depth={depth} opacity={opacity} transparent={finalTransparent} />
+    return <ProceduralFloorMat mat={mat} def={def} width={width} depth={depth} opacity={opacity} transparent={finalTransparent}
+        polygonOffsetUnits={polygonOffsetUnits} />
 }

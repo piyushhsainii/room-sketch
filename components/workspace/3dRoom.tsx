@@ -50,10 +50,13 @@ function WallFaceMaterials({
             <WallMat attach={`material-${exterior}`} mat={exteriorMat} color={isSelected ? selColor : exteriorColor}
                 roughness={roughness} textured={textured} width={runLength} height={runHeight} depth={runDepth}
                 opacity={opacity} transparent={transparent} />
+            {/* Recess end caps behind perpendicular wall faces. North/south walls own the overlapping top and bottom corners. */}
             {ends.map(i => (
                 <WallMat key={i} attach={`material-${i}`} mat={interiorMat} color={isSelected ? selColor : interiorColor}
                     roughness={roughness} textured={textured} width={runLength} height={runHeight} depth={runDepth}
-                    opacity={opacity} transparent={transparent} />
+                    opacity={opacity} transparent={transparent}
+                    polygonOffset={(i !== 2 && i !== 3) || wallName === 'east' || wallName === 'west'}
+                    polygonOffsetFactor={1} polygonOffsetUnits={1} />
             ))}
         </>
     )

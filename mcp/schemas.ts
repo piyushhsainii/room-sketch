@@ -117,6 +117,7 @@ const operations = [
 export const operationSchema = z.discriminatedUnion('op', operations);
 export const operationNames = operations.map(schema => schema.shape.op.value).filter(name => !['set_lighting_mood', 'update_light'].includes(name) || roomRgbEnabled());
 export const operationsSchema = z.array(operationSchema).min(1).max(100);
+export const autoRepairSchema = z.boolean().optional().describe('Trim supported outdoor surfaces around enclosed rooms in the draft. Use the same setting on preview and apply.');
 export type Operation = z.infer<typeof operationSchema>;
 
 export const tokenInputSchema = z.object({

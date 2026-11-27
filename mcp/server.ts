@@ -11,7 +11,7 @@ import { McpToolError } from './errors';
 import { toolFailure, toolResult, toolOutputSchema } from './tool-response';
 import { stageDesignPreview } from './stage-preview';
 import { renderPreview } from './preview';
-import { furnitureModelSchema, operationNames, operationsSchema, projectIdSchema, requestIdSchema, revisionSchema, type Operation } from './schemas';
+import { autoRepairSchema, furnitureModelSchema, operationNames, operationsSchema, projectIdSchema, requestIdSchema, revisionSchema, type Operation } from './schemas';
 import { payloadHash, planError, ProjectService } from './service';
 import { autoRebaseEnabled, historyEnabled, rebaseOverlap } from './revisions';
 import { signPreview, verifyPreview } from './preview-receipt';
@@ -201,15 +201,15 @@ export function createServer(principal: McpPrincipal, origin: string) {
     return { filename: `${asset_id}.glb`, mime_type: 'model/gltf-binary', encoding: 'base64',
       width: dimensions[0], height: dimensions[1], depth: dimensions[2], data: Buffer.from(data).toString('base64') };
   }));
-  const previewInput = { project_id: projectIdSchema, operations: operationsSchema, ...briefFields };
+  const previewInput = { project_id: projectIdSchema, operations: operationsSchema, auto_repair: autoRepairSchema, ...briefFields };
   const previewBatchData = async (input: z.output<z.ZodObject<typeof previewInput>>, previewFloor?: string,
     snapshot?: Awaited<ReturnType<ProjectService['get']>>) => {
-    const { project_id, operations, design_brief, request_text, requested_requirements } = input;
+    const { project_id, operations, design_brief, request_text, requested_requirements, auto_repair } = input;
     const project = snapshot ?? await service.get(project_id), plan = await service.plan();
     const fullMaterials = plan.features.has('fullMaterials');
     const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
-    const { preview, completion } = stageDesignPreview(project, resolved, fullMaterials,
-      { designBrief: design_brief, requestText: request_text });
+    const { preview, completion, repairs } = stageDesignPreview(project, resolved, fullMaterials,
+      { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
     const layout = guardLayout(project.document, preview.document);
     const requirements = inspectRequirements(preview.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && preview.refs[item.room_id] || item.room_id, floor_id: item.floor_id && preview.refs[item.floor_id] || item.floor_id })));
     const proposal_hash = payloadHash(preview.document);
@@ -218,7 +218,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const schematic_preview = Buffer.byteLength(svg) <= 32_768 ? { floor_id: floorId, mime_type: 'image/svg+xml', svg }
       : { floor_id: floorId, tool: 'render_preview', reason: 'SVG exceeds the inline preview budget.' };
     return { base_revision: project.document.revision, proposal_hash, schematic_preview, refs: preview.refs,
-      changes: [...preview.changes, ...(completion?.changes ?? [])],
+      changes: [...preview.changes, ...(completion?.changes ?? []), ...repairs], ...(auto_repair && { auto_repairs: repairs }),
       diagnostics: [...preview.diagnostics, ...(completion?.diagnostics ?? [])], proposed: summarize(preview.document),
       requirements, verification: verifyDesign(preview.document, requirements), layout,
       workspace_review: reviewWorkspace(preview.document, { layout }),
@@ -291,12 +291,15 @@ export function createServer(principal: McpPrincipal, origin: string) {
     return { operations, ...(await previewBatchData({ project_id, operations }, floor_id, project)) };
   }));
   const applyInput = { ...previewInput, base_revision: revisionSchema, request_id: requestIdSchema,
+    require_ready: z.boolean().optional().describe('Only save a handoff revision when the workspace has no blocking scene findings and the explicitly listed requirements are verified.'),
     preview_token: z.string().max(2048).optional(),
     rebase: z.boolean().optional().describe('Set false to require the exact preview revision.') };
-  const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text, requested_requirements }: z.output<z.ZodObject<typeof applyInput>>) => {
+  const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text,
+    requested_requirements, auto_repair, require_ready }: z.output<z.ZodObject<typeof applyInput>>) => {
       authorize(principal, 'projects:write', project_id);
       const hash = payloadHash({ tool: 'apply_changes', project_id, base_revision, operations,
-        ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) });
+        ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }),
+        ...(requested_requirements && { requested_requirements }), ...(auto_repair !== undefined && { auto_repair }), ...(require_ready && { require_ready }) });
       const receipt = await service.receipt(request_id, hash);
       if (receipt) return { ...receipt, editor_url: link(project_id), replayed: true };
       const project = await service.get(project_id);
@@ -308,7 +311,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         if (replay) return { ...replay, editor_url: link(project_id), replayed: true };
         const changes = await service.changesSince(project_id, base_revision, current);
         const overlap = rebaseOverlap(operations, changes);
-        if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || !overlap || overlap.length) {
+        if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || auto_repair || require_ready || !overlap || overlap.length) {
           const error = await conflict(project_id, base_revision, project, overlap);
           const relevant = changes.entities.find(change => operations.some(operation =>
             'id' in operation && 'floor_id' in operation && operation.id === change.id && operation.floor_id === change.floor_id));
@@ -320,19 +323,28 @@ export function createServer(principal: McpPrincipal, origin: string) {
       }
       const plan = await service.plan();
       const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
-      const { preview: changed, completion } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
-        { designBrief: design_brief, requestText: request_text });
+      const { preview: changed, completion, repairs } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
+        { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
       if (preview_token) verifyPreview(preview_token, { actor: principal.userId,
-        input: { project_id, operations, ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) },
+        input: { project_id, operations, ...(design_brief && { design_brief }), ...(request_text && { request_text }),
+          ...(requested_requirements && { requested_requirements }), ...(auto_repair !== undefined && { auto_repair }) },
         document: project.document, name: project.name, fullMaterials: plan.features.has('fullMaterials'),
         resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
       if (rebased && completion) throw await conflict(project_id, base_revision, project);
       const layout = guardLayout(project.document, changed.document);
-      const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id, floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id })));
+      const requested = requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id,
+        floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id }));
+      const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested);
+      const review = reviewWorkspace(changed.document, { layout });
+      if (require_ready) {
+        const unresolved = requested?.length ? inspectRequirements(changed.document, undefined, requested).filter(item => item.status !== 'placed') : [];
+        if (review.blocking || review.truncated || unresolved.length)
+          throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
+      }
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
-        document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? [])],
+        document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? []), ...repairs],
           diagnostics: [...changed.diagnostics, ...(completion?.diagnostics ?? [])],
-          requirements, workspace_review: reviewWorkspace(changed.document, { layout }),
+          requirements, workspace_review: review, ...(auto_repair && { auto_repairs: repairs }),
           ...(rasterPreviewEnabled() && { verification: verifyDesign(changed.document, requirements) }),
           ...(rebased && { rebased: true, from_revision: base_revision, to_revision: current }),
           ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) } }).catch(async error => {

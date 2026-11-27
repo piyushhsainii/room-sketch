@@ -7,6 +7,7 @@ export const DESIGN_GUIDANCE = {
     'Choose the nearest catalog piece first. Use a resizable preset when the form fits and custom_model when a bespoke assembly matters. Use metre dimensions and consistent finishes. Use height_offset for objects supported by counters or shelving.',
     'Check daylight, sightlines, glare, paths and object overlaps in the preview. Treat the schematic as a layout check and the fixture intensities as visual values, not measured illuminance or code compliance.',
     'Read workspace_review with every preview. Resolve blocking findings, use suggested operations where they fit the brief, and preview again. For a saved workspace, review_workspace explains findings and preview_workspace_repairs stages deterministic surface repairs.',
+    'Use auto_repair for a draft that may need deterministic site trims. Keep the same setting when applying the signed preview. Use require_ready on final handoff and include the explicit requirements the handoff must satisfy.',
   ],
   objects: [
     'Focused work: pair work surfaces with task chairs and reachable storage. Keep monitors near side light, away from direct glare. Use dividers for visual privacy while preserving routes.',

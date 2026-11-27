@@ -92,18 +92,38 @@ function surfaceReview(floor: Floor, surfaceId?: string) {
 export function repairWorkspaceSurface(floor: Floor, surfaceId: string): string {
   const repair = surfaceReview(floor, surfaceId)[0];
   if (!repair?.pieces) throw new McpToolError('repair_unavailable', 'This surface cannot be safely split. Resize or move it manually.');
+  return splitSurface(floor, repair.object.id, repair.pieces, repair.turned);
+}
+
+function splitSurface(floor: Floor, surfaceId: string, pieces: Bounds[], turned: boolean): string {
   const fp = floor.state;
   const index = fp.outdoorObjects.findIndex(object => object.id === surfaceId);
   const source = fp.outdoorObjects[index];
-  const replacements = repair.pieces.sort((a, b) =>
+  const replacements = pieces.sort((a, b) =>
     (b.right - b.left) * (b.bottom - b.top) - (a.right - a.left) * (a.bottom - a.top))
     .map(({ left, right, top, bottom }, i) => ({
       ...source, id: i === 0 ? source.id : entityId(), x: (left + right) / 2, z: (top + bottom) / 2,
-      width: (repair.turned ? bottom - top : right - left) / source.scale,
-      depth: (repair.turned ? right - left : bottom - top) / source.scale,
+      width: (turned ? bottom - top : right - left) / source.scale,
+      depth: (turned ? right - left : bottom - top) / source.scale,
     }));
   fp.outdoorObjects.splice(index, 1, ...replacements);
   return 'Trimmed ' + OUTDOOR_OBJECT_LABELS[source.type] + ' to ' + replacements.length + ' exterior surface(s).';
+}
+
+export function autoRepairWorkspace(document: DesignDocument) {
+  const changes: string[] = [];
+  for (const floor of document.projectFloorPlan.floors) {
+    const fp = floor.state;
+    let entityCount = fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length +
+      fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length + fp.stairs.length;
+    for (const { object, pieces, turned } of surfaceReview(floor)) {
+      if (!pieces || entityCount + pieces.length - 1 > 2000) continue;
+      entityCount += pieces.length - 1;
+      changes.push(splitSurface(floor, object.id, pieces, turned));
+      if (changes.length === 24) return changes;
+    }
+  }
+  return changes;
 }
 
 export function reviewWorkspace(document: DesignDocument, options: { floor?: string; layout?: Layout } = {}) {

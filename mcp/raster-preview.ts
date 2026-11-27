@@ -7,7 +7,7 @@ import { McpToolError } from './errors';
 import { toolFailure, toolResult } from './tool-response';
 import { renderPreview } from './preview';
 import { PREVIEW_MODES, PREVIEW_VIEWS, renderSchematic, type PreviewMode, type PreviewView } from './preview-geometry';
-import { operationsSchema, projectIdSchema, revisionSchema, type Operation } from './schemas';
+import { autoRepairSchema, operationsSchema, projectIdSchema, revisionSchema, type Operation } from './schemas';
 import { stageDesignPreview } from './stage-preview';
 
 const MAX_PNG_BYTES = 360 * 1024;
@@ -79,9 +79,9 @@ export function registerRasterPreviewTool(server: McpServer, service: {
       mode: z.enum(PREVIEW_MODES).optional(), size: z.number().int().min(320).max(1024).optional().describe('Maximum output dimension in pixels.'),
       camera: z.string().min(1).max(120).optional().describe('Saved camera ID or label, required for named_camera.'),
       base_revision: revisionSchema.optional(), operations: operationsSchema.optional(),
-      design_brief: designBriefSchema.optional(), request_text: requestTextSchema.optional() },
+      design_brief: designBriefSchema.optional(), request_text: requestTextSchema.optional(), auto_repair: autoRepairSchema },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ project_id, base_revision, operations, design_brief, request_text, floor, ...options }) => {
+  }, async ({ project_id, base_revision, operations, design_brief, request_text, auto_repair, floor, ...options }) => {
     try {
       const project = await service.get(project_id);
       if (base_revision !== undefined && base_revision !== project.document.revision) {
@@ -89,11 +89,11 @@ export function registerRasterPreviewTool(server: McpServer, service: {
           base_revision, current_revision: project.document.revision, retryable: true,
         });
       }
-      if (!operations && (design_brief || request_text))
-        throw new McpToolError('invalid_request', 'Supply operations to render an unsaved design brief.');
+      if (!operations && (design_brief || request_text || auto_repair))
+        throw new McpToolError('invalid_request', 'Supply operations to render draft changes.');
       const resolved = operations && (resolveOperations ? await resolveOperations(project_id, operations) : operations);
       const draft = resolved && stageDesignPreview(project, resolved, (await service.plan()).features.has('fullMaterials'),
-        { designBrief: design_brief, requestText: request_text }).preview;
+        { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) }).preview;
       const targetFloor = floor ? draft?.refs[floor] ?? floor : undefined;
       const rendered = await renderRasterPreviews(draft?.document ?? project.document, { ...options, floor: targetFloor });
       const { images } = rendered;

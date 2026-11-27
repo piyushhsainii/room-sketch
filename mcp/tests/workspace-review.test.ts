@@ -74,3 +74,14 @@ test('new sofas use overall model height and old short targets get an explicit s
   expect(reviewWorkspace(document).findings.filter(item => item.code === 'compressed_sofa'))
     .toEqual([expect.objectContaining({ repair: { op: 'move_furniture', floor_id, id: refs.legacy, height: .85 } })]);
 });
+
+test('opt-in draft repair preserves the source and replays deterministically', () => {
+  const { project, floor_id } = estate();
+  const operation = { op: 'add_room', floor_id, ref: 'side-room', label: 'Side Room', x: 8, z: 0, width: 4, depth: 4 } as const;
+  const stage = () => stageDesignPreview(project, [operation], true, { autoRepair: true });
+  const result = stage();
+  expect(result.repairs).toHaveLength(1);
+  expect(payloadHash(result.preview.document)).toBe(payloadHash(stage().preview.document));
+  expect(reviewWorkspace(result.preview.document).findings.some(item => item.code === 'outdoor_surface_in_room')).toBe(false);
+  expect(project.document.projectFloorPlan.floors[0].state.outdoorObjects).toHaveLength(1);
+});

@@ -891,7 +891,8 @@ function AnimatedGarageDoor({
     const groupRef = useRef<THREE.Group>(null)
     const frac = useRef(0)
     const slats = 5
-    const slatH = Math.min(0.5, height * 0.4) / slats
+    const slatH = height / slats
+    const top = basePos[1] + height / 2
 
     useFrame(({ frameloop, invalidate }, delta) => {
         const target = isOpen ? 1 : 0
@@ -900,27 +901,27 @@ function AnimatedGarageDoor({
         if (frameloop === "demand" && Math.abs(diff) >= 0.001) invalidate()
         frac.current = Math.abs(diff) < 0.001 ? target : frac.current + diff * Math.min(1, delta * speed)
         if (groupRef.current) {
-            groupRef.current.position.y = frac.current * height * 0.92
+            groupRef.current.scale.y = 1 - frac.current * .97
         }
     })
 
     return (
         <group
             ref={groupRef}
+            position={[0, top, 0]}
             onClick={interactive && onToggleOpen ? (e: any) => { e.stopPropagation(); onToggleOpen() } : undefined}
             onPointerOver={interactive && onToggleOpen ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
             {Array.from({ length: slats }).map((_, i) => {
-                const sillY = basePos[1] - height / 2
-                const y = sillY + height - slatH * (i + 0.5) - 0.02
+                const y = -slatH * (i + .5)
                 return (
                     <group key={`slat${i}`} position={[basePos[0], y, basePos[2]]} rotation={[0, -angle, 0]}>
-                        <mesh castShadow>
-                            <boxGeometry args={[width * 0.98, slatH * 0.85, T]} />
+                        <mesh castShadow receiveShadow>
+                            <boxGeometry args={[width * .99, Math.max(.01, slatH - .003), T]} />
                             <DoorMat style={resolvedStyle} />
                         </mesh>
-                        <mesh position={[0, -slatH * 0.85 / 2 - 0.004, T / 2 + 0.001]}>
+                        <mesh position={[0, -slatH / 2 + .005, T / 2 + .001]}>
                             <boxGeometry args={[width * 0.98, 0.006, 0.002]} />
                             <meshStandardMaterial color="#00000040" transparent opacity={0.45 * itemOpacity} />
                         </mesh>

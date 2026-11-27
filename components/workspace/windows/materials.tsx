@@ -24,11 +24,12 @@ export function glassMat(
     finish: 'clear' | 'frosted' | 'smoked' = 'clear'
 ) {
     const { color, opacity, roughness } = {
-        clear: { color: '#B7D6DE', opacity: 0.16, roughness: 0.18 },
-        frosted: { color: '#E8EEF0', opacity: 0.78, roughness: 0.85 },
-        smoked: { color: '#475B64', opacity: 0.48, roughness: 0.28 },
+        clear: { color: '#DDE9EB', opacity: 0.20, roughness: 0.16 },
+        frosted: { color: '#E5ECEE', opacity: 0.72, roughness: 0.68 },
+        smoked: { color: '#56666D', opacity: 0.44, roughness: 0.25 },
     }[finish]
-    return <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.18}
+    return <meshPhysicalMaterial color={color} ior={1.48} metalness={0} envMapIntensity={1.25}
+        clearcoat={finish === 'frosted' ? .15 : .7} clearcoatRoughness={roughness}
         transparent opacity={opacity * itemOpacity} roughness={roughness}
         side={THREE.DoubleSide} depthWrite={false} />
 }

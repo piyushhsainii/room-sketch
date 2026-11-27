@@ -14,6 +14,7 @@ import { LightsLayer } from "./lib/lights/LightsLayer"
 import { FurnitureRenderer } from "./FurnitureRenderer"
 import { CutoutGuard3D } from "./objects/CutoutGuard"
 import type { Point } from "./lib/stairs-constants"
+import { FurnitureContactShadows } from "./mesh/FurnitureContactShadows"
 
 type FloorGeometryProps = {
     fp: FloorPlanState
@@ -28,12 +29,13 @@ type FloorGeometryProps = {
     selectedId?: string | null
     outdoorGuide?: ReturnType<typeof previewOutdoorAnchor>
     stairCeilingCutouts?: Point[][]
+    furnitureContactShadows?: boolean
 }
 
 function FloorGeometryImpl({
     fp, cfg, exportRootRef,
     opacity, overlappingIds, shadowEligibleIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', selectedId, outdoorGuide,
-    stairCeilingCutouts
+    stairCeilingCutouts, furnitureContactShadows
 }: FloorGeometryProps) {
     const transparent = opacity < 1
     const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
@@ -111,6 +113,8 @@ function FloorGeometryImpl({
                         height={fp.roomHeight} opacity={opacity} transparent={transparent}
                     />)}
             </group>
+            {furnitureContactShadows && cfg.showFurniture !== false && !transparent && inspection !== 'xray' &&
+                <FurnitureContactShadows fp={fp} />}
             {anchorGuide && <Line color="#4766AF" lineWidth={2} dashed dashSize={0.09} gapSize={0.06}
                 points={[[anchorGuide.from.x, 0.16, anchorGuide.from.z], [anchorGuide.x, Math.max(0.26, anchorGuide.y), anchorGuide.z]]}
                 raycast={() => {}} />}

@@ -86,8 +86,8 @@ function ProceduralFloorMat({
         polygonOffset={polygonOffsetUnits !== 0} polygonOffsetUnits={polygonOffsetUnits} />
 }
 function RealTextureFloorMat({
-    width, depth, def, opacity = 1, transparent = false, polygonOffsetUnits = 0,
-}: { width: number; depth: number; def: MaterialDef; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
+    width, depth, def, opacity = 1, transparent = false, polygonOffsetUnits = 0, tint,
+}: { width: number; depth: number; def: MaterialDef; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number; tint?: string }) {
     const { textures } = useTextureMaterialProps({
         map: def.textureUrl,
         normalMap: def.normalMapUrl,
@@ -100,7 +100,7 @@ function RealTextureFloorMat({
             attach="material"
             side={THREE.DoubleSide}
             forceSinglePass
-            color={textures.map ? "#FFFFFF" : def.color}
+            color={textures.map ? (tint ? new THREE.Color('#FFFFFF').lerp(new THREE.Color(tint), .35) : '#FFFFFF') : tint ?? def.color}
             roughness={textures.map && textures.roughnessMap ? 1 : def.roughness}
             metalness={def.metalness}
             opacity={opacity}
@@ -116,15 +116,15 @@ function RealTextureFloorMat({
 
 export function FloorMat({
     mat = 'plain', width = 10, depth = 10,
-    opacity = 1, transparent = false, polygonOffsetUnits = 0,
-}: { mat?: FloorMaterial; width?: number; depth?: number; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
+    opacity = 1, transparent = false, polygonOffsetUnits = 0, tint,
+}: { mat?: FloorMaterial; width?: number; depth?: number; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number; tint?: string }) {
     const def = FLOOR_MAT_DEFS[mat] || FLOOR_MAT_DEFS['plain']
     const finalTransparent = transparent || opacity < 1
 
     if (def.textureUrl) {
         return (
             <RealTextureFloorMat width={width} depth={depth} def={def} opacity={opacity} transparent={finalTransparent}
-                polygonOffsetUnits={polygonOffsetUnits} />
+                polygonOffsetUnits={polygonOffsetUnits} tint={tint} />
         )
     }
 

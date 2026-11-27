@@ -25,8 +25,10 @@ type DesignBrief = z.infer<typeof designBriefSchema>
 type SkippedItem = { item: string; reason: string }
 
 const sides = ['north', 'south', 'east', 'west'] as const
-const wetRoom = /\b(wc|bath\w*|restroom|toilet|wash\w*|shower)\b/i
-const prepRoom = /\b(kitchen|prep|storage|utility|stock\w*|service|back.of.house)\b/i
+const wetRoom = /\b(wc|bath\w*|restroom|toilet|powder|wash\w*|shower)\b/i
+const prepRoom = /\b(kitchen|prep|storage|utility|laundry|stock\w*|service|back.of.house)\b/i
+const practicalRoom = /\b(garage|hall\w*|corridor|stairs?\w*|landing|workshop|office)\b/i
+const socialRoom = /\b(lounge|living|dining|restaurant|cafe|café|reception)\b/i
 const roomConfig = (configs: RoomSceneConfig[], id: string) => configs.find(config => config.roomId === id)
 const availableSlots = ({ state }: Floor) => 2000 -
   [state.rooms, state.furniture, state.openings, state.lights, state.outdoorObjects, state.wallDecor].reduce((total, items) => total + items.length, 0)
@@ -180,10 +182,13 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
     const fp = floor.state
     for (const room of fp.rooms) {
       const wet = wetRoom.test(room.label), prep = prepRoom.test(room.label)
+      const practical = practicalRoom.test(room.label)
+      const social = socialRoom.test(room.label)
       let config = roomConfig(scene.rooms, room.id)
       if (!config) { config = { roomId: room.id }; scene.rooms.push(config) }
       config.floorMaterial ??= (wet ? choose('floor', 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
-        prep ? choose('floor', 'concrete-smooth', 'concrete', 'solid-gray', 'plain') : choose('floor', 'wood-floor-herringbone', 'wood', 'plain')) as FloorMaterial
+        prep || /\bgarage\b/i.test(room.label) ? choose('floor', 'concrete-smooth', 'concrete', 'solid-gray', 'plain') :
+          choose('floor', 'wood-floor-herringbone', 'wood', 'plain')) as FloorMaterial
       config.wallMaterial ??= room.wallMaterial ?? (wet ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') : 'paint') as WallMaterial
       config.wallColor ??= wet || prep ? '#F8F5ED' : profile.palette.dominant
       config.exteriorWallMaterial ??= room.exteriorWallMaterial ?? facade
@@ -193,28 +198,46 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
       const roomLights = fp.lights.filter(light => light.roomId === room.id || (light.x !== undefined && light.z !== undefined &&
         light.x >= room.x && light.x < room.x + room.width && light.z >= room.z && light.z < room.z + room.depth))
       const fixtureLimit = () => availableSlots(floor) <= 0 || fp.lights.length >= 80
-      if (!roomLights.length && Math.min(room.width, room.depth) < 1.4) {
-        skip(`general light in ${room.label}`, 'the room has less than 1.4 m of clear span')
-      } else if (!roomLights.length && fixtureLimit()) {
+      if (!roomLights.length && fixtureLimit()) {
         skip(`general light in ${room.label}`, 'the floor entity or fixture limit was reached')
       } else if (!roomLights.length) {
-        fp.lights.push({ id: entityId(), type: prep || wet ? 'ceiling_recessed' : 'ceiling_pendant',
-          x: room.x + room.width / 2, z: room.z + room.depth / 2, heightOffset: Math.max(0.2, fp.roomHeight - (prep || wet ? 0.04 : 0.48)),
-          color: prep || wet ? '#FFF1E2' : '#FFD6A0', intensity: prep || wet ? 3 : 2.6, castShadow: false, scale: 1 })
-        changes.push(`Added ${prep || wet ? 'neutral task lighting' : 'warm pendant lighting'} in ${room.label}.`)
+        const table = social && fp.furniture.find(item => item.type === 'dining_table' &&
+          item.x > room.x + .4 && item.x < room.x + room.width - .4 &&
+          item.z > room.z + .4 && item.z < room.z + room.depth - .4)
+        const recessed = prep || wet || practical || !social || fp.roomHeight < 2.5 || Math.min(room.width, room.depth) < 2.2
+        const columns = recessed ? Math.max(1, Math.min(2, Math.ceil(room.width / 4))) : 1
+        const rows = recessed ? Math.max(1, Math.min(2, Math.ceil(room.depth / 4))) : 1
+        let count = 0
+        for (let index = 0; index < columns * rows && !fixtureLimit(); index++) {
+          const x = room.x + (index % columns + .5) * room.width / columns
+          const z = room.z + (Math.floor(index / columns) + .5) * room.depth / rows
+          fp.lights.push({ id: entityId(), type: recessed ? 'ceiling_recessed' : 'ceiling_pendant',
+            x: !recessed && table ? table.x : x, z: !recessed && table ? table.z : z,
+            heightOffset: Math.max(.2, fp.roomHeight - (recessed ? .04 : .35)),
+            color: prep || wet || practical ? '#FFF1E2' : '#FFD9AF',
+            intensity: recessed ? columns * rows > 1 ? 1.65 : 2.45 : 2.2,
+            castShadow: !recessed && !!table && !fp.lights.some(light => light.castShadow), scale: 1 })
+          count++
+        }
+        changes.push(`Added ${count} ${recessed ? 'recessed' : 'pendant'} light(s) in ${room.label}.`)
       }
-      if (room.width >= 3.2 && room.depth >= 2.6 && !wet &&
+      if (social && room.width >= 3.2 && room.depth >= 2.6 && !wet &&
         !roomLights.some(light => light.type === 'wall_sconce' || light.type === 'shelf_strip')) {
         if (fixtureLimit()) {
           skip(`accent light in ${room.label}`, 'the floor entity or fixture limit was reached')
           continue
         }
-        if (fp.openings.some(opening => opening.roomId === room.id && opening.wall === 'north' &&
-          Math.abs(opening.position - room.width / 2) < opening.width / 2 + 0.25)) {
+        const wall = sides.find(side => {
+          const span = side === 'north' || side === 'south' ? room.width : room.depth
+          return !fp.openings.some(opening => opening.roomId === room.id && opening.wall === side &&
+            Math.abs(opening.position - span / 2) < opening.width / 2 + .25)
+        })
+        if (!wall) {
           skip(`accent light in ${room.label}`, 'an opening occupies the mounting position')
           continue
         }
-        fp.lights.push({ id: entityId(), type: 'wall_sconce', roomId: room.id, wall: 'north', position: room.width / 2,
+        const span = wall === 'north' || wall === 'south' ? room.width : room.depth
+        fp.lights.push({ id: entityId(), type: 'wall_sconce', roomId: room.id, wall, position: span / 2,
           facingInward: true, heightOffset: Math.min(1.62, fp.roomHeight - 0.2), color: '#FFD3A1',
           intensity: 1.15, castShadow: false, scale: 1 })
         changes.push(`Added warm accent lighting in ${room.label}.`)
@@ -256,6 +279,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
         face.z + face.nz * 0.2 > other.z && face.z + face.nz * 0.2 < other.z + other.depth)
     })
     if (fp.wallDecor.some(decor => decor.type === 'brand_sign')) skip('entry sign', 'an existing sign was preserved')
+    else if (profile.buildingType === 'residential') skip('entry sign', 'a commercial entry sign is outside the residential program')
     else if (!entry) skip('entry sign', 'no exterior doorway has enough mounting clearance')
     else if (availableSlots(groundFloor) <= 0) skip('entry sign', 'the floor entity limit was reached')
     else {

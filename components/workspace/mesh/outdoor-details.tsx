@@ -25,8 +25,8 @@ export function OutdoorDetails({ object, surfaceOffset }: { object: PlacedOutdoo
         case 'landscape_tile':
             return <Box at={[0, 0.01, 0]} size={[w, 0.025, d]}
                 color={color ?? (object.type === 'terrace' ? '#A78C6F' : '#78896B')} polygonOffsetUnits={surfaceOffset}>
-                {object.materialId ? <FloorMat mat={object.materialId as FloorMaterial} width={w} depth={d}
-                    polygonOffsetUnits={surfaceOffset} /> : null}
+                <FloorMat mat={(object.materialId ?? (object.type === 'terrace' ? 'pave-stone' : 'grass')) as FloorMaterial}
+                    width={w} depth={d} tint={color} polygonOffsetUnits={surfaceOffset} />
             </Box>
         case 'patio_set':
             return <>
@@ -44,6 +44,7 @@ export function OutdoorDetails({ object, surfaceOffset }: { object: PlacedOutdoo
         case 'planter':
             return <>
                 <Box at={[0, 0.21, 0]} size={[w, 0.42, d]} color={color ?? '#946B56'} />
+                <Box at={[0, .424, 0]} size={[w * .88, .012, d * .88]} color="#4D3C30" />
                 {[-1, 0, 1].map(i => <mesh key={i} position={[i * w / 5, 0.52 + (i === 0 ? 0.1 : 0), 0]}
                     scale={[w * 0.3, 0.24, d * 0.34]} castShadow>
                     <icosahedronGeometry args={[1, 1]} /><meshStandardMaterial color={i ? '#506849' : '#657B54'} roughness={1} />

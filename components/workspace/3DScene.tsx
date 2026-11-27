@@ -358,9 +358,11 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
 
             <fog attach="fog" args={[FOG_COLOR, 30, 90]} />
 
-            <Environment resolution={quality === 'high' ? 128 : 64} frames={1} background={false} environmentIntensity={designed ? 0.36 : 0.52}>
-                <Lightformer form="rect" color="#F2F6FF" intensity={1.75} position={[0, 6, 4]} scale={[10, 6, 1]} target={[0, 0, 0]} />
-                <Lightformer form="rect" color="#FFE7CC" intensity={0.9} position={[-5, 3, -4]} scale={[7, 5, 1]} target={[0, 0, 0]} />
+            <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
+                frames={1} background={false} environmentIntensity={designed ? (isNight ? .19 : .45) : .52}>
+                <Lightformer form="rect" color={sunEnabled && isNight ? '#93B1E5' : '#EDF4FF'}
+                    intensity={1.5} position={[0, 7, 1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
+                <Lightformer form="rect" color="#FFE7CC" intensity={.78} position={[-7, 2, -3]} scale={[4, 5, 1]} target={[0, 0, 0]} />
             </Environment>
             {designed && <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, 0.45)} />}
 
@@ -418,6 +420,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                         <FloorGeometry
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
+                            furnitureContactShadows={designed && quality !== 'performance'}
                             cfg={cfg}
                             exportRootRef={floor.id === activeFloorId ? exportRootRef : undefined}
                             inspection={displayMode}

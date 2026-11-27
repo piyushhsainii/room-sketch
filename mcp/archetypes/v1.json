@@ -147,14 +147,14 @@
         "required": [
           {
             "asset_id": "cafe_counter",
-            "x": 0.22,
+            "x": 0.25,
             "z": 0.15
           },
           {
             "asset_id": "cafe_espresso",
             "x": 0.2,
             "z": 0.15,
-            "height_offset": 0.95
+            "height_offset": 1.06
           }
         ],
         "optional": []
@@ -554,7 +554,7 @@
         "required": [
           {
             "asset_id": "bathtub",
-            "x": 0.23,
+            "x": 0.30,
             "z": 0.18
           },
           {

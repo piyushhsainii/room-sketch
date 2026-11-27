@@ -20,12 +20,12 @@ describe.each(archetypes)('$label archetype', archetype => {
     expect(rendered.images[0]?.mimeType).toBe('image/png');
     expect(verification.lighting).toMatchObject({ covered_zones: 1, total_zones: 1 });
     expect(preview.diagnostics.filter(issue => issue.severity === 'error')).toEqual([]);
+    expect(verification.issues.filter(issue => issue.severity === 'error')).toEqual([]);
     expect(source.projectFloorPlan.floors[0].state.rooms).toEqual([]);
     if (archetype.id === 'gaming-room') {
       expect(requirements.map(entry => entry.status)).toEqual(['placed', 'placed', 'placed', 'placed']);
       expect(preview.document.projectFloorPlan.styleProfile?.palette.accent).toBe(archetype.palette.accent);
       expect(verification.bare_surface_count).toBe(0);
-      expect(verification.issues.filter(issue => issue.severity === 'error')).toEqual([]);
     }
     expect({ requirements: requirements.map(({ item, status }) => ({ item, status })),
       bare_surfaces: verification.bare_surface_count, lighting: verification.lighting.covered_zones,

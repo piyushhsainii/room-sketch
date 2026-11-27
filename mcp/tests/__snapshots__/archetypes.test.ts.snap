@@ -3,16 +3,7 @@
 exports[`Bathroom archetype validates and keeps requirements visible on full materials false 1`] = `
 {
   "bare_surfaces": 0,
-  "layout": [
-    {
-      "rule": "out_of_bounds",
-      "severity": "warning",
-    },
-    {
-      "rule": "wall_intersection",
-      "severity": "error",
-    },
-  ],
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#2c6372",
@@ -27,16 +18,7 @@ exports[`Bathroom archetype validates and keeps requirements visible on full mat
 exports[`Bathroom archetype validates and keeps requirements visible on full materials true 1`] = `
 {
   "bare_surfaces": 0,
-  "layout": [
-    {
-      "rule": "out_of_bounds",
-      "severity": "warning",
-    },
-    {
-      "rule": "wall_intersection",
-      "severity": "error",
-    },
-  ],
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#2c6372",
@@ -81,16 +63,7 @@ exports[`Bedroom archetype validates and keeps requirements visible on full mate
 exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials false 1`] = `
 {
   "bare_surfaces": 0,
-  "layout": [
-    {
-      "rule": "collisions",
-      "severity": "error",
-    },
-    {
-      "rule": "wall_intersection",
-      "severity": "error",
-    },
-  ],
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#48796c",
@@ -105,16 +78,7 @@ exports[`Cafe and Restaurant archetype validates and keeps requirements visible 
 exports[`Cafe and Restaurant archetype validates and keeps requirements visible on full materials true 1`] = `
 {
   "bare_surfaces": 0,
-  "layout": [
-    {
-      "rule": "collisions",
-      "severity": "error",
-    },
-    {
-      "rule": "wall_intersection",
-      "severity": "error",
-    },
-  ],
+  "layout": [],
   "lighting": 1,
   "palette": {
     "accent": "#48796c",

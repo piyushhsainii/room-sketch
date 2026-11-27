@@ -164,7 +164,9 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
       depth: size.d * item.scale, rotation: round(item.rotation * 180 / Math.PI), material_id: item.materialId });
   }
   if (selected.has('stairs')) for (const item of fp.stairs) {
-    if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z });
+    if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z,
+      width: item.width, depth: item.depth, rotation: round(item.rotation * 180 / Math.PI),
+      rise: item.rise, destination_floor_id: item.toLevel, entity_hash: payloadHash(item) });
   }
   if (selected.has('wall_decor')) for (const item of fp.wallDecor) {
     all.push({ field: 'wall_decor', id: item.id, type: item.type, room_id: item.roomId, wall: item.wall, position: item.position });

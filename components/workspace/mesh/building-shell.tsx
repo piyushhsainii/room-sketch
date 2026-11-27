@@ -1,9 +1,11 @@
 import { WallMat } from '../objects/wallmat'
-import { Shape } from 'three'
+import { Path, Shape } from 'three'
+import { useMemo } from 'react'
 import type { Floor, RoofConfig } from '../lib/floor-data'
 import type { EditorOpening, EditorRoom } from '../lib/constants'
 import { facadePoint } from '../lib/outdoor-anchors'
 import { sharedWallRuns } from './inspection-wall'
+import type { Point } from '../lib/stairs-constants'
 
 export function BuildingRoof({ roof, floor, elevation }: { roof: RoofConfig; floor: Floor; elevation: number }) {
     if (roof.type !== 'flat' || !roof.visible) return null
@@ -53,14 +55,37 @@ export function BuildingRoof({ roof, floor, elevation }: { roof: RoofConfig; flo
     </group>
 }
 
-export function RoomTrim({ room, height, openings, baseboard, ceiling, neighbors }: {
+export function RoomTrim({ room, height, openings, baseboard, ceiling, neighbors, ceilingCutouts }: {
     room: EditorRoom; height: number; openings: EditorOpening[]; baseboard?: string; ceiling?: string; neighbors: EditorRoom[]
+    ceilingCutouts?: Point[][]
 }) {
+    const ceilingShape = useMemo(() => {
+        if (!ceiling) return
+        const cutouts = ceilingCutouts?.filter(points => points.every(p =>
+            p.x > room.x + 1e-6 && p.x < room.x + room.width - 1e-6 &&
+            p.z > room.z + 1e-6 && p.z < room.z + room.depth - 1e-6))
+        if (!cutouts?.length) return
+        const w = room.width / 2, d = room.depth / 2
+        const shape = new Shape()
+        shape.moveTo(-w, -d)
+        shape.lineTo(w, -d)
+        shape.lineTo(w, d)
+        shape.lineTo(-w, d)
+        shape.closePath()
+        for (const points of cutouts) {
+            const hole = new Path()
+            hole.moveTo(points[0].x - room.x - w, points[0].z - room.z - d)
+            for (const point of points.slice(1)) hole.lineTo(point.x - room.x - w, point.z - room.z - d)
+            hole.closePath()
+            shape.holes.push(hole)
+        }
+        return shape
+    }, [room, ceiling, ceilingCutouts])
     if ((room.wallType ?? 'solid') !== 'solid' || (!baseboard && !ceiling)) return null
     const thickness = room.wallThickness ?? 0.15
     return <>
         {ceiling && <mesh position={[room.x + room.width / 2, height - 0.012, room.z + room.depth / 2]} rotation={[Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[room.width, room.depth]} />
+            {ceilingShape ? <shapeGeometry args={[ceilingShape]} /> : <planeGeometry args={[room.width, room.depth]} />}
             <meshStandardMaterial color={ceiling} roughness={0.95} />
         </mesh>}
         {baseboard && room.width >= 0.4 && room.depth >= 0.4 && (['north', 'south'] as const).flatMap(side => {

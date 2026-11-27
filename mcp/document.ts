@@ -20,6 +20,7 @@ import { McpToolError } from './errors';
 import { payloadHash } from './payload-hash';
 import { operationsSchema, type Operation } from './schemas';
 import { repairWorkspaceSurface } from './workspace-review';
+import { stairCutoutFootprint, type PlacedStairs } from '@/components/workspace/lib/stairs-constants';
 
 export type DesignDocument = { revision: string | null; projectFloorPlan: ProjectFloorPlan; sceneConfig: SceneConfig };
 export type Diagnostic = { severity: 'error' | 'warning'; code: string; floor_id: string; entity_id: string; message: string };
@@ -143,6 +144,33 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const id = issueId(operation.ref);
         fp.rooms.push({ id, label: operation.label, x: operation.x, z: operation.z, width: operation.width, depth: operation.depth });
         changes.push(`Added room ${operation.label}`); break;
+      }
+      case 'add_stair': {
+        const destination = document.projectFloorPlan.floors.find(item => item.id === resolve(operation.destination_floor_id));
+        if (!destination || destination.elevation <= floor.elevation)
+          throw new McpToolError('invalid_geometry', 'The stair destination must be a higher floor in this project.');
+        const { x, z, width, depth } = operation;
+        const rise = destination.elevation - floor.elevation;
+        const steps = operation.steps ?? Math.max(3, Math.ceil(rise / .185));
+        if (steps > 48 || rise / steps > .20 || rise / steps < .10 || depth / steps < .22)
+          throw new McpToolError('invalid_geometry', 'The run and step count must allow 0.10–0.20 m risers and at least 0.22 m of tread depth.');
+        const rotation = operation.rotation * Math.PI / 180;
+        const stair: PlacedStairs = { id: issueId(operation.ref), type: 'stairs-straight', x, z, width, depth, rotation,
+          rise, steps, fromLevel: floor.id, toLevel: destination.id, openingMode: 'destination', autoCutout: true, openingOffset: 0 };
+        const start = { x: x + width / 2 - Math.sin(rotation) * (depth / 2 + .2),
+          z: z + depth / 2 - Math.cos(rotation) * (depth / 2 + .2) };
+        const arrival = { x: x + width / 2 + Math.sin(rotation) * (depth / 2 + .2),
+          z: z + depth / 2 + Math.cos(rotation) * (depth / 2 + .2) };
+        const lower = zones(fp), upper = zones(destination.state);
+        const inside = (point: { x: number; z: number }, rooms: ReturnType<typeof zones>) =>
+          rooms.some(room => pointInPolygon(point, room.polygon));
+        const cutout = stairCutoutFootprint(stair);
+        if (![start, ...cutout].every(point => inside(point, lower)) || !inside(arrival, upper) ||
+          !inside({ x: x + width / 2, z: z + depth / 2 }, upper))
+          throw new McpToolError('invalid_geometry', 'Keep the flight and approach inside the source floor and end at a landing next to a destination slab.');
+        fp.stairs.push(stair);
+        changes.push(`Connected ${floor.label} to ${destination.label} with a straight stair and destination cutout.`);
+        break;
       }
       case 'update_room': {
         const room = roomById(operation.id);
@@ -362,7 +390,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'remove_entity': {
         const id = resolve(operation.id);
         const items = { room: fp.rooms, opening: fp.openings, furniture: fp.furniture,
-          light: fp.lights, outdoor: fp.outdoorObjects, wall_decor: fp.wallDecor }[operation.kind];
+          light: fp.lights, outdoor: fp.outdoorObjects, wall_decor: fp.wallDecor, stair: fp.stairs }[operation.kind];
         const index = items.findIndex(item => item.id === id);
         if (index < 0) throw new McpToolError('not_found', `${operation.kind} not found.`);
         guardEntity(items[index], operation.expected_hash);
@@ -382,7 +410,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
   }
   for (const floor of document.projectFloorPlan.floors) {
     const fp = floor.state;
-    if (fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length + fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length > 2000)
+    if (fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length + fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length + fp.stairs.length > 2000)
       throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
   }
   const diagnostics = validateDocument(document);

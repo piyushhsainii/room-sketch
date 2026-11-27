@@ -2,6 +2,8 @@ import { applyOperations, emptyDocument } from '../document';
 import { payloadHash } from '../payload-hash';
 import { stageDesignPreview } from '../stage-preview';
 import { reviewWorkspace } from '../workspace-review';
+import { getStairConnections, withStairOpenings } from '@/components/workspace/lib/stair-connections';
+import { parseDocument } from '../document-schema';
 
 function estate(angle = 0) {
   const source = emptyDocument();
@@ -44,4 +46,20 @@ test('review measures rotated overlaps and leaves unsupported repairs for manual
   expect(finding?.repair).toBeUndefined();
   expect(() => applyOperations(project.document, [{ op: 'repair_outdoor_surface', floor_id, id: refs.lawn }]))
     .toThrow('cannot be safely split');
+});
+
+test('add_stair creates a persisted destination connection and derived slab opening', () => {
+  const { project, floor_id, refs } = estate();
+  const operation = { op: 'add_stair', floor_id, ref: 'steps', destination_floor_id: refs.upper,
+    x: 1, z: .35, width: 1, depth: 3.3, rotation: 0 } as const;
+  const result = stageDesignPreview(project, [operation], true).preview;
+  const document = parseDocument(JSON.parse(JSON.stringify(result.document)));
+  const [lower, upper] = document.projectFloorPlan.floors;
+  const connections = getStairConnections([lower, upper]);
+  expect(connections[0].stair).toMatchObject({ id: result.refs.steps, rise: 2.7, steps: 15, autoCutout: true, openingOffset: 0 });
+  expect(withStairOpenings(upper.state, connections, upper.id).closedShapes).toEqual([
+    expect.objectContaining({ cutout: { enabled: true } }),
+  ]);
+  expect(reviewWorkspace(document).findings.some(item => item.code === 'missing_floor_connection')).toBe(false);
+  expect(() => applyOperations(project.document, [{ ...operation, depth: 2 }])).toThrow('tread depth');
 });

@@ -13,6 +13,7 @@ import type { RefObject } from "react"
 import { LightsLayer } from "./lib/lights/LightsLayer"
 import { FurnitureRenderer } from "./FurnitureRenderer"
 import { CutoutGuard3D } from "./objects/CutoutGuard"
+import type { Point } from "./lib/stairs-constants"
 
 type FloorGeometryProps = {
     fp: FloorPlanState
@@ -26,11 +27,13 @@ type FloorGeometryProps = {
     inspection?: InspectionMode
     selectedId?: string | null
     outdoorGuide?: ReturnType<typeof previewOutdoorAnchor>
+    stairCeilingCutouts?: Point[][]
 }
 
 function FloorGeometryImpl({
     fp, cfg, exportRootRef,
-    opacity, overlappingIds, shadowEligibleIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', selectedId, outdoorGuide
+    opacity, overlappingIds, shadowEligibleIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', selectedId, outdoorGuide,
+    stairCeilingCutouts
 }: FloorGeometryProps) {
     const transparent = opacity < 1
     const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
@@ -69,7 +72,8 @@ function FloorGeometryImpl({
                             cutouts={roomCutouts}
                         />
                         {inspection === 'solid' && <RoomTrim room={room} height={fp.roomHeight} openings={openings}
-                            baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms} />}
+                            baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms}
+                            ceilingCutouts={stairCeilingCutouts} />}
                         </group>
                     )
                 })}

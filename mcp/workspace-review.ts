@@ -134,7 +134,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
     if (!reachable.has(floor.id) && zones(fp).length) {
       add({ code: 'missing_floor_connection', severity: 'blocking', floor_id: floor.id, entity_ids: [],
         message: floor.label + ' has rooms but no stair route from the lowest level.',
-        suggestion: 'Connect the levels with a stair and confirm the destination opening and landing in the editor.' });
+        suggestion: 'Use add_stair to connect the levels. Confirm the destination cutout, landing and clear approach in the editor.' });
     }
     for (const { object, hits, pieces } of surfaceReview(floor)) {
       for (const { room, area } of hits) {

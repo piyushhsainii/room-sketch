@@ -55,6 +55,12 @@ const operations = [
   z.object({ op: z.literal('add_wall_opening'), floor_id: id, wall_id: id, edge_index: z.number().int().min(0).max(100).default(0),
     ref: id, type: z.enum(['door', 'window']), position: coordinate, width: length, height: length, sill_height: elevation.default(0) }).strict(),
   z.object({ op: z.literal('add_room'), floor_id: id, ref: id, label, ...roomFields }).strict(),
+  z.object({ op: z.literal('add_stair'), floor_id: id, destination_floor_id: id, ref: id,
+    x: coordinate.describe('X of the unrotated footprint corner.'), z: coordinate.describe('Z of the unrotated footprint corner.'),
+    width: length.min(.8).max(4), depth: length.max(16),
+    rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).default(0)
+      .describe('Heading uphill in degrees, measured from +Z toward +X around the centre.'),
+    steps: z.number().int().min(3).max(48).optional() }).strict(),
   z.object({ op: z.literal('update_room'), floor_id: id, id, expected_hash: entityHash,
     label: label.optional(), x: coordinate.optional(), z: coordinate.optional(),
     width: length.optional(), depth: length.optional(), carry_contents: z.boolean().optional() }).strict(),
@@ -104,7 +110,7 @@ const operations = [
   z.object({ op: z.literal('set_brand_theme'), floor_id: id, room_id: id,
     primary: color, secondary: color, accent: color }).strict(),
   z.object({ op: z.literal('remove_entity'), floor_id: id, id, expected_hash: entityHash,
-    kind: z.enum(['room', 'opening', 'furniture', 'light', 'outdoor', 'wall_decor']) }).strict(),
+    kind: z.enum(['room', 'opening', 'furniture', 'light', 'outdoor', 'wall_decor', 'stair']) }).strict(),
   z.object({ op: z.literal('add_floor'), ref: id, label,
     height: z.number().finite().min(2).max(10).default(2.7) }).strict(),
 ] as const;

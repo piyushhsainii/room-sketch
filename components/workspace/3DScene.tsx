@@ -25,6 +25,7 @@ import { DesignedWindowFrames } from './objects/window-variant3d'
 import { InteractiveScene, INTERACTION_GUIDE_LAYER } from "./InteractiveScene"
 import { getPreviewFloors } from "./lib/floor-view"
 import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
+import { stairCutoutFootprint } from "./lib/stairs-constants"
 import { StairsMesh } from "./mesh/stairsMesh"
 import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
 
@@ -118,6 +119,16 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const floorY = (floor: Floor) => floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
     const highestFloor = floors.reduce<Floor | undefined>((highest, floor) => !highest || floor.elevation > highest.elevation ? floor : highest, undefined)
     const stairConnections = useMemo(() => getStairConnections(floors.map(floor => floor.id === activeFloorId ? { ...floor, state: activeFp } : floor)), [floors, activeFloorId, activeFp])
+    const stairCeilingCutouts = useMemo(() => {
+        const cutouts = new Map<string, ReturnType<typeof stairCutoutFootprint>[]>()
+        for (const { source, stair } of stairConnections) {
+            if (stair.autoCutout === false || stair.openingMode === 'none') continue
+            const existing = cutouts.get(source.id) ?? []
+            existing.push(stairCutoutFootprint(stair))
+            cutouts.set(source.id, existing)
+        }
+        return cutouts
+    }, [stairConnections])
     const previewStates = useMemo(() => new Map(floorsToRender.map(floor => [floor.id,
         withStairOpenings(floor.id === activeFloorId ? activeFp : floor.state, stairConnections, floor.id)])), [floorsToRender, activeFloorId, activeFp, stairConnections])
     const incomingStairs = stairConnections.filter(connection => displayMode === 'solid' && connection.destination.id === activeFloorId &&
@@ -406,6 +417,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]}>
                         <FloorGeometry
                             fp={previewStates.get(floor.id)!}
+                            stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
                             cfg={cfg}
                             exportRootRef={floor.id === activeFloorId ? exportRootRef : undefined}
                             inspection={displayMode}

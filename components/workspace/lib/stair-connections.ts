@@ -8,6 +8,7 @@ export type StairConnection = { source: Floor; destination: Floor; stair: Placed
 export function getStairConnections(floors: Floor[]): StairConnection[] {
     const ordered = [...floors].sort((a, b) => a.elevation - b.elevation)
     return ordered.flatMap((source, index) => (source.state.stairs ?? []).flatMap(stair => {
+        if (!stair || typeof stair.id !== 'string') return []
         const destination = stair.toLevel
             ? ordered.find(floor => floor.id === stair.toLevel)
             : ordered[index + 1]

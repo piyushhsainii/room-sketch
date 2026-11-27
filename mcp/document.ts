@@ -19,6 +19,7 @@ import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
 import { McpToolError } from './errors';
 import { payloadHash } from './payload-hash';
 import { operationsSchema, type Operation } from './schemas';
+import { repairWorkspaceSurface } from './workspace-review';
 
 export type DesignDocument = { revision: string | null; projectFloorPlan: ProjectFloorPlan; sceneConfig: SceneConfig };
 export type Diagnostic = { severity: 'error' | 'warning'; code: string; floor_id: string; entity_id: string; message: string };
@@ -134,6 +135,10 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       continue;
     }
     switch (operation.op) {
+      case 'repair_outdoor_surface': {
+        changes.push(repairWorkspaceSurface(floor, resolve(operation.id)));
+        break;
+      }
       case 'add_room': {
         const id = issueId(operation.ref);
         fp.rooms.push({ id, label: operation.label, x: operation.x, z: operation.z, width: operation.width, depth: operation.depth });

@@ -90,6 +90,8 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 | `search_catalog` | Supported IDs, dimensions, material domains, fixture anchors, and suitability hints |
 | `generate_furniture_glb` | Standalone GLB from a configurable preset or shape assembly |
 | `preview_changes` | Validate proposed edits without saving; IDs are provisional |
+| `review_workspace` | Review saved scene data for blocking geometry issues and get suggested repairs |
+| `preview_workspace_repairs` | Stage safe outdoor surface trims and get operations and a receipt for apply |
 | `apply_changes` | Atomic commit with `base_revision` and retry-safe `request_id` |
 | `validate_project` | Geometry errors and placement/layout warnings |
 | `get_preview` | Schematic SVG text bound to the saved revision and requested floor |

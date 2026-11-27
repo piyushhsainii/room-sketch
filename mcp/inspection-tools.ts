@@ -5,6 +5,7 @@ import { toolFailure, toolResult } from './tool-response';
 import { checkLayout, getRoomSummary, getScene, LAYOUT_RULES, SCENE_FIELDS } from './scene-inspection';
 import { projectIdSchema } from './schemas';
 import { planError } from './service';
+import { reviewWorkspace } from './workspace-review';
 
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const floor = z.string().min(1).max(200).optional().describe('Floor ID from get_project. Omit to inspect every floor.');
@@ -20,6 +21,10 @@ export function inspectionToolsEnabled(flag = process.env.MCP_SCENE_INSPECTION, 
 export function registerInspectionTools(server: McpServer, service: {
   get(projectId: string): Promise<{ document: DesignDocument }>;
 }) {
+  server.registerTool('review_workspace', {
+    description: 'Review a saved workspace for readiness. Returns blocking findings, measured evidence, suggestions, and previewable repair operations where available.',
+    inputSchema: { project_id: projectIdSchema, floor }, annotations,
+  }, safe(async ({ project_id, ...options }) => reviewWorkspace((await service.get(project_id)).document, options)));
   if (!inspectionToolsEnabled()) return;
   server.registerTool('get_scene', {
     description: 'Read compact positions, sizes, and finishes from a saved project. Use fields to select entity families and pass next_cursor to continue reading the same revision.',

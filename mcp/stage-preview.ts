@@ -9,7 +9,9 @@ export function stageDesignPreview(project: { name: string; document: DesignDocu
   options: { designBrief?: z.infer<typeof designBriefSchema>; requestText?: string } = {}) {
   return withEntityIds(payloadHash({ project, operations, fullMaterials, options }), () => {
     const preview = applyOperations(project.document, operations, fullMaterials);
-    const completion = completeBatchDesign(preview.document, operations, fullMaterials,
+    const repairOnly = !options.designBrief && !options.requestText && operations.length > 0 &&
+      operations.every(operation => operation.op === 'repair_outdoor_surface');
+    const completion = repairOnly ? undefined : completeBatchDesign(preview.document, operations, fullMaterials,
       { name: project.name, requestText: options.requestText, brief: options.designBrief });
     return { preview, completion };
   });

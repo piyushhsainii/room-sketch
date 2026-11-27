@@ -83,6 +83,7 @@ const operations = [
     x: coordinate, z: coordinate, rotation: rotation.default(0), width: length.optional(), depth: length.optional(), color: color.optional(),
     tilt: z.number().min(-30).max(30).optional().describe('Umbrella canopy tilt in degrees.'),
     anchor: outdoorAnchorSchema.optional().describe('Use a same-floor entity ID or an earlier batch ref as targetId.') }).strict(),
+  z.object({ op: z.literal('repair_outdoor_surface'), floor_id: id, id }).strict(),
   z.object({ op: z.literal('add_light'), floor_id: id, ref: id,
     type: z.enum(Object.keys(LIGHT_FIXTURE_DEFAULTS) as LightFixtureType[]).exclude(['string_lights']),
     anchor: z.discriminatedUnion('kind', [

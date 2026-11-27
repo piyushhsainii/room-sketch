@@ -8,13 +8,15 @@ import { emptyDocument, type DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { parseDocument } from './document-schema';
 import type { inspectRequirements } from './design-requirements';
+import type { reviewWorkspace } from './workspace-review';
 import type { ProjectRevision, RevisionSource } from '@/lib/workspace/revision-types';
 import { combineRevisionSummaries, historyEnabled, revisionKey } from './revisions';
 import { payloadHash } from './payload-hash';
 export { payloadHash } from './payload-hash';
 
 export type WriteResult = { proposal_hash?: string; project_id: string; revision: string; refs?: Record<string, string>; changes?: string[]; diagnostics?: unknown[];
-  requirements?: ReturnType<typeof inspectRequirements>; rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
+  requirements?: ReturnType<typeof inspectRequirements>; workspace_review?: ReturnType<typeof reviewWorkspace>;
+  rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
 
 export class ProjectService {
   private db = adminClient();

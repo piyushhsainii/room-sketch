@@ -32,12 +32,12 @@ export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
                     toneMapping: ACESFilmicToneMapping,
                     toneMappingExposure: sceneProps.designed ? 1.04 : 0.84,
                     alpha: false,
-                    powerPreference: 'low-power',
+                    powerPreference: sceneProps.walkMode ? 'high-performance' : 'low-power',
                     stencil: true,
                     depth: true,
                     preserveDrawingBuffer: true
                 }}
-                dpr={quality === 'performance' ? 1 : quality === 'high' ? [1, 2] : [1, 1.5]}
+                dpr={quality === 'performance' || (sceneProps.walkMode && quality === 'balanced') ? 1 : quality === 'high' ? [1, 2] : [1, 1.5]}
                 camera={{
                     position: [
                         height * 3,

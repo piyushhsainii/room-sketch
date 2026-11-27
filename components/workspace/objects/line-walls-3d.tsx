@@ -478,7 +478,7 @@ function LineWalls3DImpl({
                                         ]}
                                         castShadow
                                         receiveShadow
-                                        userData={{ workspaceId: seg.id }} {...handlers}
+                                        userData={{ workspaceId: seg.id, walkBlocker: true }} {...handlers}
                                     >
                                         <boxGeometry
                                             args={[
@@ -620,7 +620,7 @@ function LineWalls3DImpl({
                                             ]}
                                             castShadow
                                             receiveShadow
-                                            userData={{ workspaceId: seg.id }} {...handlers}
+                                            userData={{ workspaceId: seg.id, walkBlocker: true }} {...handlers}
                                         >
                                             <boxGeometry
                                                 args={[
@@ -787,7 +787,7 @@ function LineWalls3DImpl({
                                                 rotation={[0, -angle, 0]}
                                                 castShadow
                                                 receiveShadow
-                                                userData={{ workspaceId: seg.id }} {...handlers}
+                                                userData={{ workspaceId: seg.id, walkBlocker: true }} {...handlers}
                                             >
                                                 <boxGeometry args={[op.width, effHeaderH, segT]} />
                                                 <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
@@ -812,7 +812,7 @@ function LineWalls3DImpl({
                                             rotation={[0, -angle, 0]}
                                             castShadow
                                             receiveShadow
-                                            userData={{ workspaceId: seg.id }} {...handlers}
+                                            userData={{ workspaceId: seg.id, walkBlocker: true }} {...handlers}
                                         >
                                             <boxGeometry args={[op.width, openingBottom, segT]} />
                                             <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />

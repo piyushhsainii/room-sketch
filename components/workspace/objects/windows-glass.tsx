@@ -16,7 +16,7 @@ export function WindowGlass({
 }) {
     const finish = useContext(WindowGlazing)
     return (
-        <mesh>
+        <mesh userData={{ walkBlocker: true }}>
             <planeGeometry args={[width, height]} />
             {glassMat(itemOpacity, finish)}
         </mesh>

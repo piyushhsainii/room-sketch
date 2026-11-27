@@ -129,10 +129,30 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         }
         return cutouts
     }, [stairConnections])
-    const previewStates = useMemo(() => new Map(floorsToRender.map(floor => [floor.id,
-        withStairOpenings(floor.id === activeFloorId ? activeFp : floor.state, stairConnections, floor.id)])), [floorsToRender, activeFloorId, activeFp, stairConnections])
+    const previewStates = useMemo(() => new Map(floorsToRender.map(floor => {
+        const state = withStairOpenings(floor.id === activeFloorId ? activeFp : floor.state, stairConnections, floor.id)
+        const openings = walkMode ? state.openings.map(opening => opening.type === 'door' ? { ...opening, isOpen: true } : opening) : state.openings
+        return [floor.id, walkMode ? { ...state, openings } : state] as const
+    })), [floorsToRender, activeFloorId, activeFp, stairConnections, walkMode])
     const incomingStairs = stairConnections.filter(connection => displayMode === 'solid' && connection.destination.id === activeFloorId &&
         !floorsToRender.some(floor => floor.id === connection.source.id))
+
+    useEffect(() => {
+        if (!walkMode || quality === 'performance') return
+        const before = gl.shadowMap.autoUpdate
+        // Doors animate open at entry. Keep the shadow pass live until that transition settles.
+        const timer = window.setTimeout(() => {
+            gl.shadowMap.autoUpdate = false
+            gl.shadowMap.needsUpdate = true
+            invalidate()
+        }, 850)
+        return () => {
+            window.clearTimeout(timer)
+            gl.shadowMap.autoUpdate = before
+            gl.shadowMap.needsUpdate = true
+            invalidate()
+        }
+    }, [walkMode, quality, previewStates, cfg, gl, invalidate])
 
     useImperativeHandle(ref, () => ({
         flyTo: (view: CameraView) => {

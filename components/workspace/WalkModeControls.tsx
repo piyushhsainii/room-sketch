@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react"
 import * as THREE from "three"
 import { deriveClosedPolygons, getFloorContentBounds } from "@/lib/helpers"
 import type { FloorPlanState } from "./lib/constants"
+import { createWalkCollision } from "./lib/walk-collision"
 
 const EYE_HEIGHT = 1.6
 const STEP_UP = 0.42
@@ -53,7 +54,7 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
     const spawn = useMemo(() => walkSpawn(fp), [fp])
     const keys = useRef(new Set<string>())
     const foot = useRef(0)
-    const surfaceCache = useRef<THREE.Object3D[] | null>(null)
+    const surfaceCache = useRef<{ floors: THREE.Object3D[]; walls: THREE.Object3D[] } | null>(null)
     const scratch = useMemo(() => ({
         direction: new THREE.Vector3(),
         forward: new THREE.Vector3(),
@@ -64,6 +65,8 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
         ray: new THREE.Raycaster(undefined, undefined, 0, 0.95),
         hits: [] as THREE.Intersection[],
         look: new THREE.Euler(0, 0, 0, "YXZ"),
+        lookDelta: new THREE.Vector2(),
+        collide: createWalkCollision(),
     }), [])
 
     useEffect(() => {
@@ -128,11 +131,8 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
             if (document.pointerLockElement === canvas) rotateLook(event.movementX, event.movementY)
         }
         const rotateLook = (dx: number, dy: number) => {
-            scratch.look.setFromQuaternion(camera.quaternion, "YXZ")
-            scratch.look.y -= dx * 0.004
-            scratch.look.x = THREE.MathUtils.clamp(scratch.look.x - dy * 0.004, -1.5, 1.5)
-            camera.quaternion.setFromEuler(scratch.look)
-            if (pose?.current) pose.current.heading = -THREE.MathUtils.radToDeg(scratch.look.y)
+            scratch.lookDelta.x += dx
+            scratch.lookDelta.y += dy
             invalidate()
         }
         const stopLook = (event: PointerEvent) => {
@@ -188,12 +188,26 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
     }, [camera, gl, invalidate, pose, onExit, scratch])
 
     useFrame((_, delta) => {
-        if (!keys.current.size) return
-        const { direction, forward, right, up, down, origin, ray, hits } = scratch
+        const { direction, forward, right, up, down, origin, ray, hits, look, lookDelta, collide } = scratch
+        if (lookDelta.lengthSq()) {
+            look.setFromQuaternion(camera.quaternion, "YXZ")
+            look.y -= lookDelta.x * .004
+            look.x = THREE.MathUtils.clamp(look.x - lookDelta.y * .004, -1.5, 1.5)
+            camera.quaternion.setFromEuler(look)
+            if (pose?.current) pose.current.heading = -THREE.MathUtils.radToDeg(look.y)
+            lookDelta.set(0, 0)
+        }
+        if (!keys.current.size) {
+            camera.position.y = THREE.MathUtils.damp(camera.position.y, foot.current + EYE_HEIGHT, 16, delta)
+            return
+        }
         if (!surfaceCache.current) {
-            const surfaces: THREE.Object3D[] = []
-            scene.traverseVisible(object => { if (object.userData.walkSurface) surfaces.push(object) })
-            surfaceCache.current = surfaces.length ? surfaces : null
+            const floors: THREE.Object3D[] = [], walls: THREE.Object3D[] = []
+            scene.traverseVisible(object => {
+                if (object.userData.walkSurface) floors.push(object)
+                if (object instanceof THREE.Mesh && object.userData.walkBlocker) walls.push(object)
+            })
+            surfaceCache.current = { floors, walls }
         }
         const pressed = keys.current
         camera.getWorldDirection(forward)
@@ -207,12 +221,13 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
         if (pressed.has("KeyD") || pressed.has("ArrowRight")) direction.add(right)
         if (!direction.lengthSq()) return
         direction.normalize()
-        camera.position.addScaledVector(direction, speed * Math.min(delta, 0.05))
-        if (surfaceCache.current) {
+        const distance = speed * Math.min(delta, .1)
+        collide(camera.position, foot.current, direction.x * distance, direction.z * distance, surfaceCache.current.walls)
+        if (surfaceCache.current.floors.length) {
             origin.set(camera.position.x, foot.current + STEP_UP, camera.position.z)
             ray.set(origin, down)
             hits.length = 0
-            ray.intersectObjects(surfaceCache.current, false, hits)
+            ray.intersectObjects(surfaceCache.current.floors, false, hits)
             if (hits.length) foot.current = hits[0].point.y
         }
         camera.position.y = THREE.MathUtils.damp(camera.position.y, foot.current + EYE_HEIGHT, 16, delta)

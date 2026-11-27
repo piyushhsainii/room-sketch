@@ -302,7 +302,7 @@ function Room3D({
                 } : {}
                 if (wallOpenings.length === 0) {
                     return (
-                        <mesh key={wall.name} position={wPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                        <mesh key={wall.name} position={wPos} castShadow receiveShadow userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
                             <boxGeometry args={wallSize(wall.axis)} />
                             <WallFaceMaterials
                                 wallName={wall.name}
@@ -339,7 +339,7 @@ function Room3D({
                             : [wPos[0], H / 2, room.z + segMid]
 
                         panels.push(
-                            <mesh key={`l${i}`} position={pos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                            <mesh key={`l${i}`} position={pos} castShadow receiveShadow userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
                                 <boxGeometry args={size} />
                                 <WallFaceMaterials
                                     wallName={wall.name}
@@ -403,7 +403,7 @@ function Room3D({
                                 const hSize: [number, number, number] = wall.axis === 'x' ? [op.width, effHeaderH, T] : [T, effHeaderH, op.width]
 
                                 panels.push(
-                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow receiveShadow userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
                                         <boxGeometry args={hSize} />
                                         <WallFaceMaterials
                                             wallName={wall.name}
@@ -430,7 +430,7 @@ function Room3D({
                             const sPos: [number, number, number] = wall.axis === 'x' ? [room.x + opMid, op.sillHeight / 2, wPos[2]] : [wPos[0], op.sillHeight / 2, room.z + opMid]
                             const sSize: [number, number, number] = wall.axis === 'x' ? [op.width, op.sillHeight, T] : [T, op.sillHeight, op.width]
                             panels.push(
-                                <mesh key={`s${i}`} position={sPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                                <mesh key={`s${i}`} position={sPos} castShadow receiveShadow userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
                                     <boxGeometry args={sSize} />
                                     <WallFaceMaterials
                                         wallName={wall.name}

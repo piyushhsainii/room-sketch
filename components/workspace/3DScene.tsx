@@ -42,6 +42,8 @@ export type Scene3DHandle = {
     frameInspection: (preset: 'preset-top' | 'preset-iso') => void
     getCurrentView: () => { position: [number, number, number]; target: [number, number, number] } | null
     captureSnapshot: (view?: CameraView) => Promise<Blob | null>
+    reviewAssets: () => { pending: number; fallbacks: { asset: string; kind: string }[] }
+    renderReview: (view: CameraView) => string
 }
 
 type Scene3DProps = {
@@ -200,6 +202,31 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 position: controls.object.position.toArray() as [number, number, number],
                 target: controls.target.toArray() as [number, number, number],
             }
+        },
+        reviewAssets: () => {
+            let pending = 0
+            const fallbacks = new Map<string, { asset: string; kind: string }>()
+            const report = (evidence?: { asset: string; kind: string }) => {
+                if (!evidence) return
+                if (evidence.kind === 'loading') pending++
+                else if (fallbacks.size < 48) fallbacks.set(JSON.stringify(evidence), evidence)
+            }
+            scene.traverseVisible(object => {
+                report(object.userData.reviewAsset)
+                if (object instanceof THREE.Mesh) {
+                    const materials = Array.isArray(object.material) ? object.material : [object.material]
+                    for (const material of materials) report(material.userData.reviewAsset)
+                }
+            })
+            return { pending, fallbacks: [...fallbacks.values()] }
+        },
+        renderReview: view => {
+            const shot = camera.clone()
+            shot.position.set(...view.position)
+            shot.lookAt(new THREE.Vector3(...view.target))
+            shot.layers.disable(INTERACTION_GUIDE_LAYER)
+            gl.render(scene, shot)
+            return gl.domElement.toDataURL('image/jpeg', .82)
         },
         captureSnapshot: async (view?: CameraView): Promise<Blob | null> => {
             const canvasEl = gl.domElement

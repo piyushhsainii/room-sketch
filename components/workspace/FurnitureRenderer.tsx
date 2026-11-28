@@ -30,8 +30,8 @@ export function FurnitureRenderer(props: {
     return (
         <>
         {(!def || f.forceProcedural) ? fallback :
-        <GLTFErrorBoundary key={f.type} fallback={fallback}>
-            <Suspense fallback={fallback}>
+        <GLTFErrorBoundary key={f.type} fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'model_fallback' } }}>{fallback}</group>}>
+            <Suspense fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'loading' } }}>{fallback}</group>}>
                 <GLTFFurnitureMesh {...props} def={def} />
             </Suspense>
         </GLTFErrorBoundary>

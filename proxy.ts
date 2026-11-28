@@ -23,6 +23,11 @@ export async function proxy(request: NextRequest) {
   // MCP authenticates every request with its own revocable bearer credential.
   // Cookie refresh must not redirect or gate native MCP clients.
   const path = request.nextUrl.pathname;
+  if (path === "/internal/workspace-review") {
+    return process.env.MCP_WEBGL_REVIEW === "true"
+      ? NextResponse.next({ request })
+      : new NextResponse(null, { status: 404 });
+  }
   if (path === "/api/internal/mcp-export-worker" || path === "/api/mcp" || path.startsWith("/.well-known/oauth-") ||
       /^\/api\/(?:mcp\/)?oauth\/(?:register|token|revoke)$/.test(path) || path === "/api/oauth/authorize") {
     return NextResponse.next({ request });

@@ -8,6 +8,7 @@ export const DESIGN_GUIDANCE = {
     'Check daylight, sightlines, glare, paths and object overlaps in the preview. Treat the schematic as a layout check and the fixture intensities as visual values, not measured illuminance or code compliance.',
     'Read workspace_review with every preview. Resolve blocking findings, use suggested operations where they fit the brief, and preview again. For a saved workspace, review_workspace explains findings and preview_workspace_repairs stages deterministic surface repairs.',
     'Use auto_repair for a draft that may need deterministic site trims. Keep the same setting when applying the signed preview. Use require_ready on final handoff and include the explicit requirements the handoff must satisfy.',
+    'If editor_review_render is available, use render_editor_review on the same draft and check the proposal hash, images and asset fallbacks. Use cutaway, exterior and eye-level views for handoffs.',
   ],
   objects: [
     'Focused work: pair work surfaces with task chairs and reachable storage. Keep monitors near side light, away from direct glare. Use dividers for visual privacy while preserving routes.',

@@ -88,7 +88,7 @@ function ProceduralFloorMat({
 function RealTextureFloorMat({
     width, depth, def, opacity = 1, transparent = false, polygonOffsetUnits = 0, tint,
 }: { width: number; depth: number; def: MaterialDef; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number; tint?: string }) {
-    const { textures } = useTextureMaterialProps({
+    const { textures, status } = useTextureMaterialProps({
         map: def.textureUrl,
         normalMap: def.normalMapUrl,
         roughnessMap: def.roughnessMapUrl,
@@ -110,6 +110,8 @@ function RealTextureFloorMat({
             map={textures.map ?? null}
             normalMap={textures.map ? textures.normalMap ?? null : null}
             roughnessMap={textures.map ? textures.roughnessMap ?? null : null}
+            userData={status === 'loading' || status === 'failed'
+                ? { reviewAsset: { asset: def.textureUrl, kind: status === 'loading' ? 'loading' : 'texture_fallback' } } : {}}
         />
     )
 }

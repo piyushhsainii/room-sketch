@@ -23,6 +23,8 @@ import { inspectionToolsEnabled, registerInspectionTools } from './inspection-to
 import { registerRasterPreviewTool, rasterPreviewEnabled } from './raster-preview';
 import { verifyDesign } from './verification';
 import { reviewWorkspace } from './workspace-review';
+import { editorReviewConfig, renderEditorReview } from './editor-review-render';
+import { REVIEW_VIEWS } from '@/components/workspace/lib/workspace-review-views';
 import { exportJobsEnabled, registerExportTools } from './export-jobs';
 import { archetypes, archetypesEnabled, archetypeBrief, createRoomOperations, furnishingOperations, getArchetype, roomTarget,
   styleOperations, terraceOperations } from './archetypes';
@@ -70,15 +72,16 @@ export function createServer(principal: McpPrincipal, origin: string) {
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true,
-        preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true },
+        preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
+        editor_review_render: !!editorReviewConfig() },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Room overlaps are warnings; no architectural-code certification or automatic shared-wall repair.',
-        'Preview is schematic SVG; furniture footprints are approximate.',
+        'Schematic preview uses approximate furniture footprints. WebGL review requires a configured Chromium worker.',
         'Editor tabs can review remote revisions while preserving local drafts.',
-        'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes, scene rendering and publication are outside the MCP API.'] };
+        'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes and publication are outside the MCP API.'] };
   }));
   server.registerTool('get_design_guidance', { description: 'Get practical guidance on layout and choosing objects, surfaces, textures, and lights for any workspace. Omit topic for the complete guide.',
     inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic }) => {
@@ -275,6 +278,35 @@ export function createServer(principal: McpPrincipal, origin: string) {
   const previewBatch = safe((input: z.output<z.ZodObject<typeof previewInput>>) => previewBatchData(input));
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
     inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
+  if (editorReviewConfig()) {
+    server.registerTool('render_editor_review', {
+      description: 'Render a saved revision or exact staged draft in the RoomSketch WebGL editor. Check the images and asset fallbacks before handoff.',
+      inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100).optional(),
+        views: z.array(z.enum(REVIEW_VIEWS)).min(1).max(3).default(['cutaway']),
+        base_revision: revisionSchema.optional(), operations: operationsSchema.optional(), auto_repair: autoRepairSchema,
+        design_brief: designBriefSchema.optional(), request_text: requestTextSchema.optional() },
+      outputSchema: toolOutputSchema, annotations: read,
+    }, async ({ project_id, floor_id, views, base_revision, operations, auto_repair, design_brief, request_text }) => {
+      try {
+        const project = await service.get(project_id);
+        if (operations && base_revision === undefined) throw new McpToolError('invalid_input', 'Draft rendering requires base_revision.');
+        if (base_revision !== undefined && project.document.revision !== base_revision)
+          throw await conflict(project_id, base_revision, project);
+        if (!operations && (auto_repair || design_brief || request_text))
+          throw new McpToolError('invalid_input', 'Supply operations to render draft changes.');
+        const resolved = operations && await resolveApprovedObjectPlacements(project_id, principal, operations);
+        const draft = resolved && stageDesignPreview(project, resolved, (await service.plan()).features.has('fullMaterials'),
+          { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) }).preview;
+        const document = draft ? draft.document : project.document;
+        const floor = floor_id ? draft?.refs[floor_id] ?? floor_id : document.projectFloorPlan.activeFloorId;
+        if (!document.projectFloorPlan.floors.some(item => item.id === floor)) throw new McpToolError('not_found', 'Floor not found.');
+        const { images, evidence } = await renderEditorReview(document, floor, views);
+        const result = toolResult({ render_kind: 'editor_webgl', revision: project.document.revision,
+          snapshot: draft ? 'draft' : 'saved', ...(draft && { proposal_hash: payloadHash(document) }), floor_id: floor, views: evidence });
+        return { ...result, content: [...result.content, ...images] };
+      } catch (error) { return toolFailure(planError(error)); }
+    });
+  }
   server.registerTool('preview_workspace_repairs', {
     description: 'Preview deterministic outdoor surface repairs for a saved workspace and return the operations and receipt for apply_changes.',
     inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100).optional() },

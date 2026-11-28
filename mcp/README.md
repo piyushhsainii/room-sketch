@@ -92,6 +92,7 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 | `preview_changes` | Validate proposed edits without saving; IDs are provisional |
 | `review_workspace` | Review saved scene data for blocking geometry issues and get suggested repairs |
 | `preview_workspace_repairs` | Stage safe outdoor surface trims and get operations and a receipt for apply |
+| `render_editor_review` | Capture cutaway, exterior, and eye-level views using the editor when a private Chromium worker is configured |
 | `apply_changes` | Atomic commit with `base_revision` and retry-safe `request_id` |
 | `validate_project` | Geometry errors and placement/layout warnings |
 | `get_preview` | Schematic SVG text bound to the saved revision and requested floor |
@@ -232,6 +233,10 @@ Official references: [MCP SDK](https://github.com/modelcontextprotocol/typescrip
 ## Reliability contract 0.3.0
 
 Preview responses include an expiring preview_token bound to the account, saved document, name, material entitlement, operations, and brief. Pass it unchanged to apply_changes. Preview receipts are required by default. MCP_REQUIRE_PREVIEW=false is the explicit legacy-client compatibility setting. MCP_PREVIEW_SIGNING_KEY must be stable across server instances. It falls back to the OAuth signing key or service-role key.
+
+Set `auto_repair: true` on both preview and apply to trim supported site surfaces as part of the staged draft. At final handoff, `require_ready: true` on apply blocks saved revisions with unresolved geometry or unverified explicit requirements.
+
+The WebGL review tool is opt-in. Set `MCP_WEBGL_REVIEW=true`, `MCP_WEBGL_APP_ORIGIN` to this deployment's origin, and `MCP_WEBGL_BROWSER_WS` to the browser-level DevTools endpoint of a dedicated private Chromium worker. The worker must reach the app origin and support WebGL. The app accepts secure connections and loopback HTTP or WebSocket for local tests. A review starts an isolated browser context and injects the staged document there. Keep the browser worker inside the project's trusted infrastructure. The schematic preview stays available without the worker.
 
 Completed draft previews and saves reject newly introduced blocking layout issues. Existing issues may remain during incremental repairs. check_layout remains available for the full heuristic report.
 

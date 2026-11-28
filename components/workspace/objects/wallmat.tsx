@@ -123,7 +123,7 @@ export function RealTextureWallMat({
     polygonOffsetUnits?: number
     attach?: string
 }) {
-    const { textures } = useTextureMaterialProps({
+    const { textures, status } = useTextureMaterialProps({
         map: def.textureUrl,
         normalMap: def.normalMapUrl,
         roughnessMap: def.roughnessMapUrl,
@@ -144,6 +144,8 @@ export function RealTextureWallMat({
             map={textures.map ?? null}
             normalMap={textures.map ? textures.normalMap ?? null : null}
             roughnessMap={textures.map ? textures.roughnessMap ?? null : null}
+            userData={status === 'loading' || status === 'failed'
+                ? { reviewAsset: { asset: def.textureUrl, kind: status === 'loading' ? 'loading' : 'texture_fallback' } } : {}}
         />
     )
 }

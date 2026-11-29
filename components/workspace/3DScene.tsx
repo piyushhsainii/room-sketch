@@ -29,6 +29,7 @@ import { stairCutoutFootprint } from "./lib/stairs-constants"
 import { StairsMesh } from "./mesh/stairsMesh"
 import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
 import { SceneTextures } from "./texture/scene-textures"
+import { fitPreviewCamera, overviewDirection } from "./lib/preview-framing"
 
 // Neutral clay-gray backdrop instead of stark white — keeps the model from
 // dissolving into an infinite white void and matches the app's canvas color
@@ -108,9 +109,10 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const controlsRef = useRef<any>(null)
     const geometryRef = useRef<THREE.Group>(null)
     const activeFloorRef = useRef<THREE.Group>(null)
+    const hasFramed = useRef(false)
     const editing = interactiveMode && !walkMode && !!onSelect
     const displayMode = walkMode ? 'solid' : inspection
-    const { gl, scene, camera, invalidate } = useThree()
+    const { gl, scene, camera, size, invalidate } = useThree()
 
     const activeFloor = floors.find(f => f.id === activeFloorId)
     const activeFp: FloorPlanState = liveFp ?? activeFloor?.state ?? DEFAULT_FP
@@ -141,6 +143,39 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     })), [floorsToRender, activeFloorId, activeFp, stairConnections, walkMode])
     const incomingStairs = stairConnections.filter(connection => displayMode === 'solid' && connection.destination.id === activeFloorId &&
         !floorsToRender.some(floor => floor.id === connection.source.id))
+    const visibleBounds = useMemo(() => {
+        const extents = new THREE.Box3()
+        for (const floor of floorsToRender) {
+            const state = floor.id === activeFloorId ? activeFp : floor.state
+            const bounds = getFloorContentBounds(state)
+            if (!bounds) continue
+            const y = floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
+            const height = Math.max(state.roomHeight, ...state.lineSegments.map(wall => wall.height ?? 0), ...state.stairs.map(stair => stair.rise ?? 0))
+            const hasRoof = displayMode === 'solid' && floor.id === highestFloor?.id && roof?.visible && roof.type === 'flat'
+            const roofPad = hasRoof
+                ? Math.max(0, roof.overhang ?? 0.12) : 0
+            const roofHeight = hasRoof
+                ? 0.16 + Math.max(0, roof.parapet ?? 0) : 0
+            extents.expandByPoint(new THREE.Vector3(bounds.minX - roofPad, y, bounds.minZ - roofPad))
+            extents.expandByPoint(new THREE.Vector3(bounds.maxX + roofPad, y + Math.max(height, state.roomHeight + roofHeight), bounds.maxZ + roofPad))
+        }
+        return extents
+    }, [floorsToRender, activeFloorId, activeFp, activeElevation, activeFloor?.order, spacing, displayMode, highestFloor?.id, roof])
+    const perspective = camera as THREE.PerspectiveCamera
+    const { fov } = perspective
+    const hasViewport = size.width > 0 && size.height > 0
+    const hasPreviewContent = !visibleBounds.isEmpty()
+    const aspect = hasViewport ? size.width / size.height : 1
+    const overview = useMemo(() => fitPreviewCamera(visibleBounds, overviewDirection, fov, aspect), [visibleBounds, fov, aspect])
+    const maxOrbitDistance = Math.max(100, overview.distance * 1.8, overview.span * 2)
+
+    useEffect(() => {
+        const far = Math.max(500, maxOrbitDistance + overview.span)
+        if (perspective.far === far) return
+        perspective.far = far
+        perspective.updateProjectionMatrix()
+        invalidate()
+    }, [perspective, maxOrbitDistance, overview.span, invalidate])
 
     useEffect(() => {
         if (!walkMode || quality === 'performance') return
@@ -176,25 +211,11 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         frameInspection: preset => {
             const controls = controlsRef.current
             if (!controls) return
-            const extents = new THREE.Box3()
-            for (const floor of floorsToRender) {
-                const state = floor.id === activeFloorId ? activeFp : floor.state
-                const bounds = getFloorContentBounds(state)
-                if (!bounds) continue
-                const y = floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
-                extents.expandByPoint(new THREE.Vector3(bounds.minX, y, bounds.minZ))
-                extents.expandByPoint(new THREE.Vector3(bounds.maxX, y + state.roomHeight, bounds.maxZ))
-            }
-            if (extents.isEmpty()) return
-            const target = extents.getCenter(new THREE.Vector3())
-            const perspective = camera as THREE.PerspectiveCamera
-            const vertical = THREE.MathUtils.degToRad(perspective.fov / 2)
-            const horizontal = Math.atan(Math.tan(vertical) * perspective.aspect)
-            const radius = extents.getSize(new THREE.Vector3()).length() / 2
-            const distance = Math.max(4, radius * 1.13 / Math.sin(Math.min(vertical, horizontal)))
-            const direction = preset === 'preset-top' ? new THREE.Vector3(0, 1, 0.05) : new THREE.Vector3(0.64, 0.7, 1)
-            controls.target.copy(target)
-            controls.object.position.copy(target).addScaledVector(direction.normalize(), distance)
+            if (visibleBounds.isEmpty()) return
+            const direction = preset === 'preset-top' ? new THREE.Vector3(0, 1, 0.051) : new THREE.Vector3(0.64, 0.7, 1)
+            const view = fitPreviewCamera(visibleBounds, direction, fov, aspect)
+            controls.target.copy(view.target)
+            controls.object.position.copy(view.position)
             controls.update()
             invalidate()
         },
@@ -285,37 +306,22 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 offscreen.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
             })
         },
-    }), [gl, activeFp, activeFloor?.order, activeFloorId, activeElevation, camera, floorsToRender, spacing, invalidate, scene])
+    }), [gl, activeFp, camera, visibleBounds, fov, aspect, invalidate, scene])
 
     useEffect(() => {
-        if (walkMode) return
+        if (walkMode || !hasViewport) return
         const controls = controlsRef.current
         if (!controls) return
 
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
-        let minElev = 0, maxElev = 0
-        let hasContent = false
-
-        for (const f of floorsToRender) {
-            const src = f.id === activeFloorId ? activeFp : f.state
-            const b = getFloorContentBounds(src)
-            if (b) {
-                hasContent = true
-                minX = Math.min(minX, b.minX); maxX = Math.max(maxX, b.maxX)
-                minZ = Math.min(minZ, b.minZ); maxZ = Math.max(maxZ, b.maxZ)
-            }
-            const relElev = f.elevation - activeElevation
-            minElev = Math.min(minElev, relElev)
-            maxElev = Math.max(maxElev, relElev + f.state.roomHeight)
+        const { position: targetPos, target: targetLookAt } = overview
+        if (!hasFramed.current) {
+            hasFramed.current = true
+            controls.object.position.copy(targetPos)
+            controls.target.copy(targetLookAt)
+            controls.update()
+            invalidate()
+            return
         }
-
-        const cx = hasContent ? (minX + maxX) / 2 : 0
-        const cz = hasContent ? (minZ + maxZ) / 2 : 0
-        const midY = (minElev + maxElev) / 2
-        const span = hasContent ? Math.max(maxX - minX, maxZ - minZ, maxElev - minElev, 5) : 10
-
-        const targetPos = new THREE.Vector3(cx, midY + span * 1.6, cz + 0.01)
-        const targetLookAt = new THREE.Vector3(cx, midY, cz)
         const startPos = controls.object.position.clone()
         const startLookAt = controls.target.clone()
 
@@ -338,7 +344,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         raf = requestAnimationFrame(tick)
         return () => cancelAnimationFrame(raf)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeFloorId, viewMode, walkMode])
+    }, [activeFloorId, viewMode, walkMode, hasViewport, hasPreviewContent])
 
     const sunTimeOfDay = cfg.sunTimeOfDay ?? 12
     const sunCompassHeading = cfg.sunCompassHeading ?? 180
@@ -406,7 +412,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     : <meshStandardMaterial color={STAGE_COLOR} roughness={0.95} />}
             </mesh>
 
-            <fog attach="fog" args={[FOG_COLOR, 30, 90]} />
+            {cfg.fogEnabled && <fog attach="fog" args={[FOG_COLOR, overview.fogNear, overview.fogFar]} />}
 
             <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
                 frames={1} background={false} environmentIntensity={designed ? (isNight ? .19 : .45) : .52}>
@@ -447,7 +453,6 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             )}
 
             <directionalLight position={[-5, 8, -5]} intensity={sunEnabled ? 0.15 : designed ? 0.32 : 0.55} color="#C8D4E8" />
-            {cfg.fogEnabled && !sunEnabled && <fog attach="fog" args={[FOG_COLOR, 20, 60]} />}
 
             {isNight && (
                 <hemisphereLight
@@ -522,7 +527,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     minPolarAngle={0.05}
                     maxPolarAngle={Math.PI / 2 - 0.02}
                     minDistance={1}
-                    maxDistance={100}
+                    maxDistance={maxOrbitDistance}
                     screenSpacePanning={false}
                 />
             )}

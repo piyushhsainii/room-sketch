@@ -4,7 +4,7 @@ import { mcpClientFamily, mcpRecord, mcpRequestId, mcpResultMetadata, mcpUuid } 
 
 const mutations = new Set(['apply_changes', 'create_project', 'restore_revision', 'undo_last_agent_change',
   'create_custom_object', 'update_custom_object', 'delete_custom_object', 'duplicate_project', 'rename_project',
-  'archive_project', 'export_project', 'start_job']);
+  'archive_project', 'export_project', 'start_job', 'save_workspace_build']);
 const conditionalMutations = new Set(['set_lighting_mood', 'create_room_from_archetype', 'furnish_room', 'apply_style', 'add_outdoor_terrace']);
 
 export function mutationAuditEnabled() {

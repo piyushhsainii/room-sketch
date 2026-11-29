@@ -106,9 +106,9 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
   const refs: Record<string, string> = Object.create(null);
   const changes: string[] = [];
   const resolve = (id: string) => Object.hasOwn(refs, id) ? refs[id] : id;
-  const issueId = (ref: string) => {
+  const issueId = (ref: string, existingId?: string) => {
     if (Object.hasOwn(refs, ref)) throw new McpToolError('duplicate_reference', `Duplicate batch reference: ${ref}`);
-    const id = entityId(); refs[ref] = id; return id;
+    const id = existingId ?? entityId(); refs[ref] = id; return id;
   };
   for (const operation of operations) {
     if (operation.op === 'add_floor') {

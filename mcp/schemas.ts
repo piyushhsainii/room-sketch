@@ -49,6 +49,7 @@ const operations = [
   z.object({ op: z.literal('remove_polygon_room'), floor_id: id, id, expected_hash: entityHash }).strict(),
   z.object({ op: z.literal('add_polygon_room'), floor_id: id, ref: id, label,
     vertices: z.array(z.object({ x: coordinate, z: coordinate }).strict()).min(3).max(100),
+    edge_refs: z.array(id).min(3).max(100).optional().describe('One reference per edge in vertex order. Use with edge_index 0 when placing openings.'),
     wall_thickness: z.number().min(.05).max(1).default(.15) }).strict(),
   z.object({ op: z.literal('move_wall_node'), floor_id: id, id, x: coordinate, z: coordinate,
     affected_room_ids: z.array(id).max(100) }).strict(),

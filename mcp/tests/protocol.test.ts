@@ -22,8 +22,8 @@ jest.mock('../service', () => {
       async get() { return { name: 'Test', document: structuredClone(document) }; }
       async changesSince() { return { entities: [], counts: { added: 0, modified: 0, removed: 0 }, more: true }; }
       async receipt(id: string) { return receipts.get(id) ?? null; }
-      async write(args: { baseRevision: string; document: typeof document; projectId: string; result: object; requestId: string }) {
-        if (args.baseRevision !== document.revision) throw new McpToolError('revision_conflict', 'Read the latest project.');
+      async write(args: { create?: boolean; baseRevision: string; document: typeof document; projectId: string; result: object; requestId: string }) {
+        if (!args.create && args.baseRevision !== document.revision) throw new McpToolError('revision_conflict', 'Read the latest project.');
         Object.assign(document, args.document, { revision: '00000000-0000-4000-8000-000000000003' });
         const result = { ...args.result, revision: document.revision, project_id: args.projectId };
         receipts.set(args.requestId, result); return result;
@@ -240,4 +240,43 @@ test('strict mode refuses unreviewed writes and compares alternatives against on
     expect(saved.proposal_hash).toBe(compared.alternatives[0].proposal_hash);
     expect(saved.refs).toEqual(compared.alternatives[0].refs);
   } finally { process.env.MCP_REQUIRE_PREVIEW = 'false'; }
+});
+
+test('a connector can preview and save a complete two-floor build in one revision', async () => {
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const before = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
+  const input = { name: 'Atomic Foundry', request_id: '00000000-0000-4000-8000-000000000123',
+    build_json: JSON.stringify({ batches: [
+      [{ op: 'add_room', floor_id: 'ground', ref: 'lobby', label: 'Lobby', x: 0, z: 0, width: 5, depth: 7 },
+        { op: 'add_polygon_room', floor_id: 'ground', ref: 'pavilion', label: 'Pavilion',
+          vertices: [{ x: 8, z: 0 }, { x: 12, z: 0 }, { x: 12, z: 4 }, { x: 8, z: 4 }],
+          edge_refs: ['pavilion-north', 'pavilion-east', 'pavilion-south', 'pavilion-west'] },
+        { op: 'add_floor', ref: 'upper', label: 'Upper Floor' }],
+      [{ op: 'add_room', floor_id: 'upper', ref: 'gallery', label: 'Gallery', x: 0, z: 0, width: 5, depth: 7 },
+        { op: 'add_wall_opening', floor_id: 'ground', wall_id: 'pavilion-north', ref: 'pavilion-door',
+          edge_index: 0, type: 'door', position: 2, width: 1, height: 2.1 },
+        { op: 'add_stair', floor_id: 'ground', destination_floor_id: 'upper', ref: 'stairs', x: 1, z: 1, width: 1.2, depth: 3.6 }],
+    ] }) };
+  const tools = await rpc('tools/list', {});
+  const listed = tools.body.result.tools.find((item: { name: string }) => item.name === 'save_workspace_build');
+  expect(listed.inputSchema.properties.build_json.type).toBe('string');
+  const call = async (name: string, args: object, token?: string) =>
+    value(await rpc('tools/call', { name, arguments: args }, token));
+  const preview = await call('preview_workspace_build', input);
+  expect(preview.ready).toBe(true);
+  expect(preview.floors).toMatchObject([{ rooms: 2, stairs: 1 }, { rooms: 1, stairs: 0 }]);
+  expect(await call('get_project', { project_id })).toMatchObject({ revision: before.revision, floors: before.floors });
+  const save = { ...input, preview_token: preview.preview_token };
+  expect((await call('save_workspace_build', save, 'test-read')).error.code).toBe('insufficient_scope');
+  expect((await call('save_workspace_build', { ...save, name: 'Changed' })).error.code).toBe('preview_mismatch');
+  expect(await call('get_project', { project_id })).toMatchObject({ revision: before.revision, floors: before.floors });
+  const saved = await call('save_workspace_build', save);
+  expect(saved.editor_url).toContain(saved.project_id);
+  expect(saved.proposal_hash).toBe(preview.proposal_hash);
+  expect((await call('get_project', { project_id: saved.project_id })).floors).toMatchObject([
+    { rooms: [{ label: 'Lobby' }], polygon_rooms: [{ label: 'Pavilion' }],
+      openings: [{ roomId: saved.refs['pavilion-north'] }], other_entities: { stairs: 1 } },
+    { rooms: [{ label: 'Gallery' }] },
+  ]);
+  expect(await call('save_workspace_build', save)).toMatchObject({ project_id: saved.project_id, revision: saved.revision, replayed: true });
 });

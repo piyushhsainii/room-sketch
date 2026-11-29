@@ -90,6 +90,8 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 | `search_catalog` | Supported IDs, dimensions, material domains, fixture anchors, and suitability hints |
 | `generate_furniture_glb` | Standalone GLB from a configurable preset or shape assembly |
 | `preview_changes` | Validate proposed edits without saving; IDs are provisional |
+| `preview_workspace_build` | Validate a whole workspace across up to five batches without creating a project |
+| `save_workspace_build` | Commit the previewed build in one private revision and return the saved editor link |
 | `review_workspace` | Review saved scene data for blocking geometry issues and get suggested repairs |
 | `preview_workspace_repairs` | Stage safe outdoor surface trims and get operations and a receipt for apply |
 | `render_editor_review` | Capture cutaway, exterior, and eye-level views using the editor when a private Chromium worker is configured |
@@ -235,6 +237,8 @@ Official references: [MCP SDK](https://github.com/modelcontextprotocol/typescrip
 Preview responses include an expiring preview_token bound to the account, saved document, name, material entitlement, operations, and brief. Pass it unchanged to apply_changes. Preview receipts are required by default. MCP_REQUIRE_PREVIEW=false is the explicit legacy-client compatibility setting. MCP_PREVIEW_SIGNING_KEY must be stable across server instances. It falls back to the OAuth signing key or service-role key.
 
 Set `auto_repair: true` on both preview and apply to trim supported site surfaces as part of the staged draft. At final handoff, `require_ready: true` on apply blocks saved revisions with unresolved geometry or unverified explicit requirements.
+
+For a full workspace build, send `build_json` as a JSON string containing `batches` and optional `design_brief`, `requested_requirements` and `auto_repair`. Each batch supports up to 100 operations. Use `ground` for the first floor and use unique references throughout the build. Supply a name for a new workspace, or the project ID and current base revision for an existing one. Pass identical arguments and the returned `preview_token` to `save_workspace_build`. Verify the saved revision with `get_project` before handing off the editor link.
 
 The WebGL review tool is opt-in. Set `MCP_WEBGL_REVIEW=true`, `MCP_WEBGL_APP_ORIGIN` to this deployment's origin, and `MCP_WEBGL_BROWSER_WS` to the browser-level DevTools endpoint of a dedicated private Chromium worker. The worker must reach the app origin and support WebGL. The app accepts secure connections and loopback HTTP or WebSocket for local tests. A review starts an isolated browser context and injects the staged document there. Keep the browser worker inside the project's trusted infrastructure. The schematic preview stays available without the worker.
 

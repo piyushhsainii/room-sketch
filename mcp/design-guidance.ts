@@ -1,5 +1,6 @@
 export const DESIGN_GUIDANCE = {
   workflow: [
+    'For a complete new workspace, call preview_workspace_build before creating any project, then save_workspace_build with the same input and the preview token. Give the user the editor link only after verifying the saved revision and floors with get_project.',
     'Send the original request_text plus each requested object, effect, and material with its qualifiers in requested_requirements. Read the checklist from preview_changes and apply_changes, including the evidence for each placed or approximated item. Report every unresolved item to the user.',
     'Resolve each requirement in order: exact catalog entry, suitable variant or material swap, then a custom object proposal. Relay proposals to the user and wait for their confirmation. A flagged placeholder is an option only after the user declines a proposal.',
     'Start with activities, capacity, entrances, daylight, storage and circulation. Keep public, staff and service flows distinct when the brief calls for it. Reuse existing geometry and assets where they fit.',

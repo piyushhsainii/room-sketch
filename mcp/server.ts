@@ -32,14 +32,17 @@ import { ROOM_MOODS, roomRgbEnabled } from '@/components/workspace/lib/rgb-light
 import { registerCustomObjectTools, resolveApprovedObjectPlacements } from './custom-object-tools';
 import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
 import { recordCatalogGaps } from './catalog-gaps';
+import { registerWorkspaceBuildTools } from './workspace-build';
 
 export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
 export function createServer(principal: McpPrincipal, origin: string) {
-  const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions:
+    'For a complete workspace, use preview_workspace_build and save_workspace_build before sharing an editor link. ' + INSTRUCTIONS });
   const service = new ProjectService(principal);
+  registerWorkspaceBuildTools(server, service, principal, origin);
   registerInspectionTools(server, service);
   registerRasterPreviewTool(server, service, (projectId, operations) => resolveApprovedObjectPlacements(projectId, principal, operations));
   registerCustomObjectTools(server, principal, origin);
@@ -73,7 +76,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
-        editor_review_render: !!editorReviewConfig() },
+        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
@@ -128,7 +131,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     safe(async ({ project_id, base_revision, request_id }) => service.restore(project_id, request_id, base_revision)));
   }
   const nameField = z.string().trim().min(1).max(120);
-  server.registerTool('create_project', { description: 'Create an editable project with an optional room template. Requires account-wide write access.',
+  server.registerTool('create_project', { description: 'Create an empty editable project or a project with an optional room template. For a complete design, use preview_workspace_build and save_workspace_build to create the project with its contents in one transaction. Requires account-wide write access.',
     inputSchema: { name: nameField, request_id: requestIdSchema, template: templates.optional() }, annotations: { ...write, destructiveHint: false } },
     safe(async ({ name, request_id, template }) => {
       if (template && !projectToolsEnabled()) throw new McpToolError('unavailable', 'Project templates are disabled.');

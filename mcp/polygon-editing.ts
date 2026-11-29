@@ -54,7 +54,7 @@ export function validatePolygonGeometry(fp: FloorPlanState) {
   }
 }
 
-export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (id: string) => string, issueId: (ref: string) => string) {
+export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (id: string) => string, issueId: (ref: string, existingId?: string) => string) {
   if (operation.op === 'remove_polygon_room') {
     const shape = fp.closedShapes.find(item => item.id === resolve(operation.id));
     if (!shape) throw new McpToolError('not_found', 'Polygon room not found.');
@@ -78,6 +78,8 @@ export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (
   }
   if (operation.op === 'add_polygon_room') {
     validatePolygon(operation.vertices);
+    if (operation.edge_refs && operation.edge_refs.length !== operation.vertices.length)
+      throw new McpToolError('invalid_input', 'Supply one edge reference per polygon vertex.');
     const nodeIds = operation.vertices.map(point => {
       const existing = fp.lineNodes.find(node => Math.hypot(node.x - point.x, node.z - point.z) < .000001);
       if (existing) return existing.id;
@@ -87,11 +89,17 @@ export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (
     });
     for (let i = 0; i < nodeIds.length; i++) {
       const a = nodeIds[i], b = nodeIds[(i + 1) % nodeIds.length];
-      const shared = fp.lineSegments.some(segment => segment.nodeIds.some((id, index) => {
+      const shared = fp.lineSegments.find(segment => segment.nodeIds.some((id, index) => {
         const next = segment.nodeIds[index + 1] ?? (segment.closed ? segment.nodeIds[0] : undefined);
         return id === a && next === b || id === b && next === a;
       }));
-      if (!shared) fp.lineSegments.push({ id: entityId(), nodeIds: [a, b], thickness: operation.wall_thickness, closed: false, wallType: 'solid' });
+      const ref = operation.edge_refs?.[i];
+      if (!shared) fp.lineSegments.push({ id: ref ? issueId(ref) : entityId(), nodeIds: [a, b], thickness: operation.wall_thickness, closed: false, wallType: 'solid' });
+      else if (ref) {
+        if (shared.nodeIds.length !== 2 || shared.closed)
+          throw new McpToolError('unsupported_variant', 'Use the existing wall ID and edge index on a shared multi-edge wall.');
+        issueId(ref, shared.id);
+      }
     }
     fp.closedShapes.push({ id: issueId(operation.ref), label: operation.label, nodeIds });
     return true;

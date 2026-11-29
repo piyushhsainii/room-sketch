@@ -316,7 +316,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     });
   }
   server.registerTool('preview_workspace_repairs', {
-    description: 'Preview deterministic outdoor surface repairs for a saved workspace and return the operations and receipt for apply_changes.',
+    description: 'Review all floors and preview safe door-state, configured-roof visibility, furniture-height and outdoor-surface repairs. Returns the signed receipt for apply_changes; unresolved findings remain visible.',
     inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100).optional() },
     outputSchema: toolOutputSchema, annotations: read,
   }, safe(async ({ project_id, floor_id }) => {
@@ -324,7 +324,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const review = reviewWorkspace(project.document, { floor: floor_id });
     const repairs = new Map<string, Operation>();
     for (const { repair } of review.findings) {
-      if (repair?.op === 'repair_outdoor_surface') repairs.set(JSON.stringify([repair.floor_id, repair.id]), repair);
+      if (repair) repairs.set(JSON.stringify(repair), repair);
     }
     const operations = [...repairs.values()];
     if (!operations.length) return { base_revision: project.document.revision, operations, workspace_review: review };

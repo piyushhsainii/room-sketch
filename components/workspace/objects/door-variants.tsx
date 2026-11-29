@@ -306,7 +306,7 @@ function SlidingSideJambs({ width, height, basePos, angle, itemOpacity, itemTran
 }) {
     const jambW = 0.05
     const jambD = T + 0.02
-    const floorPos: [number, number, number] = [basePos[0], 0, basePos[2]]
+    const floorPos: [number, number, number] = [basePos[0], basePos[1] - height / 2, basePos[2]]
     return (
         <group position={floorPos} rotation={[0, -angle, 0]}>
             <mesh position={[-width / 2 - jambW / 2, height / 2, 0]} castShadow>
@@ -485,11 +485,11 @@ export function DoorVariant3D({
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
 
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.025, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.025, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.05, 0.09]} />
                             <AluminumMat itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                         </mesh>
-                        <mesh position={[0, 0.015, 0]}>
+                        <mesh position={[0, -op.height / 2 + 0.015, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.03, 0.09]} />
                             <AluminumMat itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                         </mesh>
@@ -513,7 +513,7 @@ export function DoorVariant3D({
                         }
 
                         const slideDir = i === 0 ? -1 : 1
-                        const openOffset = centerOffset + slideDir * panelW * 0.92
+                        const openOffset = slideDir * panelW * 0.92
                         return (
                             <SlidingLeaf key={`slide${i}`} basePos={basePos} dirX={dirX} dirZ={dirZ} angle={angle}
                                 centerOffset={centerOffset} panelWidth={panelW} openOffset={openOffset}
@@ -595,25 +595,21 @@ export function DoorVariant3D({
                 </group>
             )
         }
+        case 'door-sliding':
         case 'door-pocket': {
-            const slideFrac = variant === 'door-pocket' ? 0.88 : 0.5
-            const offset = op.width * slideFrac
-            const visibleWidth = variant === 'door-pocket' ? op.width * (1 - slideFrac) + 0.06 : op.width
-            const pos: [number, number, number] = [
-                basePos[0] + dirX * offset,
-                basePos[1],
-                basePos[2] + dirZ * offset,
-            ]
+            const visibleWidth = op.width
             return (
                 <group>
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.03, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.03, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.04, 0.08]} />
                             {m('#9a9a94', { metalness: 0.55, roughness: 0.4 }, itemOpacity, itemTransparent)}
                         </mesh>
                     </group>
-                    <group position={pos} rotation={[0, -angle, 0]}>
+                    <SlidingLeaf basePos={basePos} dirX={dirX} dirZ={dirZ} angle={angle}
+                        centerOffset={0} panelWidth={op.width} openOffset={op.width * .94}
+                        isOpen={isOpen} interactive={interactive} onToggleOpen={onToggleOpen ? () => onToggleOpen(op.id) : undefined}>
                         <mesh castShadow>
                             <boxGeometry args={[visibleWidth, op.height, T]} />
                             <DoorMat style={resolvedStyle} />
@@ -628,7 +624,7 @@ export function DoorVariant3D({
                             <boxGeometry args={[0.02, 0.16, 0.012]} />
                             {m('#B9B9B4', { metalness: 0.6, roughness: 0.3 }, itemOpacity, itemTransparent)}
                         </mesh>
-                    </group>
+                    </SlidingLeaf>
                 </group>
             )
         }
@@ -638,7 +634,7 @@ export function DoorVariant3D({
                 <group>
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.03, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.03, 0]}>
                             <boxGeometry args={[op.width + 0.14, 0.04, 0.1]} />
                             {m('#9a9a94', { metalness: 0.55, roughness: 0.4 }, itemOpacity, itemTransparent)}
                         </mesh>

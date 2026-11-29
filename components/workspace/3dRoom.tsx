@@ -11,6 +11,7 @@ import { Railing3D } from "./objects/railing-3d";
 import * as THREE from 'three'
 import { useEffect, useMemo, useRef } from 'react'
 import { makeClickVsDragHandlers } from "@/lib/helpers";
+import type { RoomOpening } from './lib/shared-openings';
 
 function wallFaceAttach(wallName: 'north' | 'south' | 'east' | 'west'): { interior: number; exterior: number; ends: number[] } {
     switch (wallName) {
@@ -87,7 +88,7 @@ function Room3D({
     exteriorMaterial?: WallMaterial;
     inspection?: InspectionMode;
     neighbors?: EditorRoom[];
-    openings?: EditorOpening[];
+    openings?: RoomOpening[];
     roomHeight: number
     wallColor?: string;
     wallRoughness?: number;
@@ -452,7 +453,7 @@ function Room3D({
                             )
                         }
 
-                        if (op.type === 'window') {
+                        if (op.type === 'window' && !op.sharedProjection) {
                             const opMid = op.position
                             const angle = wall.axis === "x" ? 0 : Math.PI / 2
 
@@ -476,7 +477,7 @@ function Room3D({
                             )
                         }
 
-                        if (op.type === 'door') {
+                        if (op.type === 'door' && !op.sharedProjection) {
                             const opMid = op.position
                             const angle = wall.axis === 'x' ? 0 : Math.PI / 2
                             const doorBasePos: [number, number, number] = wall.axis === 'x'

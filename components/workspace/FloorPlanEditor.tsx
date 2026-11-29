@@ -44,6 +44,7 @@ import { checkPlacementValidity, findNearestWallPoint } from './lib/lights-drag-
 import { migrateToMultiFloor, recomputeFloorElevations } from './lib/migrateToMultiFloor'
 import { createEmptyFloor, Floor, ProjectFloorPlan } from './lib/floor-data'
 import { getFloorViewCandidates, getInspectionFloors, getPreviewFloors } from './lib/floor-view'
+import { repairArchitecture } from './lib/architecture-review'
 import { computeDerivedFloorData } from './computeDerivedFloorData'
 import ViewModeControl from '../ui/ViewModeControl'
 import { WalkMinimap } from './WalkMinimap'
@@ -3659,6 +3660,8 @@ export default function FloorPlanEditor({
                         onSetShowUnderlay={setShowUnderlay}
                         roof={roof}
                         onSetRoof={setRoof}
+                        projectPlan={projectDocument}
+                        onRepairArchitecture={() => replaceDocument(current => repairArchitecture(current).plan)}
                         showUnderlay={showUnderlay}
                         isDirty={isDirty}
                         scene3DRef={scene3DRef}

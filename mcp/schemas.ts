@@ -85,6 +85,7 @@ const operations = [
     position: coordinate.describe('Centre offset in metres along wall from its room origin.'), width: length,
     height: length, sill_height: elevation.default(0) }).strict(),
   z.object({ op: z.literal('update_opening'), floor_id: id, id, expected_hash: entityHash, ...openingOptions,
+    is_open: z.boolean().optional(), open_amount: z.number().finite().min(0).max(1).optional(),
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
     x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),

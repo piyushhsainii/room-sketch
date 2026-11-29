@@ -1,7 +1,7 @@
 import { applyOperations, emptyDocument } from '../document';
 import { payloadHash } from '../payload-hash';
 import { stageDesignPreview } from '../stage-preview';
-import { reviewWorkspace } from '../workspace-review';
+import { reviewWorkspace, autoRepairWorkspace } from '../workspace-review';
 import { getStairConnections, withStairOpenings } from '@/components/workspace/lib/stair-connections';
 import { parseDocument } from '../document-schema';
 import { inspectRequirements } from '../design-requirements';
@@ -17,6 +17,22 @@ function estate(angle = 0) {
   ]);
   return { project: { name: 'Estate', document }, floor_id, refs };
 }
+
+test('door repairs are explicit, preserve the design and clear the review finding', () => {
+  const { project, floor_id, refs } = estate();
+  const { document } = applyOperations(project.document, [{ op: 'add_opening', floor_id, room_id: refs.foyer,
+    ref: 'door', type: 'door', variant: 'door-pocket', wall: 'south', position: 2, width: .9, height: 2.1, sill_height: 0 }]);
+  const before = structuredClone(document);
+  const finding = reviewWorkspace(document).findings.find(f => f.code === 'door_state_unset')!;
+  expect(finding.repair).toMatchObject({ op: 'update_opening', is_open: false, open_amount: 0 });
+  const staged = stageDesignPreview({ name: project.name, document }, [finding.repair!], true);
+  expect(staged.completion).toBeUndefined();
+  expect(reviewWorkspace(staged.preview.document).findings.some(f => f.code === 'door_state_unset')).toBe(false);
+  expect(document).toEqual(before);
+  const repaired = structuredClone(document);
+  expect(autoRepairWorkspace(repaired)).toContain('Repaired door state unset.');
+  expect(repaired.projectFloorPlan.floors[0].state.openings).toEqual(staged.preview.document.projectFloorPlan.floors[0].state.openings);
+});
 
 test('review identifies unconnected floors and measures a repairable lawn overlap', () => {
   const { project, floor_id, refs } = estate();

@@ -11,6 +11,8 @@ import { exportSVG } from '../workspace/lib/export/exportsvg';
 import FloorSwitcher from './FloorSwitcherUI';
 import { Floor, RoofConfig } from '../workspace/lib/floor-data';
 import { RoofControls } from './RoofControls';
+import { ReviewRepairControls } from './ReviewRepairControls';
+import type { ProjectFloorPlan } from '../workspace/lib/floor-data';
 import { ExportMenuCard, ExportMenuSection, FormatIcon } from './MenuCard';
 import { ChevronDown, Maximize, Minimize, Share2, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -53,6 +55,8 @@ interface WorkspaceNavProps {
     onSetShowUnderlay: (value: boolean) => void
     roof: RoofConfig
     onSetRoof: (roof: RoofConfig) => void
+    projectPlan: ProjectFloorPlan
+    onRepairArchitecture: () => void
 
     // NEW — for 3D snapshot export
     scene3DRef: React.RefObject<Scene3DHandle | null>
@@ -196,6 +200,8 @@ const WorkspaceNav = ({
     onSetShowUnderlay,
     roof,
     onSetRoof,
+    projectPlan,
+    onRepairArchitecture,
     showUnderlay,
     onDeleteFloor,
     onReorderFloors
@@ -472,6 +478,7 @@ const WorkspaceNav = ({
                 onSetViewMode={onSetViewMode}
             />
             <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId} onChange={onSetRoof} />
+            <ReviewRepairControls plan={projectPlan} onRepair={onRepairArchitecture} />
             <div style={{ flex: 1 }} />
             <label style={{ fontSize: 11, color: CLAY.textMuted, fontFamily: CLAY.font }}>Ceiling height</label>
             <input type="number" min={2} max={6} step={0.1} value={fp.roomHeight}

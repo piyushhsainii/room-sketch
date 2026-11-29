@@ -8,6 +8,7 @@ import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { checkLayout, zones } from './scene-inspection';
 import type { Operation } from './schemas';
+import { reviewArchitecture, repairArchitecture } from '@/components/workspace/lib/architecture-review';
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; z: number };
@@ -112,6 +113,9 @@ function splitSurface(floor: Floor, surfaceId: string, pieces: Bounds[], turned:
 
 export function autoRepairWorkspace(document: DesignDocument) {
   const changes: string[] = [];
+  const architecture = repairArchitecture(document.projectFloorPlan);
+  document.projectFloorPlan = architecture.plan;
+  changes.push(...architecture.repaired.map(code => 'Repaired ' + code.replaceAll('_', ' ') + '.'));
   for (const floor of document.projectFloorPlan.floors) {
     const fp = floor.state;
     let entityCount = fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length +
@@ -142,6 +146,15 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
     else omitted++;
   };
   const connections = getStairConnections(document.projectFloorPlan.floors);
+  for (const finding of reviewArchitecture(document.projectFloorPlan)) {
+    if (options.floor && finding.floorId !== options.floor) continue;
+    const patch = finding.openingPatch;
+    const repair: Operation | undefined = patch ? { op: 'update_opening', floor_id: finding.floorId, id: finding.entityId,
+      ...(patch.isOpen !== undefined && { is_open: patch.isOpen }), ...(patch.openAmount !== undefined && { open_amount: patch.openAmount }) } :
+      finding.revealRoof ? { op: 'set_roof', floor_id: finding.floorId, roof: { ...document.projectFloorPlan.roof, visible: true } } : undefined;
+    add({ code: finding.code, floor_id: finding.floorId, entity_ids: [finding.entityId], severity: finding.blocking ? 'blocking' : 'review',
+      message: finding.message, suggestion: repair ? 'Preview and apply the safe repair.' : 'Connect this room or correct its host floor in the editor.', ...(repair && { repair }) });
+  }
   const ground = Math.min(...document.projectFloorPlan.floors.map(floor => floor.elevation));
   const reachable = new Set(document.projectFloorPlan.floors.filter(floor => floor.elevation === ground).map(floor => floor.id));
   for (const connection of [...connections].sort((a, b) => a.source.elevation - b.source.elevation)) {

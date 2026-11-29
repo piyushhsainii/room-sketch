@@ -11,7 +11,9 @@ export function stageDesignPreview(project: { name: string; document: DesignDocu
   return withEntityIds(payloadHash({ project, operations, fullMaterials, options }), () => {
     const preview = applyOperations(project.document, operations, fullMaterials);
     const repairOnly = !options.designBrief && !options.requestText && operations.length > 0 &&
-      operations.every(operation => operation.op === 'repair_outdoor_surface');
+      operations.every(operation => operation.op === 'repair_outdoor_surface' ||
+        (operation.op === 'update_opening' && Object.keys(operation).every(key =>
+          ['op', 'floor_id', 'id', 'expected_hash', 'is_open', 'open_amount'].includes(key))));
     const completion = repairOnly ? undefined : completeBatchDesign(preview.document, operations, fullMaterials,
       { name: project.name, requestText: options.requestText, brief: options.designBrief });
     return { preview, completion, repairs: options.autoRepair ? autoRepairWorkspace(preview.document) : [] };

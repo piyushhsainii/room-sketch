@@ -4,6 +4,7 @@ import type { InspectionMode } from './mesh/inspection-wall'
 import { positionedOutdoorObjects, previewOutdoorAnchor, resolveOutdoorAnchor } from './lib/outdoor-anchors'
 import { memo } from "react"
 import { Room3D } from "./3dRoom"
+import { roomOpenings } from './lib/shared-openings'
 import { LineWalls3D } from "./objects/line-walls-3d"
 import { StairsMesh } from "./mesh/stairsMesh"
 import { OutdoorObjectMesh } from "./mesh/outdoor-object-mesh"
@@ -51,7 +52,7 @@ function FloorGeometryImpl({
                         .map(sh => sh.nodeIds.map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as { x: number; z: number }[])
                         .filter(poly => poly.some(p => p.x >= room.x && p.x <= room.x + room.width && p.z >= room.z && p.z <= room.z + room.depth))
 
-                    const openings = fp.openings.filter(o => o.roomId === room.id)
+                    const openings = roomOpenings(room, fp.rooms, fp.openings)
                     return (
                         <group key={room.id}>
                         <Room3D

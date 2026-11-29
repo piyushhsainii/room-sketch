@@ -15,15 +15,20 @@ const fixture = `"use client";
 import { useEffect, useRef, useState } from 'react';
 import EditorPreview from '@/components/workspace/EditorPreview';
 import { RoofControls } from '@/components/ui/RoofControls';
+import { ReviewRepairControls } from '@/components/ui/ReviewRepairControls';
+import { repairArchitecture } from '@/components/workspace/lib/architecture-review';
+import * as THREE from 'three';
 import type { DesignDocument } from '@/mcp/document';
 const initial = ${JSON.stringify(document)} as unknown as DesignDocument;
 export default function RoofTest() {
  const [roof, setRoof] = useState(initial.projectFloorPlan.roof), [inspection, setInspection] = useState<'solid'|'cutaway'>('solid');
- const scene = useRef(null), root = useRef(null), plan = initial.projectFloorPlan;
- useEffect(()=>{ (window as any).__roofScene=scene;return()=>{delete (window as any).__roofScene}},[]);
+ const [plan, setPlan] = useState(initial.projectFloorPlan);
+ const scene = useRef(null), root = useRef(null);
+ useEffect(()=>{ (window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
  return <main style={{height:'100vh',display:'flex',flexDirection:'column'}}>
   <header style={{display:'flex',gap:24,padding:16,background:'#FBF8F2',zIndex:1}}>
    <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof}/>
+   <ReviewRepairControls plan={plan} onRepair={()=>setPlan(repairArchitecture(plan).plan)}/>
    <button onClick={()=>setInspection(i=>i==='solid'?'cutaway':'solid')}>Toggle cutaway</button>
    <output style={{display:'none'}} data-testid="roof-state">{JSON.stringify(roof)}</output>
   </header><div style={{flex:1,minHeight:0}}>
@@ -60,6 +65,24 @@ try {
  await eventually(()=>evaluate(`!!window.__roofScene?.current?.getCurrentView()`),'camera');
  await evaluate(`window.__roofScene.current.flyTo({id:'roof-iso',label:'House',position:[22,16,24],target:[6,3,5]});true`);
  await delay(2000);
+ const geometry = await evaluate(`(()=>{
+  const root=window.__roofRoot.current, T=window.__roofThree;let scene=root;while(scene.parent)scene=scene.parent;scene.updateMatrixWorld(true);
+  const rooms=${JSON.stringify(document.projectFloorPlan.floors[1].state.rooms)};
+  const openings=${JSON.stringify(document.projectFloorPlan.floors[1].state.openings.filter(o=>o.type==='door'))};
+  return openings.map(op=>{const host=rooms.find(r=>r.id===op.roomId),x=op.wall==='east'?host.x+host.width:host.x,z=host.z+op.position;
+   const meshes=[];scene.traverse(m=>{if(m.isMesh&&m.userData.walkBlocker&&m.userData.workspaceId?.includes('::wall::'))meshes.push(m)});
+   const ray=new T.Raycaster(new T.Vector3(x-.5,3.7,z),new T.Vector3(1,0,0),0,1);
+   const count=[];scene.traverse(m=>{if(m.userData.workspaceId===op.id)count.push(m)});
+   const box=new T.Box3().setFromObject(count[0]);
+   return {wallHits:ray.intersectObjects(meshes,false).length,leaves:count.length,top:box.max.y,bottom:box.min.y};
+  });})()`);
+ assert.equal(geometry.length,2);
+ for(const door of geometry){assert.equal(door.wallHits,0,'both halves of shared wall must be cut');assert.equal(door.leaves,1,'render one canonical door');assert.ok(door.top<5.1,'door rail must stay below upper ceiling');assert.ok(door.bottom<2.8,'door reaches upper floor');}
+ await evaluate(`Array.from(document.querySelectorAll('summary')).find(s=>s.textContent.includes('Review & repair')).click();true`);
+ assert.ok(await evaluate(`document.body.innerText.includes('Door open/closed state is missing')`),'legacy door check appears');
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('safe repair')).click();true`);
+ await eventually(()=>evaluate(`document.body.innerText.includes('No architectural issues found.')`),'safe repairs applied');
+ await evaluate(`Array.from(document.querySelectorAll('summary')).find(s=>s.textContent.includes('Review & repair')).click();true`);
  const capture=async name=>{const screenshot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name),Buffer.from(screenshot.data,'base64'))};
  await capture('editor-exterior.png');
  await evaluate(`document.querySelector('summary').click(); true`);
@@ -74,7 +97,7 @@ try {
  await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Toggle cutaway').click();true`);
  await capture('editor-cutaway.png');
  assert.equal(await evaluate(`document.body.innerText.includes('Application error')`),false);
- console.log('PASS WebGL exterior, roof controls, default shape edit, section edit and cutaway');
+ console.log('PASS WebGL shared wall cuts, single door leaves, rail height, automatic review/repair, exterior, roof controls and cutaway',JSON.stringify(geometry));
 } finally {
  socket?.close();await stop(chrome);await stop(server);
  assert.equal(route,resolve(root,'app/qa-roof-system'));

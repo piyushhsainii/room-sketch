@@ -301,6 +301,8 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         }
         Object.assign(opening, options, { width: operation.width ?? opening.width, height: operation.height ?? opening.height,
           sillHeight: operation.sill_height ?? opening.sillHeight, position: operation.position ?? opening.position });
+          if (operation.is_open !== undefined) opening.isOpen = operation.is_open;
+          if (operation.open_amount !== undefined) opening.openAmount = operation.open_amount;
         if (opening.segmentNodeIds) validatePolygonGeometry(fp);
         changes.push(`Updated opening ${opening.id}`); break;
       }

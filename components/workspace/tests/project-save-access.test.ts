@@ -12,7 +12,12 @@ const request = () => new NextRequest('https://example.test/api/projects', {
     method: 'POST', body: JSON.stringify({ name: 'Guest design', state }),
 })
 
-beforeEach(() => jest.clearAllMocks())
+const previousPaymentGate = process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED
+beforeEach(() => { jest.clearAllMocks(); process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = 'true' })
+afterEach(() => {
+    if (previousPaymentGate === undefined) delete process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED
+    else process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = previousPaymentGate
+})
 
 test('guest save requires authentication before any account query or insert', async () => {
     const from = jest.fn()
@@ -21,6 +26,19 @@ test('guest save requires authentication before any account query or insert', as
     })
     expect((await POST(request())).status).toBe(401)
     expect(from).not.toHaveBeenCalled()
+})
+
+test('free access saves without querying subscription or project quota', async () => {
+    process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = 'false'
+    const insert = jest.fn((payload: Record<string, unknown>) => ({ select: () => ({ single: async () => ({ data: { id: 'saved', ...payload } }) }) }))
+    const from = jest.fn((table: string) => {
+        if (table !== 'projects') throw Error('Free access must not read billing')
+        return { insert }
+    })
+    ;(createServerSupabaseClient as jest.Mock).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) }, from })
+    expect((await POST(request())).status).toBe(201)
+    expect(insert).toHaveBeenCalledTimes(1)
+    expect(from).toHaveBeenCalledTimes(1)
 })
 
 test.each([

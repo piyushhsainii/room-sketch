@@ -1,5 +1,6 @@
 // PATH: app/api/me/plan/route.ts
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { paymentGateEnabled } from "@/lib/payment-gate";
 import { getEntitlements } from "@/lib/entitlements";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -24,6 +25,7 @@ export async function GET() {
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   return Response.json({
+    paymentGateEnabled: paymentGateEnabled(),
     planId: plan.id,
     planLabel: plan.label,
     projectLimit: plan.projectLimit === Infinity ? null : plan.projectLimit,

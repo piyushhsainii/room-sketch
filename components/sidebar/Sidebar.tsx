@@ -1,5 +1,6 @@
 // PATH: components/sidebar/Sidebar.tsx
 "use client";
+import { paymentGateEnabled } from "@/lib/payment-gate";
 
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
@@ -134,7 +135,7 @@ export function Sidebar({
       <div style={{ padding: "12px 14px 16px", flexShrink: 0 }}>
         {authed ? (
           <>
-            {effectivePlan === "free" && (
+            {paymentGateEnabled() && effectivePlan === "free" && (
               <div style={{
                 background: CLAY.surface,
                 border: `1px solid ${CLAY.border}`,
@@ -169,7 +170,7 @@ export function Sidebar({
               </div>
             )}
 
-            {effectivePlan === "pro" && (
+            {paymentGateEnabled() && effectivePlan === "pro" && (
               <div style={{
                 display: "flex",
                 alignItems: "center",

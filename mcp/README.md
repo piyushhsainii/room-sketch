@@ -25,6 +25,8 @@ MCP edits work without an editor tab being open. Open tabs currently require rel
 
 ## Setup
 
+`NEXT_PUBLIC_PAYMENT_GATE_ENABLED=false` (the default when unset) enables free access, the full feature library and unlimited projects in both the app and MCP. Production must be rebuilt after changing this public flag. MCP capabilities expose the effective access mode and a `null` project limit for unlimited access. Authentication, ownership, revision checks and operational safety limits still apply.
+
 Generated CLI configuration, documentation, and plugin downloads use `NEXT_PUBLIC_MCP_URL`, defaulting to `https://roomsketch.vercel.app/api/mcp`. This stays public even when the page is viewed on localhost. For local-server testing, explicitly set `NEXT_PUBLIC_MCP_URL=http://localhost:3000/api/mcp` before building. This public setting is embedded at build time; rebuild after changing it. Create tokens on the same account/database as the server you connect to.
 
 1. Install dependencies with `npm ci`. The payment adapter is pinned to a compatible version; keep the committed lockfile so production uses the same dependency graph.

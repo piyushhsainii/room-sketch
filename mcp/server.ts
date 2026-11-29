@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { paymentGateEnabled } from '@/lib/payment-gate';
 import { z } from 'zod';
 import { authorize, type McpPrincipal } from './auth';
 import { catalogKinds, catalogSearchEnabled, cursorSchema, filtersSchema, getCatalogItem, legacyCatalogSearch, searchCatalog, surfaceDomains } from './catalog-search';
@@ -71,6 +72,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const plan = await service.plan();
     return { version: '0.3.0', units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
+      access: { payment_gate_enabled: paymentGateEnabled(), project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
+        features: Array.from(plan.features) },
       features: { revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),

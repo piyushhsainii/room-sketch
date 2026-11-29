@@ -5,6 +5,7 @@ import { useState, useCallback } from "react";
 import { useVisibleRefresh } from "./useVisibleRefresh";
 
 export type PlanInfo = {
+  paymentGateEnabled: boolean;
   planId: "free" | "pro";
   planLabel: string;
   projectLimit: number | null;

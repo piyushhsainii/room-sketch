@@ -139,7 +139,8 @@ export class ProjectService {
       p_base_revision: args.baseRevision, p_document: document,
       p_scene: projectFloorPlanToSceneJSON(document.projectFloorPlan, document.sceneConfig),
       p_config: sceneConfigToWorkspaceConfig(document.sceneConfig), p_result: result,
-      p_project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : 1000000,
+      // SQL treats NULL as unlimited. Keep authentication, ownership and revision checks in the RPC.
+      p_project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
     });
     if (error) {
       const codes = ['revision_conflict', 'not_found', 'insufficient_scope', 'idempotency_conflict', 'unauthorized', 'project_limit'];

@@ -6,6 +6,13 @@ import { GET } from '@/app/api/me/plan/route';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase/admin';
 
+const originalPaymentGate = process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED;
+beforeEach(() => { process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = 'true'; });
+afterEach(() => {
+  if (originalPaymentGate === undefined) delete process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED;
+  else process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = originalPaymentGate;
+});
+
 const owner = 'owner';
 const projects = [
   { user_id: owner, archived: false },

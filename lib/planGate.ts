@@ -1,6 +1,7 @@
 // @ts-nocheck
 
 import { ERRORS, PRICING } from "@/constants/content";
+import { paymentGateEnabled } from "./payment-gate";
 import type { Profile } from "@/lib/models";
 
 export const PLAN_LIMITS = {
@@ -112,11 +113,9 @@ export async function checkCanGenerate(
   userId: string,
   type: GateType,
 ): Promise<{ allowed: boolean; reason?: string; profile?: Profile }> {
-  const profile = await resetIfNeeded(userId, await ensureProfile(userId));
+  if (!paymentGateEnabled()) return { allowed: true };
 
-  if (process.env.NODE_ENV !== "production") {
-    return { allowed: true, profile };
-  }
+  const profile = await resetIfNeeded(userId, await ensureProfile(userId));
 
   const plan: Plan = profile.plan;
   const limits = PLAN_LIMITS[plan];
@@ -138,7 +137,7 @@ export async function incrementUsage(
   userId: string,
   type: GateType,
 ): Promise<void> {
-  if (process.env.NODE_ENV !== "production") return;
+  if (!paymentGateEnabled()) return;
 
   const admin = createServerSupabaseClient;
   const profile = await resetIfNeeded(userId, await ensureProfile(userId));

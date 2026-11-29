@@ -20,7 +20,7 @@ before(async () => {
     insert into auth.users values ('${owner}'),('${other}');
     create table public.projects(
       id uuid primary key, user_id uuid not null references auth.users(id), name text,
-      status text, floorplan_url text, workspace_enabled boolean,
+      status text, floorplan_url text, workspace_enabled boolean, archived boolean,
       floorplan_editor_state jsonb, scene_json jsonb, workspace_config jsonb, updated_at timestamptz default now()
     );
     grant all on public.projects to service_role;
@@ -29,6 +29,7 @@ before(async () => {
   await db.exec(await readFile(new URL('../../supabase/migrations/202611230001_mcp_oauth.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202611260001_project_revisions.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202611260003_mcp_custom_objects.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202611270003_active_project_quota.sql', import.meta.url), 'utf8'));
 });
 after(async () => { await db.close(); });
 beforeEach(async () => {
@@ -48,6 +49,24 @@ async function write(overrides = {}) {
     JSON.stringify(args.document), JSON.stringify({ rooms: [] }), JSON.stringify({}), JSON.stringify(args.result), args.limit,
   ])).rows[0].result;
 }
+
+test('archived projects free a slot while legacy null archive flags still count', async () => {
+  await db.query('insert into public.projects(id,user_id,name,archived) values($1,$2,$3,true)', [other, owner, 'Archived']);
+  await write({ limit: 1 });
+  await assert.rejects(write({ limit: 1, request: '00000000-0000-4000-8000-000000000006',
+    project: '00000000-0000-4000-8000-000000000007' }), /project_limit/);
+  await db.query('update public.projects set archived = true where id = $1', [project]);
+  await write({ limit: 1, request: '00000000-0000-4000-8000-000000000006',
+    project: '00000000-0000-4000-8000-000000000007' });
+});
+
+test('a null project limit permits additional projects without changing token authorization', async () => {
+  await db.query(`insert into public.projects(id,user_id,name) select gen_random_uuid(), $1, 'Existing' from generate_series(1,6)`, [owner]);
+  await assert.rejects(write({ limit: 5 }), /project_limit/);
+  await write({ limit: null });
+  assert.equal((await db.query('select count(*)::int as n from public.projects where user_id=$1', [owner])).rows[0].n, 7);
+  await assert.rejects(write({ limit: null, token: other, request: '00000000-0000-4000-8000-000000000006' }), /unauthorized/);
+});
 
 test('migration authenticates active tokens and rejects missing, expired, and revoked credentials', async () => {
   assert.equal((await auth()).user_id, owner);

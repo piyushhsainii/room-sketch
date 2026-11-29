@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { getBuiltInViews, type CameraView } from '@/components/workspace/lib/camera';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
 import type { Floor } from '@/components/workspace/lib/floor-data';
+import { buildRoofFaces } from '@/components/workspace/lib/roof-geometry';
 import { FURNITURE_COLORS } from '@/components/workspace/lib/furniture-constants';
 import { gamingParts, isGamingAsset, isRug, RUG_FINISHES, type RugFinish } from '@/components/workspace/lib/gaming-catalog';
 import { resolveLightTransform } from '@/components/workspace/lib/lights/resolveLightPosition';
@@ -11,7 +12,7 @@ import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { furniture, lineWalls, openingFrames, roomFinishes, zones } from './scene-inspection';
 
-export const PREVIEW_VIEWS = ['plan_2d', 'iso_3d', 'top_down', 'front', 'cutaway', 'xray', 'named_camera'] as const;
+export const PREVIEW_VIEWS = ['plan_2d', 'iso_3d', 'top_down', 'front', 'cutaway', 'xray', 'named_camera', 'exterior'] as const;
 export const PREVIEW_MODES = ['solid', 'cutaway', 'xray'] as const;
 export type PreviewView = typeof PREVIEW_VIEWS[number];
 export type PreviewMode = typeof PREVIEW_MODES[number];
@@ -35,6 +36,7 @@ function validCamera(view: unknown): view is CameraView {
 }
 
 function facing(floor: Floor, view: PreviewView, camera?: string) {
+  if (view === 'exterior') return new Vector3(1, .65, 1.4).normalize();
   if (view === 'top_down') return new Vector3(0, 1, .00001).normalize();
   if (view === 'front') return new Vector3(0, 0, 1);
   if (view !== 'named_camera') return new Vector3(1, .86, 1).normalize();
@@ -52,16 +54,17 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
   const right = reference.cross(normal).normalize();
   const up = normal.clone().cross(right).normalize();
   const depth = ([x, y, z]: Point) => x * normal.x + y * normal.y + z * normal.z;
-  const fp = floor.state;
+  let fp = floor.state;
   const inspection = view === 'cutaway' || view === 'xray' ? view : mode ?? 'solid';
   const showRoom = view === 'top_down';
-  const frames = openingFrames(fp);
+  let frames = openingFrames(fp);
+  let floorOffset = 0;
   const faces: Face[] = [];
   let truncated = false;
   const add = (points: Point[], fill: string, opacity = 1, order = 0) => {
     if (points.length < 3 || !points.every(point => point.every(Number.isFinite))) return;
     if (faces.length >= MAX_FACES) { truncated = true; return; }
-    faces.push({ points, fill, opacity, order });
+    faces.push({ points: points.map(([x, y, z]) => [x, y + floorOffset, z]), fill, opacity, order });
   };
 
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, angle: number, color: string, opacity = 1) => {
@@ -115,6 +118,11 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
     slice(cursor, span, 0, renderedHeight);
   };
 
+  const sceneFloors = view === 'exterior' ? document.projectFloorPlan.floors.filter(item => item.visible || item.id === floor.id) : [floor];
+  for (const floor of sceneFloors) {
+  fp = floor.state;
+  frames = openingFrames(fp);
+  floorOffset = view === 'exterior' ? floor.elevation : 0;
   for (const zone of zones(fp)) {
     const finishes = roomFinishes(document, zone);
     add(zone.polygon.map(point => [point.x, 0, point.z]), materialColor(finishes.floor, '#d7cfbf'), 1, -1);
@@ -193,6 +201,12 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
     box(x, y, z, light.width ?? .19, .08, .08, transform.rot, safeColor(light.color, '#f7ba51'), .95);
   }
 
+  if (inspection === 'solid' && !showRoom && document.projectFloorPlan.roof) {
+    for (const face of buildRoofFaces(document.projectFloorPlan.roof, document.projectFloorPlan.floors)) {
+      if (face.floorId === floor.id) add(face.points.map(([x, y, z]) => [x, y - floor.elevation, z] as Point), shade(face.color, face.kind === 'edge' ? .8 : 1), 1);
+    }
+  }
+  }
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const projected = faces.map(face => {
     const points = face.points.map(([x, y, z]) => {

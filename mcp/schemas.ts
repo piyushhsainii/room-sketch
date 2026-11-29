@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roofConfigSchema } from '@/components/workspace/lib/roof-schema';
 import { OUTDOOR_OBJECT_TYPES } from '@/components/workspace/lib/outdoor-constants';
 import { DOOR_VARIANTS, GLAZING_OPTIONS, WINDOW_VARIANTS } from '@/components/workspace/lib/opening-options';
 import { LIGHT_FIXTURE_DEFAULTS, type LightFixtureType } from '@/components/workspace/lights-constant';
@@ -51,6 +52,8 @@ const wallHeight = z.number().min(.3).max(12).describe('Wall height above this f
 const point = z.object({ x: coordinate, z: coordinate }).strict();
 const openingTypes = z.enum(['door', 'window', 'opening']);
 const operations = [
+  z.object({ op: z.literal('set_roof'), floor_id: id,
+    roof: roofConfigSchema.describe('Complete project roof configuration. Section floorId accepts an earlier floor reference. Explicit sections replace automatic coverage. Pitch is in degrees.') }).strict(),
   z.object({ op: z.literal('remove_polygon_room'), floor_id: id, id, expected_hash: entityHash }).strict(),
   z.object({ op: z.literal('add_polygon_room'), floor_id: id, ref: id, label,
     vertices: z.array(z.object({ x: coordinate, z: coordinate }).strict()).min(3).max(100),

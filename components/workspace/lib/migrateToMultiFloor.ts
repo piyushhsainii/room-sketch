@@ -7,6 +7,7 @@ export function migrateToMultiFloor(
   if (isProjectFloorPlan(data)) {
     return {
       ...data,
+      roof: data.roof ?? { ...DEFAULT_ROOF },
       floors: data.floors.map(migrateFloorWindowVariants),
     };
   }

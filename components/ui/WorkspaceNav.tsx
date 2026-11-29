@@ -9,7 +9,8 @@ import { exportDXF } from '../workspace/lib/export/exportDxf';
 import { exportGLTF, exportOBJ } from '../workspace/lib/export/exportgltfobj';
 import { exportSVG } from '../workspace/lib/export/exportsvg';
 import FloorSwitcher from './FloorSwitcherUI';
-import { Floor } from '../workspace/lib/floor-data';
+import { Floor, RoofConfig } from '../workspace/lib/floor-data';
+import { RoofControls } from './RoofControls';
 import { ExportMenuCard, ExportMenuSection, FormatIcon } from './MenuCard';
 import { ChevronDown, Maximize, Minimize, Share2, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -50,6 +51,8 @@ interface WorkspaceNavProps {
     onReorderFloors: (newFloors: Floor[]) => void
     onSetViewMode: (mode: "single" | "stacked" | "stacked-full") => void
     onSetShowUnderlay: (value: boolean) => void
+    roof: RoofConfig
+    onSetRoof: (roof: RoofConfig) => void
 
     // NEW — for 3D snapshot export
     scene3DRef: React.RefObject<Scene3DHandle | null>
@@ -191,6 +194,8 @@ const WorkspaceNav = ({
     onSetViewMode,
     scene3DRef,
     onSetShowUnderlay,
+    roof,
+    onSetRoof,
     showUnderlay,
     onDeleteFloor,
     onReorderFloors
@@ -466,6 +471,7 @@ const WorkspaceNav = ({
                 onReorderFloors={onReorderFloors}
                 onSetViewMode={onSetViewMode}
             />
+            <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId} onChange={onSetRoof} />
             <div style={{ flex: 1 }} />
             <label style={{ fontSize: 11, color: CLAY.textMuted, fontFamily: CLAY.font }}>Ceiling height</label>
             <input type="number" min={2} max={6} step={0.1} value={fp.roomHeight}

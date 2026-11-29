@@ -3,6 +3,7 @@ import { pointInPolygon, zones } from './scene-inspection';
 import { entityId } from './entity-ids';
 import type { DoorStyle, EditorOpening, EditorRoom, FloorPlanState, FloorMaterial, WallMaterial } from '@/components/workspace/lib/constants';
 import type { ProjectFloorPlan } from '@/components/workspace/lib/floor-data';
+import type { RoofConfig } from '@/components/workspace/lib/floor-data';
 import type { SceneConfig } from '@/components/workspace/lib/scene-config';
 import { customFurnitureSize, getFurnitureFootprintFor, type FurnitureType } from '@/components/workspace/lib/furniture-constants';
 import { DEFAULT_FP } from '@/components/workspace/lib/constants';
@@ -152,6 +153,22 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       continue;
     }
     switch (operation.op) {
+      case 'set_roof': {
+        const roof = structuredClone(operation.roof);
+        const materials = materialCatalog(fullMaterials);
+        for (const setting of [roof, ...(roof.sections ?? [])]) {
+          if (setting.material && !materials.some(material => material.id === setting.material && material.domains.includes('wall')))
+            throw new McpToolError('unsupported_material', 'Roof finish is unavailable for this account. Search wall or exterior materials.');
+        }
+        for (const section of roof.sections ?? []) {
+          section.floorId = resolve(section.floorId);
+          if (!document.projectFloorPlan.floors.some(floor => floor.id === section.floorId))
+            throw new McpToolError('not_found', `Roof section floor not found: ${section.floorId}`);
+        }
+        document.projectFloorPlan.roof = roof as RoofConfig;
+        changes.push(`Set ${roof.type} roof with ${roof.sections?.length ?? 0} explicit sections`);
+        break;
+      }
       case 'repair_outdoor_surface': {
         changes.push(repairWorkspaceSurface(floor, resolve(operation.id)));
         break;

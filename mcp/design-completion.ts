@@ -141,11 +141,12 @@ export function completeBatchDesign(document: DesignDocument, operations: Operat
   const fallback = [context.name, ...roomLabels].join(' ').slice(0, 4000)
   return completeDesign(document, context.brief ?? { brief: context.requestText ?? fallback }, fullMaterials, {
     finishesOnly: !context.brief && !build,
+    preserveRoof: operations.some(operation => operation.op === 'set_roof'),
   })
 }
 
 export function completeDesign(document: DesignDocument, input: DesignBrief, fullMaterials: boolean,
-  { finishesOnly = false }: { finishesOnly?: boolean } = {}) {
+  { finishesOnly = false, preserveRoof = false }: { finishesOnly?: boolean; preserveRoof?: boolean } = {}) {
   const { projectFloorPlan: plan, sceneConfig: scene } = document
   const defaults = defaultDesignProfile(input.brief, input.building_type)
   const profile = { ...defaults, ...plan.styleProfile, buildingType: input.building_type ?? plan.styleProfile?.buildingType ?? defaults.buildingType,
@@ -171,7 +172,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
     scene.groundMaterial = ground
     changes.push(`Filled ground material with ${ground}.`)
   }
-  if (!finishesOnly && (!plan.roof || plan.roof.type === 'none')) {
+  if (!finishesOnly && !preserveRoof && (!plan.roof || plan.roof.type === 'none')) {
     plan.roof = { type: 'flat', visible: true, color: '#54504B', material: 'paint', overhang: 0.12, parapet: 0.18 }
     changes.push('Added a flat roof with a parapet.')
   } else if (!finishesOnly && plan.roof.type !== 'flat') {

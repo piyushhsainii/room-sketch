@@ -1,57 +1,39 @@
-import { WallMat } from '../objects/wallmat'
-import { Path, Shape } from 'three'
-import { useMemo } from 'react'
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Path, Shape } from 'three'
+import { useEffect, useMemo } from 'react'
+import { buildRoofFaces, type RoofFace } from '../lib/roof-geometry'
+import { MATERIAL_REGISTRY } from '../lib/constants'
+import { useTextureMaterialProps } from '../texture/textureLoader'
 import type { Floor, RoofConfig } from '../lib/floor-data'
 import type { EditorOpening, EditorRoom } from '../lib/constants'
 import { facadePoint } from '../lib/outdoor-anchors'
 import { sharedWallRuns } from './inspection-wall'
 import type { Point } from '../lib/stairs-constants'
 
-export function BuildingRoof({ roof, floor, elevation }: { roof: RoofConfig; floor: Floor; elevation: number }) {
-    if (roof.type !== 'flat' || !roof.visible) return null
-    const overhang = Math.max(0, roof.overhang ?? 0.12)
-    const cap = roof.color ?? '#54504B'
-    const material = roof.material ?? 'paint'
-    const parapet = Math.max(0, roof.parapet ?? 0)
-    const rooms = floor.state.rooms.filter(room => (room.wallType ?? 'solid') === 'solid')
-    const nodes = new Map(floor.state.lineNodes.map(node => [node.id, node]))
-    return <group position={[0, elevation + floor.state.roomHeight, 0]}>
-        {rooms.map(room => {
-            const borders = (['north', 'south', 'east', 'west'] as const).map(side =>
-                sharedWallRuns(room, side, rooms, false).length === 0)
-            const offsets = borders.map(exposed => exposed ? overhang : 0)
-            const [north, south, east, west] = offsets
-            const width = room.width + west + east, depth = room.depth + north + south
-            const x = room.x + (width / 2) - west, z = room.z + (depth / 2) - north
-            return <group key={room.id} position={[x, 0, z]}>
-                <mesh position={[0, 0.078, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[width, 0.15, depth]} />
-                    <WallMat mat={material} color={cap} width={width} height={depth} depth={0.15} roughness={0.92} />
-                </mesh>
-                {parapet > 0 && [-1, 1].map(sign => <group key={sign}>
-                    {borders[sign < 0 ? 0 : 1] && <mesh position={[0, 0.15 + parapet / 2, sign * (depth / 2 - 0.035)]} castShadow>
-                        <boxGeometry args={[width, parapet, 0.07]} />
-                        <meshStandardMaterial color={cap} roughness={0.88} />
-                    </mesh>}
-                    {borders[sign < 0 ? 3 : 2] && <mesh position={[sign * (width / 2 - 0.035), 0.15 + parapet / 2, 0]} castShadow>
-                        <boxGeometry args={[0.07, parapet, Math.max(0.03, depth - 0.14)]} />
-                        <meshStandardMaterial color={cap} roughness={0.88} />
-                    </mesh>}
-                </group>)}
-            </group>
-        })}
-        {!rooms.length && floor.state.closedShapes.filter(shape => !shape.cutout?.enabled).map(shape => {
-            const points = shape.nodeIds.map(id => nodes.get(id)).filter(node => node !== undefined)
-            if (points.length < 3) return null
-            const slab = new Shape()
-            slab.moveTo(points[0].x, -points[0].z)
-            for (const point of points.slice(1)) slab.lineTo(point.x, -point.z)
-            slab.closePath()
-            return <mesh key={shape.id} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
-                <extrudeGeometry args={[slab, { depth: 0.15, bevelEnabled: false }]} />
-                <meshStandardMaterial color={cap} roughness={0.92} />
-            </mesh>
-        })}
+function RoofPanel({ face }: { face: RoofFace }) {
+    const finish = MATERIAL_REGISTRY[face.material] ?? MATERIAL_REGISTRY.paint
+    const { textures } = useTextureMaterialProps({ map: finish.textureUrl, normalMap: finish.normalMapUrl, roughnessMap: finish.roughnessMapUrl }, finish.repeatScale, finish.repeatScale)
+    const geometry = useMemo(() => {
+        const geometry = new BufferGeometry(), positions: number[] = [], uv: number[] = []
+        const p = face.kind === 'surface' ? [...face.points].reverse() : face.points
+        for (let i = 1; i < p.length - 1; i++) for (const point of [p[0], p[i], p[i + 1]]) {
+            positions.push(...point); uv.push(point[0], point[2])
+        }
+        geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+        geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+        geometry.computeVertexNormals()
+        return geometry
+    }, [face])
+    useEffect(() => () => geometry.dispose(), [geometry])
+    return <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial {...textures} color={face.color} roughness={finish.roughness} metalness={finish.metalness} side={DoubleSide} />
+    </mesh>
+}
+
+export function BuildingRoof({ roof, floor, floors, elevation }: { roof: RoofConfig; floor: Floor; floors?: Floor[]; elevation: number }) {
+    const faces = useMemo(() => buildRoofFaces(roof, floors ?? [floor]).filter(face => face.floorId === floor.id), [roof, floors, floor])
+    if (!roof.visible || roof.type === 'none') return null
+    return <group name={`roof-${floor.id}`} position={[0, elevation - floor.elevation, 0]}>
+        {faces.map((face, i) => <RoofPanel key={face.sectionId + ':' + i} face={face} />)}
     </group>
 }
 

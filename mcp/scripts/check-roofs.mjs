@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const require = createRequire(import.meta.url), root = process.cwd();
+const output = resolve(process.argv[2] ?? 'artifacts/doraemon-house');
+const document = JSON.parse(await readFile(join(output, 'document.json'), 'utf8'));
+const route = resolve(root, 'app/qa-roof-system'), port = 3152, debugPort = 9349;
+let server, chrome, socket, created = false, outputLog = '';
+const profile = resolve(root, '.roof-test-browser');
+const fixture = `"use client";
+import { useEffect, useRef, useState } from 'react';
+import EditorPreview from '@/components/workspace/EditorPreview';
+import { RoofControls } from '@/components/ui/RoofControls';
+import type { DesignDocument } from '@/mcp/document';
+const initial = ${JSON.stringify(document)} as unknown as DesignDocument;
+export default function RoofTest() {
+ const [roof, setRoof] = useState(initial.projectFloorPlan.roof), [inspection, setInspection] = useState<'solid'|'cutaway'>('solid');
+ const scene = useRef(null), root = useRef(null), plan = initial.projectFloorPlan;
+ useEffect(()=>{ (window as any).__roofScene=scene;return()=>{delete (window as any).__roofScene}},[]);
+ return <main style={{height:'100vh',display:'flex',flexDirection:'column'}}>
+  <header style={{display:'flex',gap:24,padding:16,background:'#FBF8F2',zIndex:1}}>
+   <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof}/>
+   <button onClick={()=>setInspection(i=>i==='solid'?'cutaway':'solid')}>Toggle cutaway</button>
+   <output style={{display:'none'}} data-testid="roof-state">{JSON.stringify(roof)}</output>
+  </header><div style={{flex:1,minHeight:0}}>
+   <EditorPreview sceneRef={scene} exportRootRef={root} floors={plan.floors} activeFloorId={plan.activeFloorId} activeFp={plan.floors[0].state}
+    sceneConfig={initial.sceneConfig} viewMode="stacked-full" showUnderlay={false} inspection={inspection} roof={roof} designed cutoutDrawInProgress={false}/>
+  </div>
+ </main>;
+}`;
+async function eventually(check, label) {
+ for(let i=0;i<150;i++){const value=await check();if(value)return value;if(server?.exitCode!=null)throw Error(outputLog);await delay(500);}
+ throw Error(`Timed out: ${label}. ${outputLog.slice(-1400)}`);
+}
+async function stop(child) {
+ if(!child||child.exitCode!==null)return;
+ if(process.platform==='win32') await new Promise(done=>spawn('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',done));
+ else child.kill();
+}
+try {
+ await mkdir(route);created=true;await writeFile(join(route,'page.tsx'),fixture);
+ server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','-p',String(port),'-H','127.0.0.1'],{cwd:root,env:process.env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+ for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{outputLog=(outputLog+data).slice(-10000)});
+ await eventually(async()=>{try{return(await fetch(`http://127.0.0.1:${port}/qa-roof-system`)).ok}catch{return false}},'Next fixture');
+ chrome=spawn(process.env.CHROME_PATH??'C:/Program Files/Google/Chrome/Application/chrome.exe',[
+  '--headless','--no-first-run','--disable-background-networking','--enable-unsafe-swiftshader',`--remote-debugging-port=${debugPort}`,`--user-data-dir=${profile}`,'about:blank'],{windowsHide:true,stdio:'ignore'});
+ const tab=await eventually(async()=>{try{return(await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(r=>r.json())).find(t=>t.type==='page')}catch{return false}},'Chrome');
+ socket=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((done,reject)=>{socket.onopen=done;socket.onerror=reject});
+ const waiting=new Map();let sequence=0;
+ socket.onmessage=event=>{const reply=JSON.parse(event.data),request=waiting.get(reply.id);if(!request)return;waiting.delete(reply.id);reply.error?request.reject(Error(reply.error.message)):request.done(reply.result)};
+ const send=(method,params={})=>new Promise((done,reject)=>{waiting.set(++sequence,{done,reject});socket.send(JSON.stringify({id:sequence,method,params}))});
+ const evaluate=async expression=>{const reply=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description??'Browser exception');return reply.result.value};
+ await send('Emulation.setDeviceMetricsOverride',{width:1200,height:850,deviceScaleFactor:1,mobile:false});
+ await send('Page.navigate',{url:`http://127.0.0.1:${port}/qa-roof-system`});
+ await eventually(()=>evaluate(`!!document.querySelector('canvas') && !!document.querySelector('[aria-label="Roof section"]')`).catch(()=>false),'roof controls and WebGL');
+ await eventually(()=>evaluate(`!!window.__roofScene?.current?.getCurrentView()`),'camera');
+ await evaluate(`window.__roofScene.current.flyTo({id:'roof-iso',label:'House',position:[22,16,24],target:[6,3,5]});true`);
+ await delay(2000);
+ const capture=async name=>{const screenshot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name),Buffer.from(screenshot.data,'base64'))};
+ await capture('editor-exterior.png');
+ await evaluate(`document.querySelector('summary').click(); true`);
+ await capture('editor-roof-controls.png');
+ const change=async(label,value)=>evaluate(`(()=>{const element=document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');const setter=Object.getOwnPropertyDescriptor(element instanceof HTMLSelectElement?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(element,${JSON.stringify(value)});element.dispatchEvent(new Event('change',{bubbles:true}));element.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+ await change('Roof section','building');
+ await change('Roof shape','hip');
+ await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).type==='hip'`),'shape edit');
+ await change('Roof section',document.projectFloorPlan.roof.sections[0].id);
+ await change('Roof shape','shed');
+ await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).sections[0].type==='shed'`),'section edit');
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Toggle cutaway').click();true`);
+ await capture('editor-cutaway.png');
+ assert.equal(await evaluate(`document.body.innerText.includes('Application error')`),false);
+ console.log('PASS WebGL exterior, roof controls, default shape edit, section edit and cutaway');
+} finally {
+ socket?.close();await stop(chrome);await stop(server);
+ assert.equal(route,resolve(root,'app/qa-roof-system'));
+ if(created){
+  await unlink(join(route,'page.tsx'));await rmdir(route);
+  for(const file of ['.next/dev/types/app/qa-roof-system/page.ts','.next/dev/types/validator.ts'])await unlink(resolve(root,file)).catch(error=>{if(error.code!=='ENOENT')throw error});
+ }
+ // Keep this isolated browser profile for inspection; never remove a user browser profile.
+}

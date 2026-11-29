@@ -314,3 +314,21 @@ test('connector can discover required fields, find masonry, and see a blocked un
   const refused = value(await call('save_workspace_build', { ...input, preview_token: preview.preview_token }));
   expect(refused.error.code).toBe('workspace_not_ready');
 });
+
+test('roof capability, operation fields and finish domain are available through MCP', async () => {
+  const call = (name: string, args: object) => rpc('tools/call', { name, arguments: args }, 'test-read');
+  expect(value(await call('get_capabilities', {}))).toMatchObject({ features: { roofs: true }, roofs: { types: expect.arrayContaining(['gable', 'hip', 'shed', 'flat']) } });
+  expect(value(await call('get_build_schema', { operations: 'set_roof' })).schemas).toMatchObject([{ op: 'set_roof', required: ['floor_id', 'roof'] }]);
+  const materials = value(await call('search_catalog', { kind: 'materials', domain: 'roof', query: 'paint' }));
+  expect(materials.entries).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'paint', surface_domains: expect.arrayContaining(['roof']) })]));
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const project = value(await call('get_project', { project_id }));
+  const preview = value(await rpc('tools/call', { name: 'preview_changes', arguments: {
+    project_id, base_revision: project.revision,
+    operations: [{ op: 'set_roof', floor_id: project.floors[0].id, roof: { type: 'gable', visible: true, color: '#E84E37', pitch: 35 } }],
+    requested_requirements: [{ item: 'red gabled roof' }],
+  } }));
+  expect(preview.proposed.roof).toMatchObject({ type: 'gable', color: '#E84E37' });
+  expect(preview.requirements).toEqual([expect.objectContaining({ item: 'red gabled roof', status: 'placed' })]);
+  expect(preview.preview_token).toEqual(expect.any(String));
+});

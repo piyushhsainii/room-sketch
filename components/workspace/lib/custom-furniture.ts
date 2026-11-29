@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, CylinderGeometry, Euler, Quaternion } from 'three'
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, Quaternion } from 'three'
 import { GAMING_ASSETS, gamingParts, isGamingAsset } from './gaming-catalog'
 
 export const CUSTOM_ASSETS = {
@@ -49,7 +49,7 @@ export function isCustomAsset(id: string): id is CustomAssetId {
 }
 
 export type GlbPart = { shape: ModelPart['shape']; position: Dimensions; size: Dimensions; color: string; metalness: number; alpha: number;
-    yaw?: number; pitch?: number; glow?: number; sides?: number; roughness?: number }
+    yaw?: number; pitch?: number; glow?: number; sides?: number; roughness?: number; vertices?: number[] }
 
 export function resolveFurnitureParts(id: CustomAssetId, size: Dimensions, palette = DEFAULT_FURNITURE_PALETTE,
     modelParts = DEFAULT_MODEL_PARTS): GlbPart[] {
@@ -115,13 +115,21 @@ export function buildFurnitureGlb(id: CustomAssetId, size: Dimensions, palette?:
 }
 
 export function packRoomSketchGlb(parts: GlbPart[]): ArrayBuffer {
-    const shapeKey = (part: GlbPart) => part.shape === 'box' ? 'box' : String(part.sides ?? 24)
+    const shapeKey = (part: GlbPart) => part.vertices ? `mesh-${parts.indexOf(part)}` : part.shape === 'box' ? 'box' : String(part.sides ?? 24)
     const shapes = [...new Set(parts.map(shapeKey))]
     const data: Uint8Array[] = []
     const bufferViews: { buffer: number; byteOffset: number; byteLength: number; target: number }[] = []
     let byteLength = 0
     const accessors = shapes.flatMap(shape => {
-        const geometry = shape === 'box' ? new BoxGeometry(1, 1, 1) : new CylinderGeometry(.5, .5, 1, Number(shape))
+        const geometry = shape.startsWith('mesh-') ? new BufferGeometry() : shape === 'box' ? new BoxGeometry(1, 1, 1) : new CylinderGeometry(.5, .5, 1, Number(shape))
+        if (shape.startsWith('mesh-')) {
+            const vertices = parts[Number(shape.slice(5))].vertices!
+            geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+            geometry.setIndex(Array.from({ length: vertices.length / 3 }, (_, i) => i))
+            geometry.computeVertexNormals()
+        }
+        geometry.computeBoundingBox()
+        const min = geometry.boundingBox!.min.toArray(), max = geometry.boundingBox!.max.toArray()
         const { position, normal } = geometry.attributes
         const indices = geometry.index!
         for (const attribute of [position, normal, indices]) {
@@ -133,7 +141,7 @@ export function packRoomSketchGlb(parts: GlbPart[]): ArrayBuffer {
         geometry.dispose()
         const offset = bufferViews.length - 3
         return [
-            { bufferView: offset, componentType: 5126, count: position.count, type: 'VEC3', min: [-.5, -.5, -.5], max: [.5, .5, .5] },
+            { bufferView: offset, componentType: 5126, count: position.count, type: 'VEC3', min, max },
             { bufferView: offset + 1, componentType: 5126, count: normal.count, type: 'VEC3' },
             { bufferView: offset + 2, componentType: 5123, count: indices.count, type: 'SCALAR' },
         ]
@@ -142,7 +150,7 @@ export function packRoomSketchGlb(parts: GlbPart[]): ArrayBuffer {
         const color = new Color(part.color)
         return { pbrMetallicRoughness: { baseColorFactor: [color.r, color.g, color.b, part.alpha], metallicFactor: part.metalness, roughnessFactor: part.roughness ?? .65 },
             ...(part.glow && { emissiveFactor: [color.r, color.g, color.b], extensions: { KHR_materials_emissive_strength: { emissiveStrength: part.glow } } }),
-            ...(part.alpha < 1 ? { alphaMode: 'BLEND', doubleSided: true } : {}) }
+            ...(part.alpha < 1 ? { alphaMode: 'BLEND', doubleSided: true } : {}), ...(part.vertices && { doubleSided: true }) }
     })
     const json = new TextEncoder().encode(JSON.stringify({
         asset: { version: '2.0', generator: 'RoomSketch' }, scene: 0,

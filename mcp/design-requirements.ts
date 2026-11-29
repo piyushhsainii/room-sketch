@@ -6,6 +6,7 @@ import { catalogIdentityIndex, catalogSearchEnabled, normalizeCatalog } from './
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { buildRoofFaces, resolveRoofSections } from '@/components/workspace/lib/roof-geometry';
 
 export const requirementStatus = z.enum(['placed', 'approximated', 'needs_custom', 'unsupported']);
 const MAX_REQUIREMENTS = 100;
@@ -105,6 +106,55 @@ function inspectUnscopedRequirements(document: DesignDocument, text?: string, re
     const approximate = (evidence: string[], detail: string): Requirement => ({ item, status: 'approximated', evidence, detail });
     const custom = (detail: string): Requirement => ({ item, status: 'needs_custom', detail });
     const missing = (catalog_ids: string[], detail: string): Requirement => ({ item, status: 'unsupported', detail, catalog_ids });
+    if (/^(?:two|2)[ -]stor(?:e|ey|y).*(?:house|home|building)$/i.test(item)) {
+      return floors.length === 2 ? exact(floors.map(f => f.id), 'Two saved storeys are present.') : missing([], 'Exactly two storeys are required.');
+    }
+    if (/^(?:cream|beige) exterior walls$/i.test(item)) {
+      const finished = rooms.filter(room => String(roomConfigs.get(room.id)?.exteriorWallMaterial ?? room.exteriorWallMaterial) === 'solid-beige');
+      return rooms.length && finished.length === rooms.length ? exact(finished.map(room => room.id), 'Cream/beige exterior finish is applied to all rooms.') : missing(['solid-beige'], 'Apply the beige exterior finish to all rooms.');
+    }
+    if (/^wooden entrance door$/i.test(item)) {
+      const doors = floors.flatMap(f => f.state.openings).filter(o => o.type === 'door' && /wood/.test(o.material ?? ''));
+      return doors.length ? exact(doors.map(o => o.id), 'Wood-finished doors are present; inspect exterior placement in the preview.') : missing([], 'No wood-finished door is present.');
+    }
+    if (/^windows?$/i.test(item)) {
+      const windows = floors.flatMap(f => f.state.openings).filter(o => o.type === 'window');
+      return windows.length ? exact(windows.map(o => o.id), 'Hosted windows are present.') : missing([], 'No windows are present.');
+    }
+    if (/^garden planters?$/i.test(item)) {
+      const planters = floors.flatMap(f => f.state.outdoorObjects).filter(o => o.type === 'planter');
+      return planters.length ? exact(planters.map(o => o.id), 'Garden planters are present.') : missing(['planter'], 'No garden planters are present.');
+    }
+    if (/^stair connecting two floors$/i.test(item)) {
+      const allFloors = document.projectFloorPlan.floors;
+      const stairs = floors.flatMap(f => f.state.stairs).filter(s => s.toLevel && allFloors.some(f => f.id === s.toLevel) && s.fromLevel !== s.toLevel);
+      return stairs.length ? exact(stairs.map(s => s.id), 'A stair connects distinct saved floors.') : missing([], 'No connected stair is present.');
+    }
+    if (/\broofs?\b/i.test(item)) {
+      if (/\b(mansard|gambrel|dome|curved|conical)\b/i.test(item)) return missing([], 'This roof shape is not supported by the current roof builder.');
+      const roof = document.projectFloorPlan.roof;
+      const type = /\bgabl(?:e|ed)\b/i.test(item) ? 'gable' : /\bhip(?:ped)?\b/i.test(item) ? 'hip' : /\bshed\b/i.test(item) ? 'shed' : /\bflat\b/i.test(item) ? 'flat' : undefined;
+      const sections = resolveRoofSections(roof, floors).filter(section => !type || section.type === type);
+      const matches = sections.filter(section => {
+        if (/\b(?:tile|tiled)\b/i.test(item) && !/tile/.test(section.material ?? '')) return false;
+        const color = section.color ?? '#B64A35';
+        const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+        if (/\bred\b/i.test(item)) return r > g * 1.25 && r > b * 1.25;
+        if (/\bblue\b/i.test(item)) return b > r * 1.25 && b > g * 1.1;
+        if (/\bgreen\b/i.test(item)) return g > r * 1.1 && g > b * 1.1;
+        if (/\bwhite\b/i.test(item)) return Math.min(r, g, b) > 210;
+        if (/\bblack\b/i.test(item)) return Math.max(r, g, b) < 65;
+        if (/\bgr[ae]y\b/i.test(item)) return Math.max(r, g, b) - Math.min(r, g, b) < 25;
+        return true;
+      });
+      const evidence = new Set(buildRoofFaces(roof, floors).filter(face => face.kind === 'surface').map(face => face.sectionId));
+      const present = matches.filter(section => evidence.has(section.id));
+      const compound = /\b(intersecting|cross(?:ed)?|compound)\b/i.test(item);
+      const crossing = !compound || present.some((a, i) => present.some((b, j) => i !== j && a.floorId === b.floorId && (a.ridgeAxis ?? 'x') !== (b.ridgeAxis ?? 'x') &&
+        Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) && Math.min(a.z + a.depth, b.z + b.depth) > Math.max(a.z, b.z)));
+      return present.length && crossing ? exact(present.map(section => section.id), 'Visible roof geometry matches the requested shape, color and compound arrangement.') :
+        missing([], 'Roof geometry does not match the requested shape, color or intersecting sections. Use set_roof and inspect its preview.');
+    }
     if (/^(?:framed |wall )?(?:art|artwork|painting)s?$/i.test(item)) {
       const art = floors.flatMap(({ state }) => state.wallDecor.filter(decor => decor.type === 'painting').map(decor => decor.id));
       return art.length ? exact(art, 'Framed artwork is mounted in the requested scope.') :

@@ -20,6 +20,20 @@ export type RoofConfig = {
   color?: string;
   material?: WallMaterial;
   parapet?: number;
+  ridgeAxis?: 'x' | 'z';
+  thickness?: number;
+  sections?: RoofSection[];
+};
+
+/** Explicit roof volumes, anchored to the top of their host storey. */
+export type RoofSection = Omit<RoofConfig, 'visible' | 'sections'> & {
+  id: string;
+  floorId: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  heightOffset?: number;
 };
 
 export type ProjectFloorPlan = {

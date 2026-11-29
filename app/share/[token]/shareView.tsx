@@ -255,6 +255,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         }>
                             <Suspense fallback={null}>
                                 <Scene3D
+                                    roof={projectFloorPlan?.roof}
                                     exportRootRef={exportRootRef}
                                     ref={scene3DRef}
                                     activeFp={fp}

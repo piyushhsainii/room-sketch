@@ -3657,6 +3657,8 @@ export default function FloorPlanEditor({
                         onReorderFloors={reorderFloors}
                         onSetViewMode={setViewMode}
                         onSetShowUnderlay={setShowUnderlay}
+                        roof={roof}
+                        onSetRoof={setRoof}
                         showUnderlay={showUnderlay}
                         isDirty={isDirty}
                         scene3DRef={scene3DRef}

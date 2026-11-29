@@ -5,6 +5,7 @@ import { deriveFlatPlan2D } from '@/components/workspace/lib/export/flatten2d';
 import { customFurnitureSize, getFurnitureFootprintFor } from '@/components/workspace/lib/furniture-constants';
 import { isCustomAsset, packRoomSketchGlb, resolveFurnitureParts, type GlbPart } from '@/components/workspace/lib/custom-furniture';
 import type { Floor } from '@/components/workspace/lib/floor-data';
+import { buildRoofFaces } from '@/components/workspace/lib/roof-geometry';
 import { getFloorContentBounds } from '@/lib/helpers';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
@@ -63,6 +64,13 @@ function planPdf(floor: Floor, name: string, revision: string | null) {
 
 function sceneGlb(document: DesignDocument, floors: Floor[]) {
   const parts: GlbPart[] = [];
+  for (const face of buildRoofFaces(document.projectFloorPlan.roof, document.projectFloorPlan.floors)) {
+    if (!floors.some(floor => floor.id === face.floorId)) continue;
+    const points = face.kind === 'surface' ? [...face.points].reverse() : face.points;
+    const vertices: number[] = [];
+    for (let i = 1; i < points.length - 1; i++) for (const point of [points[0], points[i], points[i + 1]]) vertices.push(...point);
+    parts.push({ shape: 'box', vertices, position: [0, 0, 0], size: [1, 1, 1], color: face.color, metalness: 0, alpha: 1, roughness: .78 });
+  }
   const config = document.sceneConfig;
   const materials = new Map(config.rooms.map(room => [room.roomId, room]));
   const box = (position: GlbPart['position'], size: GlbPart['size'], material: string, yaw = 0) => {

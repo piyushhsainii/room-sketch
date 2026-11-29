@@ -6,6 +6,8 @@ Codex and Claude Code connect through RoomSketch browser sign-in. Enable connect
 
 ## What works
 
+- Roofs through `set_roof`: flat, gable, hip and shed, including pitch (5–65 degrees), ridge direction (`x`/`z`), overhang, thickness, color, finish and flat parapets. Optional sections define compound roofs on different floors. Schema discovery, editor controls, requirement verification, schematic exterior previews and GLB exports use the same geometry. Roofs are hidden in cutaway and x-ray inspection.
+
 - Stateless Streamable HTTP at `/api/mcp`, using the official MCP TypeScript SDK.
 - Account-owned, expiring, hashed, revocable access tokens; read/write scopes and optional project restrictions.
 - OAuth discovery, client registration, and browser approval tied to the user’s RoomSketch account. Connector OAuth adds client metadata documents, hosted callbacks, and refresh tokens.

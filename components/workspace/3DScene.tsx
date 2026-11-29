@@ -12,6 +12,7 @@ import { sunIntensity, sunLightColor, sunPosition, sunVectorFromAngles } from ".
 import type { SceneQuality } from './hooks/useSceneQuality'
 import { roomRgbEnabled, stripLightingBudget } from './lib/rgb-lighting'
 import type { RoofConfig } from './lib/floor-data'
+import { buildRoofFaces } from './lib/roof-geometry'
 import type { InspectionMode } from './mesh/inspection-wall'
 import { BuildingRoof } from './mesh/building-shell'
 import { FloorMat } from './objects/floormat'
@@ -124,7 +125,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     }, [floors, activeFloor, activeFloorId, viewMode, walkMode, inspectionFloors, displayMode])
     const spacing = displayMode === 'solid' ? 0 : floorSpacing
     const floorY = (floor: Floor) => floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
-    const highestFloor = floors.reduce<Floor | undefined>((highest, floor) => !highest || floor.elevation > highest.elevation ? floor : highest, undefined)
+    const roofFloors = useMemo(() => floors.map(floor => floor.id === activeFloorId ? { ...floor, state: activeFp } : floor), [floors, activeFloorId, activeFp])
     const stairConnections = useMemo(() => getStairConnections(floors.map(floor => floor.id === activeFloorId ? { ...floor, state: activeFp } : floor)), [floors, activeFloorId, activeFp])
     const stairCeilingCutouts = useMemo(() => {
         const cutouts = new Map<string, ReturnType<typeof stairCutoutFootprint>[]>()
@@ -151,16 +152,15 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             if (!bounds) continue
             const y = floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
             const height = Math.max(state.roomHeight, ...state.lineSegments.map(wall => wall.height ?? 0), ...state.stairs.map(stair => stair.rise ?? 0))
-            const hasRoof = displayMode === 'solid' && floor.id === highestFloor?.id && roof?.visible && roof.type === 'flat'
-            const roofPad = hasRoof
-                ? Math.max(0, roof.overhang ?? 0.12) : 0
-            const roofHeight = hasRoof
-                ? 0.16 + Math.max(0, roof.parapet ?? 0) : 0
-            extents.expandByPoint(new THREE.Vector3(bounds.minX - roofPad, y, bounds.minZ - roofPad))
-            extents.expandByPoint(new THREE.Vector3(bounds.maxX + roofPad, y + Math.max(height, state.roomHeight + roofHeight), bounds.maxZ + roofPad))
+            extents.expandByPoint(new THREE.Vector3(bounds.minX, y, bounds.minZ))
+            extents.expandByPoint(new THREE.Vector3(bounds.maxX, y + height, bounds.maxZ))
+        }
+        if (roof && displayMode === 'solid') for (const face of buildRoofFaces(roof, roofFloors)) {
+            if (!floorsToRender.some(floor => floor.id === face.floorId)) continue
+            for (const [x, y, z] of face.points) extents.expandByPoint(new THREE.Vector3(x, y - activeElevation, z))
         }
         return extents
-    }, [floorsToRender, activeFloorId, activeFp, activeElevation, activeFloor?.order, spacing, displayMode, highestFloor?.id, roof])
+    }, [floorsToRender, activeFloorId, activeFp, activeElevation, activeFloor?.order, spacing, displayMode, roofFloors, roof])
     const perspective = camera as THREE.PerspectiveCamera
     const { fov } = perspective
     const hasViewport = size.width > 0 && size.height > 0
@@ -465,11 +465,10 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             {designed && quality === 'high' && displayMode === 'solid' && <ContactShadows
                 position={[sunCx, groundPlaneY + 0.003, sunCz]} scale={stageRadius * 2} far={7}
                 blur={2.4} opacity={0.21} resolution={256} frames={1} />}
-            {displayMode === 'solid' && roof && highestFloor && floorsToRender.some(floor => floor.id === highestFloor.id) &&
-                <BuildingRoof roof={roof} floor={highestFloor.id === activeFloorId ? { ...highestFloor, state: activeFp } : highestFloor}
-                    elevation={floorY(highestFloor)} />}
             <DesignedWindowFrames.Provider value={designed}>
-            <group ref={geometryRef}>
+            <group ref={group => { geometryRef.current = group; if (exportRootRef) exportRootRef.current = group }}>
+                {displayMode === 'solid' && roof && roofFloors.filter(floor => floorsToRender.some(f => f.id === floor.id)).map(floor =>
+                    <BuildingRoof key={'roof:' + floor.id} roof={roof} floor={floor} floors={roofFloors} elevation={floorY(floor)} />)}
                 {floorsToRender.map(floor => (
                     <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]}>
                         <FloorGeometry
@@ -477,7 +476,6 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
                             furnitureContactShadows={designed && quality !== 'performance'}
                             cfg={cfg}
-                            exportRootRef={floor.id === activeFloorId ? exportRootRef : undefined}
                             inspection={displayMode}
                             selectedId={floor.id === activeFloorId ? selectedId : undefined}
                             outdoorGuide={floor.id === activeFloorId ? outdoorGuide : undefined}

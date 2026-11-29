@@ -6,7 +6,7 @@ import { furnitureCatalog, lightCatalog, materialCatalog, openingCatalog, outdoo
 import { McpToolError } from './errors';
 
 export const catalogKinds = ['furniture', 'materials', 'openings', 'lights', 'outdoor'] as const;
-export const surfaceDomains = ['floor', 'wall', 'door', 'ceiling', 'exterior', 'furniture', 'outdoor', 'stairs', 'window'] as const;
+export const surfaceDomains = ['floor', 'wall', 'door', 'ceiling', 'exterior', 'roof', 'furniture', 'outdoor', 'stairs', 'window'] as const;
 type CatalogKind = typeof catalogKinds[number];
 type SurfaceDomain = typeof surfaceDomains[number];
 
@@ -116,7 +116,7 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
   if (kind === 'materials') {
     const item = entry as MaterialEntry;
     const surface_domains: SurfaceDomain[] = [...item.domains];
-    if (item.domains.includes('wall')) surface_domains.push('exterior');
+    if (item.domains.includes('wall')) surface_domains.push('exterior', 'roof');
     const ceiling_color = item.category === 'solid' && item.domains.includes('wall') ? MATERIAL_REGISTRY[item.id]?.color : undefined;
     if (ceiling_color) surface_domains.push('ceiling');
     const styles = item.id === 'stone-weathered-masonry' ? ['historic', 'classical', 'rustic'] : materialStyles[item.category];

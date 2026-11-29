@@ -181,7 +181,8 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
   if (selected.has('stairs')) for (const item of fp.stairs) {
     if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z,
       width: item.width, depth: item.depth, rotation: round(item.rotation * 180 / Math.PI),
-      rise: item.rise, steps: item.steps, material_id: item.materialId,
+      rise: item.rise, steps: item.steps, steps_1: item.steps1, steps_2: item.steps2, material_id: item.materialId,
+      railing: item.railing, tread: item.tread, skirt: item.skirt, flight_width: item.flightWidth, landing_thickness: item.landingThickness, show_center_wall: item.showCenterWall,
       destination_floor_id: item.toLevel, entity_hash: payloadHash(item) });
   }
   if (selected.has('wall_decor')) for (const item of fp.wallDecor) {

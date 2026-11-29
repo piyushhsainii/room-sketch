@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
 import { FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
-import { furnitureCatalog, lightCatalog, materialCatalog, openingCatalog, outdoorCatalog } from './catalog';
+import { furnitureCatalog, lightCatalog, materialCatalog, openingCatalog, outdoorCatalog, stairCatalog, stairRailingCatalog } from './catalog';
 import { McpToolError } from './errors';
 
-export const catalogKinds = ['furniture', 'materials', 'openings', 'lights', 'outdoor'] as const;
+export const catalogKinds = ['furniture', 'materials', 'openings', 'lights', 'outdoor', 'stairs', 'stair_railings'] as const;
 export const surfaceDomains = ['floor', 'wall', 'door', 'ceiling', 'exterior', 'roof', 'furniture', 'outdoor', 'stairs', 'window'] as const;
 type CatalogKind = typeof catalogKinds[number];
 type SurfaceDomain = typeof surfaceDomains[number];
@@ -21,7 +21,7 @@ type MaterialEntry = ReturnType<typeof materialCatalog>[number];
 type LightEntry = ReturnType<typeof lightCatalog>[number];
 type OpeningEntry = ReturnType<typeof openingCatalog>[number];
 type OutdoorEntry = ReturnType<typeof outdoorCatalog>[number];
-type RawEntry = FurnitureEntry | MaterialEntry | LightEntry | OpeningEntry | OutdoorEntry;
+type RawEntry = FurnitureEntry | MaterialEntry | LightEntry | OpeningEntry | OutdoorEntry | ReturnType<typeof stairCatalog>[number] | ReturnType<typeof stairRailingCatalog>[number];
 type Placement = 'floor' | 'floor_layer' | 'on_surface' | 'against_wall' | 'ceiling' | 'outside';
 export type CatalogMetadata = {
   kind: CatalogKind;
@@ -144,6 +144,8 @@ function rawCatalog(kind: CatalogKind, fullMaterials: boolean, allDomains = fals
     case 'openings': return openingCatalog();
     case 'lights': return lightCatalog();
     case 'outdoor': return outdoorCatalog();
+    case 'stairs': return stairCatalog();
+    case 'stair_railings': return stairRailingCatalog();
   }
 }
 

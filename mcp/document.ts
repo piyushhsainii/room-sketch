@@ -1,3 +1,4 @@
+import { validateStair } from './stairs';
 import { defaultOpeningVariant, editPolygon, validatePolygonGeometry } from './polygon-editing';
 import { pointInPolygon, zones } from './scene-inspection';
 import { entityId } from './entity-ids';
@@ -225,39 +226,36 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (!destination || destination.elevation <= floor.elevation)
           throw new McpToolError('invalid_geometry', 'The stair destination must be a higher floor in this project.');
         const { x, z, width, depth } = operation;
-        const rise = destination.elevation - floor.elevation;
-        const steps = operation.steps ?? Math.max(3, Math.ceil(rise / .185));
-        if (steps > 48 || rise / steps > .20 || rise / steps < .10 || depth / steps < .22)
-          throw new McpToolError('invalid_geometry', 'The run and step count must allow 0.10–0.20 m risers and at least 0.22 m of tread depth.');
-        const rotation = operation.rotation * Math.PI / 180;
-        const stair: PlacedStairs = { id: issueId(operation.ref), type: 'stairs-straight', x, z, width, depth, rotation,
-          rise, steps, fromLevel: floor.id, toLevel: destination.id, openingMode: 'destination', autoCutout: true, openingOffset: 0,
+        const stair: PlacedStairs = { id: issueId(operation.ref), type: operation.type ?? 'stairs-straight', x, z, width, depth,
+          rotation: operation.rotation * Math.PI / 180, openingMode: 'destination', autoCutout: true, openingOffset: 0,
           ...(operation.material_id && { materialId: operation.material_id }) };
-        const start = { x: x + width / 2 - Math.sin(rotation) * (depth / 2 + .2),
-          z: z + depth / 2 - Math.cos(rotation) * (depth / 2 + .2) };
-        const arrival = { x: x + width / 2 + Math.sin(rotation) * (depth / 2 + .2),
-          z: z + depth / 2 + Math.cos(rotation) * (depth / 2 + .2) };
-        const lower = zones(fp), upper = zones(destination.state);
-        const inside = (point: { x: number; z: number }, rooms: ReturnType<typeof zones>) =>
-          rooms.some(room => pointInPolygon(point, room.polygon));
-        const cutout = stairCutoutFootprint(stair);
-        if (![start, ...cutout].every(point => inside(point, lower)) || !inside(arrival, upper) ||
-          !inside({ x: x + width / 2, z: z + depth / 2 }, upper))
-          throw new McpToolError('invalid_geometry', 'Keep the flight and approach inside the source floor and end at a landing next to a destination slab.');
+        for (const [key, field] of Object.entries({ steps: 'steps', steps_1: 'steps1', steps_2: 'steps2', flight_width: 'flightWidth',
+          landing_thickness: 'landingThickness', show_center_wall: 'showCenterWall', railing: 'railing', tread: 'tread', skirt: 'skirt' }))
+          if ((operation as any)[key] !== undefined) (stair as any)[field] = structuredClone((operation as any)[key]);
+        validateStair(stair, floor, destination);
+        for (const finish of [stair.railing?.materialId, stair.skirt?.materialId]) if (finish) checkSurfaceFinish(finish, 'stairs', fullMaterials);
         fp.stairs.push(stair);
-        changes.push(`Connected ${floor.label} to ${destination.label} with a straight stair and destination cutout.`);
+        changes.push(`Connected ${floor.label} to ${destination.label} with ${stair.type} and destination cutout.`);
         break;
       }
       case 'update_stair': {
         const stair = fp.stairs.find(item => item?.id === resolve(operation.id));
         if (!stair) throw new McpToolError('not_found', 'Stair not found. Read the saved stairs with get_project or get_scene.');
         guardEntity(stair, operation.expected_hash);
-        if (stair.type === 'elevator') throw new McpToolError('unsupported_material', 'Tread finishes apply to stairs and ramps.');
-        if (operation.material_id) {
-          checkSurfaceFinish(operation.material_id, 'stairs', fullMaterials);
-          stair.materialId = operation.material_id;
-        } else delete stair.materialId;
-        changes.push(`Updated tread finish for ${stair.id}`);
+        if (operation.material_id !== undefined) {
+          if (operation.material_id) { checkSurfaceFinish(operation.material_id, 'stairs', fullMaterials); stair.materialId = operation.material_id; }
+          else delete stair.materialId;
+        }
+        for (const [key, field] of Object.entries({ type: 'type', x: 'x', z: 'z', width: 'width', depth: 'depth', steps: 'steps',
+          steps_1: 'steps1', steps_2: 'steps2', flight_width: 'flightWidth', landing_thickness: 'landingThickness',
+          show_center_wall: 'showCenterWall', railing: 'railing', tread: 'tread', skirt: 'skirt' }))
+          if ((operation as any)[key] !== undefined) (stair as any)[field] = structuredClone((operation as any)[key]);
+        if (operation.rotation !== undefined) stair.rotation = operation.rotation * Math.PI / 180;
+        const destination = document.projectFloorPlan.floors.find(item => item.id === resolve(operation.destination_floor_id ?? stair.toLevel ?? ''));
+        if (['type', 'x', 'z', 'width', 'depth', 'steps', 'steps_1', 'steps_2', 'rotation', 'destination_floor_id', 'flight_width']
+          .some(key => (operation as any)[key] !== undefined)) validateStair(stair, floor, destination);
+        for (const finish of [stair.railing?.materialId, stair.skirt?.materialId]) if (finish) checkSurfaceFinish(finish, 'stairs', fullMaterials);
+        changes.push(`Updated geometry and finishes for ${stair.id}`);
         break;
       }
       case 'update_room': {

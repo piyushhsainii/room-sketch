@@ -1,3 +1,4 @@
+import { stairOptions } from './stair-schema';
 import { z } from 'zod';
 import { roofConfigSchema } from '@/components/workspace/lib/roof-schema';
 import { OUTDOOR_OBJECT_TYPES } from '@/components/workspace/lib/outdoor-constants';
@@ -72,11 +73,13 @@ const operations = [
   z.object({ op: z.literal('add_stair'), floor_id: id, destination_floor_id: id, ref: id,
     x: coordinate.describe('X of the unrotated footprint corner.'), z: coordinate.describe('Z of the unrotated footprint corner.'),
     width: length.min(.8).max(4), depth: length.max(16),
-    rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).default(0)
+    rotation: rotation.default(0)
       .describe('Heading uphill in degrees, measured from +Z toward +X around the centre.'),
-    steps: z.number().int().min(3).max(48).optional(), material_id: id.optional().describe('Tread finish from list_materials with domain stairs.') }).strict(),
+    ...stairOptions, material_id: id.optional().describe('Tread finish from list_materials with domain stairs.') }).strict(),
   z.object({ op: z.literal('update_stair'), floor_id: id, id, expected_hash: entityHash,
-    material_id: id.nullable().describe('Tread finish from the stairs material catalog, or null for the default finish.') }).strict(),
+    ...stairOptions, x: coordinate.optional(), z: coordinate.optional(), width: length.min(.8).max(4).optional(), depth: length.max(16).optional(),
+    rotation: rotation.optional(), destination_floor_id: id.optional(),
+    material_id: id.nullable().optional().describe('Tread finish from the stairs material catalog, or null for the default finish.') }).strict(),
   z.object({ op: z.literal('update_room'), floor_id: id, id, expected_hash: entityHash,
     label: label.optional(), x: coordinate.optional(), z: coordinate.optional(),
     width: length.optional(), depth: length.optional(), wall_thickness: wallThickness.optional(), carry_contents: z.boolean().optional() }).strict(),

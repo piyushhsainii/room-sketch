@@ -95,16 +95,29 @@ export function Railing3D({
                 </mesh>
             )
         }
+    } else if (style === 'cable') {
+        const count = Math.max(1, Math.ceil(horizLen / Math.max(postSpacing, .05)))
+        for (let i = 0; i <= count; i++) {
+            const z = (i / count - .5) * horizLen
+            infill.push(<mesh key={`post_${i}`} position={[0, slope * z + railHeight / 2, z]} castShadow>
+                <boxGeometry args={[railThickness, railHeight, railThickness]} />
+                <meshStandardMaterial color={color} roughness={wallRoughness} metalness={.6} />
+            </mesh>)
+        }
+        for (let i = 1; i <= 5; i++) infill.push(<mesh key={`cable_${i}`} position={[0, railHeight * i / 6, 0]} rotation={[pitch, 0, 0]}>
+            <boxGeometry args={[.008, .008, railLen]} />
+            <meshStandardMaterial color={color} roughness={.35} metalness={.8} />
+        </mesh>)
     } else {
-        const spacing = style === 'cable' ? Math.max(postSpacing, 0.08) : postSpacing
+        const spacing = postSpacing
         const count = Math.max(2, Math.round(railLen / spacing))
         for (let i = 0; i <= count; i++) {
             const t = i / count
             const localZ = (t - 0.5) * horizLen
             infill.push(
                 <mesh key={`inf_${i}`} position={[0, slope * localZ + railHeight / 2, localZ]} castShadow>
-                    <boxGeometry args={[0.02, railHeight, style === 'cable' ? railThickness * 0.4 : 0.02]} />
-                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={style === 'cable' ? 0.6 : 0.2} />
+                    <boxGeometry args={[0.02, railHeight, 0.02]} />
+                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
                 </mesh>
             )
         }

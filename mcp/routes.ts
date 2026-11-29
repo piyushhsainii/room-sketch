@@ -22,7 +22,7 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
   if (width * depth > 100_000) throw new McpToolError('analysis_limit', 'Route grid exceeds 100,000 cells. Analyze a smaller floor.');
   const obstacles = furniture(fp).filter(item => !isRug(item.type) && item.bottom < 2 && item.top > .05);
   const stairs = fp.stairs.map(stair => ({ cx: stair.x + stair.width / 2, cz: stair.z + stair.depth / 2,
-    hw: stair.width / 2, hd: stair.depth / 2, rotation: stair.rotation }));
+    hw: stair.width / 2, hd: stair.depth / 2, rotation: -stair.rotation }));
   const boxes = [...obstacles.map(item => item.box), ...stairs];
   const walls = [...lineWalls(fp).filter(wall => wall.type !== 'open'), ...rooms.filter(room => room.rect && room.rect.wallType !== 'open')
     .flatMap(room => room.polygon.map((a, i) => ({ a, b: room.polygon[(i + 1) % room.polygon.length], thickness: room.rect!.wallThickness ?? .15 })))];

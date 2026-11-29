@@ -24,7 +24,7 @@ export default function RoofTest() {
  const [roof, setRoof] = useState(initial.projectFloorPlan.roof), [inspection, setInspection] = useState<'solid'|'cutaway'>('solid');
  const [plan, setPlan] = useState(initial.projectFloorPlan);
  const scene = useRef(null), root = useRef(null);
- useEffect(()=>{ (window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
+ useEffect(()=>{ (window as any).__setTestStair=(patch:any)=>setPlan(p=>({...p,floors:p.floors.map((f,i)=>i?{...f,visible:false}:{...f,state:{...f.state,stairs:f.state.stairs.map((s,j)=>j?s:{...s,...patch})}})}));(window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__setTestStair;delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
  return <main style={{height:'100vh',display:'flex',flexDirection:'column'}}>
   <header style={{display:'flex',gap:24,padding:16,background:'#FBF8F2',zIndex:1}}>
    <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof} inspection={inspection} onPreviewRoof={()=>{setInspection('solid');setRoof(r=>({...r,visible:true}))}}/>
@@ -98,17 +98,26 @@ try {
  await eventually(async()=>await fingerprint()!==beforeShape,'roof mesh changes with shape');
  const beforePitch=await fingerprint();
  await change('Pitch (degrees)','22');
+ await change('Roof finish','wood-oak');
+ await change('Roof color','#4a2304');
  await eventually(async()=>await fingerprint()!==beforePitch,'roof mesh changes with pitch');
+ await change('Pitch (degrees)','36');
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Done').click();true`);
+ await delay(1000);await capture('editor-all-hip-wood.png');
+ await evaluate(`document.querySelector('[aria-label="Roof settings"]').click();true`);
+ await eventually(()=>evaluate(`!!document.querySelector('dialog[open]')`),'reopen roof dialog');
  await change('Roof section',document.projectFloorPlan.roof.sections[0].id);
  await change('Roof shape','shed');
  await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).sections[0].type==='shed'`),'section edit');
- assert.equal(await evaluate(`JSON.parse(document.querySelector('output').textContent).sections.slice(1).every(s=>s.type==='hip'&&s.pitch===22)`),true,'section editing leaves others unchanged');
+ assert.equal(await evaluate(`JSON.parse(document.querySelector('output').textContent).sections.slice(1).every(s=>s.type==='hip'&&s.pitch===36)`),true,'section editing leaves others unchanged');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:700,deviceScaleFactor:1,mobile:true});
  assert.ok(await evaluate(`(()=>{const d=document.querySelector('dialog'),f=d.querySelector('footer'),b=d.getBoundingClientRect(),fb=f.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&fb.bottom<=innerHeight})()`),'mobile dialog and actions fit viewport');
  await capture('editor-roof-mobile.png');
  await send('Emulation.setDeviceMetricsOverride',{width:1200,height:850,deviceScaleFactor:1,mobile:false});
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
  await eventually(()=>evaluate(`!document.querySelector('dialog[open]')`),'Escape closes roof dialog');
+ await delay(1000);
+ await capture('editor-edited-hip-roof.png');
  await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Toggle cutaway').click();true`);
  await capture('editor-cutaway.png');
  await evaluate(`document.querySelector('[aria-label="Roof settings"]').click();true`);
@@ -117,6 +126,24 @@ try {
  await eventually(()=>evaluate(`!document.querySelector('dialog[open]')`),'Preview roof closes dialog');
  await eventually(()=>evaluate(`(()=>{let s=window.__roofRoot.current;while(s.parent)s=s.parent;let found=false;s.traverse(g=>{if(g.name.startsWith('roof-'))found=true});return found})()`),'Preview roof restores Solid geometry');
  assert.equal(await evaluate(`document.body.innerText.includes('Application error')`),false);
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Toggle cutaway').click();window.__setTestStair({x:5.12,z:1,width:.85,depth:3.8,rotation:Math.PI,tread:{mode:'closed',thickness:.04},railing:{enabled:true,side:'left',style:'glass',height:.95,railingWidth:.03,color:'#5b5550'}});true`);
+ await delay(800);
+ const stairId=document.projectFloorPlan.floors[0].state.stairs[0].id;
+ const stairState=()=>evaluate(`(()=>{let scene=window.__roofRoot.current;while(scene.parent)scene=scene.parent;scene.updateMatrixWorld(true);let g;scene.traverse(o=>{if(o.userData.workspaceId===${JSON.stringify(stairId)})g=o});const T=window.__roofThree,steps=[];let count=0;g.traverse(m=>{if(m.isMesh){count++;if(m.userData.walkSurface){const b=new T.Box3().setFromObject(m);steps.push({top:b.max.y,thickness:b.max.y-b.min.y,z:(b.min.z+b.max.z)/2})}}});return {count,steps}})()`);
+ const closed=await stairState();
+ assert.equal(closed.steps.length,15);assert.ok(Math.abs(Math.max(...closed.steps.map(s=>s.top))-2.7)<.001,'top tread meets landing with custom thickness');
+ assert.ok(closed.steps.every(s=>Math.abs(s.thickness-.04)<.001),'custom thickness is honored');
+ assert.ok(closed.steps[0].z>closed.steps.at(-1).z,'flight starts on entrance side');
+ await evaluate(`window.__roofScene.current.flyTo({id:'hall-stair',label:'Hall stair',position:[8,6,9],target:[5.7,1.3,3]});true`);await delay(1200);await capture('hall-stair-closed-glass.png');
+ for(const type of ['stairs-straight','stairs-l','stairs-u','stairs-spiral','stairs-ramp','elevator']){
+  const seen=new Set();
+  for(const style of (type==='elevator'?['baluster']:['baluster','glass','cable','solid-panel','criss-cross'])){
+   await evaluate(`window.__setTestStair({type:${JSON.stringify(type)},x:4,z:1,width:${type==='stairs-l'?4:2.2},depth:${type==='stairs-spiral'?2.2:4},rotation:0,railing:{enabled:true,side:'both',style:${JSON.stringify(style)},height:.95}});true`);await delay(150);
+   const result=await stairState();assert.ok(result.count>0,type+' renders');seen.add(result.count);
+  }
+  if(type!=='elevator')assert.ok(seen.size>=3,type+' railing styles produce distinct geometry');
+ }
+ console.log('PASS stair types, railing styles, closed-tread landing height and entrance direction');
  console.log('PASS WebGL shared wall cuts, single door leaves, rail height, automatic review/repair, exterior, roof controls and cutaway',JSON.stringify(geometry));
 } finally {
  socket?.close();await stop(chrome);await stop(server);

@@ -1,3 +1,5 @@
+import { stairTypes, railingStyles } from './stair-schema';
+import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
 import { FURNITURE_CATALOG, FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
 import { MATERIAL_REGISTRY, type MaterialDomain } from '@/components/workspace/lib/constants';
@@ -101,4 +103,16 @@ export function openingCatalog() {
       suitable_for: id === 'window-storefront' ? 'Wide frontage glazing and sightlines.' : undefined })),
     { id: 'opening-passage', type: 'opening', suitable_for: 'Open passage between rooms.' },
     { id: 'opening-archway', type: 'opening', suitable_for: 'Masonry arch or monumental gateway. Specify height to the crown and arch_rise.' }];
+}
+
+export function stairCatalog() {
+  return stairTypes.map(id => ({ id, label: STAIRS_LABELS[id], category: 'stairs',
+    suitable_for: id === 'stairs-l' || id === 'stairs-u' ? 'Turning flights with a landing; requires a wider footprint.' :
+      id === 'stairs-spiral' ? 'Compact circular stair; width and depth are the same diameter.' :
+      id === 'stairs-ramp' ? 'Sloping ramp between floors.' : id === 'elevator' ? 'Vertical lift between floors.' : 'Straight flight with clear approach and arrival.',
+    operation: 'add_stair', railing_styles: id === 'elevator' ? [] : [...railingStyles], tread_modes: ['closed', 'floating'] }));
+}
+export function stairRailingCatalog() {
+  return railingStyles.map(id => ({ id, label: id.replaceAll('-', ' ') + ' stair railing', category: 'stair-railing',
+    sides: ['left', 'right', 'both', 'none'], per_flight: true, operation: 'update_stair', field: 'railing.style' }));
 }

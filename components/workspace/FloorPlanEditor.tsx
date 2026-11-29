@@ -3660,6 +3660,8 @@ export default function FloorPlanEditor({
                         onSetShowUnderlay={setShowUnderlay}
                         roof={roof}
                         onSetRoof={setRoof}
+                        roofInspection={inspection}
+                        onPreviewRoof={() => { setRoof({ ...roof, visible: true, type: roof.type === 'none' ? 'gable' : roof.type }); changeInspection('solid'); setPreviewOpen(true) }}
                         projectPlan={projectDocument}
                         onRepairArchitecture={() => replaceDocument(current => repairArchitecture(current).plan)}
                         showUnderlay={showUnderlay}

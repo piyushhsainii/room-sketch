@@ -27,7 +27,7 @@ export default function RoofTest() {
  useEffect(()=>{ (window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
  return <main style={{height:'100vh',display:'flex',flexDirection:'column'}}>
   <header style={{display:'flex',gap:24,padding:16,background:'#FBF8F2',zIndex:1}}>
-   <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof}/>
+   <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof} inspection={inspection} onPreviewRoof={()=>{setInspection('solid');setRoof(r=>({...r,visible:true}))}}/>
    <ReviewRepairControls plan={plan} onRepair={()=>setPlan(repairArchitecture(plan).plan)}/>
    <button onClick={()=>setInspection(i=>i==='solid'?'cutaway':'solid')}>Toggle cutaway</button>
    <output style={{display:'none'}} data-testid="roof-state">{JSON.stringify(roof)}</output>
@@ -61,7 +61,7 @@ try {
  const evaluate=async expression=>{const reply=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description??'Browser exception');return reply.result.value};
  await send('Emulation.setDeviceMetricsOverride',{width:1200,height:850,deviceScaleFactor:1,mobile:false});
  await send('Page.navigate',{url:`http://127.0.0.1:${port}/qa-roof-system`});
- await eventually(()=>evaluate(`!!document.querySelector('canvas') && !!document.querySelector('[aria-label="Roof section"]')`).catch(()=>false),'roof controls and WebGL');
+ await eventually(()=>evaluate(`!!document.querySelector('canvas') && !!document.querySelector('[aria-label="Roof settings"]')`).catch(()=>false),'roof controls and WebGL');
  await eventually(()=>evaluate(`!!window.__roofScene?.current?.getCurrentView()`),'camera');
  await evaluate(`window.__roofScene.current.flyTo({id:'roof-iso',label:'House',position:[22,16,24],target:[6,3,5]});true`);
  await delay(2000);
@@ -85,17 +85,37 @@ try {
  await evaluate(`Array.from(document.querySelectorAll('summary')).find(s=>s.textContent.includes('Review & repair')).click();true`);
  const capture=async name=>{const screenshot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name),Buffer.from(screenshot.data,'base64'))};
  await capture('editor-exterior.png');
- await evaluate(`document.querySelector('summary').click(); true`);
+ await evaluate(`document.querySelector('[aria-label="Roof settings"]').click(); true`);
+ await eventually(()=>evaluate(`!!document.querySelector('dialog[open]')`),'roof dialog');
  await capture('editor-roof-controls.png');
  const change=async(label,value)=>evaluate(`(()=>{const element=document.querySelector('[aria-label="'+${JSON.stringify(label)}+'"]');const setter=Object.getOwnPropertyDescriptor(element instanceof HTMLSelectElement?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(element,${JSON.stringify(value)});element.dispatchEvent(new Event('change',{bubbles:true}));element.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+ const fingerprint=()=>evaluate(`(()=>{let scene=window.__roofRoot.current;while(scene.parent)scene=scene.parent;let hash=0;scene.traverse(g=>{if(g.name.startsWith('roof-'))g.traverse(m=>{if(m.isMesh)for(const v of m.geometry.attributes.position.array)hash=(hash*31+Math.round(v*10000))|0})});return hash})()`);
+ const beforeShape=await fingerprint();
  await change('Roof section','building');
  await change('Roof shape','hip');
  await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).type==='hip'`),'shape edit');
+ await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).sections.every(s=>s.type==='hip')`),'whole roof sections update');
+ await eventually(async()=>await fingerprint()!==beforeShape,'roof mesh changes with shape');
+ const beforePitch=await fingerprint();
+ await change('Pitch (degrees)','22');
+ await eventually(async()=>await fingerprint()!==beforePitch,'roof mesh changes with pitch');
  await change('Roof section',document.projectFloorPlan.roof.sections[0].id);
  await change('Roof shape','shed');
  await eventually(()=>evaluate(`JSON.parse(document.querySelector('output').textContent).sections[0].type==='shed'`),'section edit');
+ assert.equal(await evaluate(`JSON.parse(document.querySelector('output').textContent).sections.slice(1).every(s=>s.type==='hip'&&s.pitch===22)`),true,'section editing leaves others unchanged');
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:700,deviceScaleFactor:1,mobile:true});
+ assert.ok(await evaluate(`(()=>{const d=document.querySelector('dialog'),f=d.querySelector('footer'),b=d.getBoundingClientRect(),fb=f.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&fb.bottom<=innerHeight})()`),'mobile dialog and actions fit viewport');
+ await capture('editor-roof-mobile.png');
+ await send('Emulation.setDeviceMetricsOverride',{width:1200,height:850,deviceScaleFactor:1,mobile:false});
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await eventually(()=>evaluate(`!document.querySelector('dialog[open]')`),'Escape closes roof dialog');
  await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Toggle cutaway').click();true`);
  await capture('editor-cutaway.png');
+ await evaluate(`document.querySelector('[aria-label="Roof settings"]').click();true`);
+ await eventually(()=>evaluate(`document.body.innerText.includes('Roofs are hidden in X-Ray and Cutaway')`),'hidden view explanation');
+ await evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Preview roof').click();true`);
+ await eventually(()=>evaluate(`!document.querySelector('dialog[open]')`),'Preview roof closes dialog');
+ await eventually(()=>evaluate(`(()=>{let s=window.__roofRoot.current;while(s.parent)s=s.parent;let found=false;s.traverse(g=>{if(g.name.startsWith('roof-'))found=true});return found})()`),'Preview roof restores Solid geometry');
  assert.equal(await evaluate(`document.body.innerText.includes('Application error')`),false);
  console.log('PASS WebGL shared wall cuts, single door leaves, rail height, automatic review/repair, exterior, roof controls and cutaway',JSON.stringify(geometry));
 } finally {

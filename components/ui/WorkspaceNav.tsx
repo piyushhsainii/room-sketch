@@ -55,6 +55,8 @@ interface WorkspaceNavProps {
     onSetShowUnderlay: (value: boolean) => void
     roof: RoofConfig
     onSetRoof: (roof: RoofConfig) => void
+    roofInspection?: string
+    onPreviewRoof?: () => void
     projectPlan: ProjectFloorPlan
     onRepairArchitecture: () => void
 
@@ -199,7 +201,7 @@ const WorkspaceNav = ({
     scene3DRef,
     onSetShowUnderlay,
     roof,
-    onSetRoof,
+    onSetRoof, roofInspection, onPreviewRoof,
     projectPlan,
     onRepairArchitecture,
     showUnderlay,
@@ -477,7 +479,7 @@ const WorkspaceNav = ({
                 onReorderFloors={onReorderFloors}
                 onSetViewMode={onSetViewMode}
             />
-            <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId} onChange={onSetRoof} />
+            <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId} onChange={onSetRoof} inspection={roofInspection} onPreviewRoof={onPreviewRoof} />
             <ReviewRepairControls plan={projectPlan} onRepair={onRepairArchitecture} />
             <div style={{ flex: 1 }} />
             <label style={{ fontSize: 11, color: CLAY.textMuted, fontFamily: CLAY.font }}>Ceiling height</label>

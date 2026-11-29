@@ -21,6 +21,9 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
   const width = Math.ceil((maxX - minX) / step) + 1, depth = Math.ceil((maxZ - minZ) / step) + 1;
   if (width * depth > 100_000) throw new McpToolError('analysis_limit', 'Route grid exceeds 100,000 cells. Analyze a smaller floor.');
   const obstacles = furniture(fp).filter(item => !isRug(item.type) && item.bottom < 2 && item.top > .05);
+  const stairs = fp.stairs.map(stair => ({ cx: stair.x + stair.width / 2, cz: stair.z + stair.depth / 2,
+    hw: stair.width / 2, hd: stair.depth / 2, rotation: stair.rotation }));
+  const boxes = [...obstacles.map(item => item.box), ...stairs];
   const walls = [...lineWalls(fp).filter(wall => wall.type !== 'open'), ...rooms.filter(room => room.rect && room.rect.wallType !== 'open')
     .flatMap(room => room.polygon.map((a, i) => ({ a, b: room.polygon[(i + 1) % room.polygon.length], thickness: room.rect!.wallThickness ?? .15 })))];
   const doors = openingFrames(fp).filter(frame => frame.opening.type === 'door' || frame.opening.type === 'opening');
@@ -31,16 +34,16 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
     return Math.abs(dx * cos + dz * sin) <= frame.opening.width / 2 - radius &&
       Math.abs(-dx * sin + dz * cos) <= radius + wall.thickness / 2 + step;
   });
-  if (width * depth * (walls.length + obstacles.length) > 15_000_000)
+  if (width * depth * (walls.length + boxes.length) > 15_000_000)
     throw new McpToolError('analysis_limit', 'Route analysis exceeds its geometry budget. Simplify the floor.');
   const available = (p: Point) => {
     if (!rooms.some(room => pointInPolygon(p, room.polygon))) return false;
     if (walls.some(wall => distance(p, wall.a, wall.b) < radius + wall.thickness / 2 && !doorContains(p, wall))) return false;
-    return !obstacles.some(item => {
-      const dx = p.x - item.box.cx, dz = p.z - item.box.cz;
-      const x = dx * Math.cos(item.box.rotation) + dz * Math.sin(item.box.rotation);
-      const z = -dx * Math.sin(item.box.rotation) + dz * Math.cos(item.box.rotation);
-      return Math.hypot(Math.max(0, Math.abs(x) - item.box.hw), Math.max(0, Math.abs(z) - item.box.hd)) < radius;
+    return !boxes.some(box => {
+      const dx = p.x - box.cx, dz = p.z - box.cz;
+      const x = dx * Math.cos(box.rotation) + dz * Math.sin(box.rotation);
+      const z = -dx * Math.sin(box.rotation) + dz * Math.cos(box.rotation);
+      return Math.hypot(Math.max(0, Math.abs(x) - box.hw), Math.max(0, Math.abs(z) - box.hd)) < radius;
     });
   };
   if (!available(from) || !available(to)) return { connected: false, reason: 'endpoint_blocked', clearance, resolution: step, path: [] };

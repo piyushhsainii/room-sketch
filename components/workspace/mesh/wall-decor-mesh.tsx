@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { useEffect, useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
 import { PlacedWallDecor } from "../lib/constants"
+import { SceneTextures } from '../texture/scene-textures'
 
 function m(color: string, extra: Partial<THREE.MeshStandardMaterialParameters>, itemOpacity: number, itemTransparent: boolean) {
     return <meshStandardMaterial color={color} {...extra} opacity={itemOpacity} transparent={itemTransparent || !!extra.transparent} />
@@ -162,7 +163,9 @@ export function WallDecorMesh({ decor, angle, basePos, opacity = 1, transparent 
 function WallSign({ decor, basePos, rotation, width, opacity }: {
     decor: PlacedWallDecor; basePos: [number, number, number]; rotation: [number, number, number]; width: number; opacity: number
 }) {
+    const showTextures = useContext(SceneTextures)
     const texture = useMemo(() => {
+        if (!showTextures) return null
         const canvas = document.createElement('canvas')
         canvas.width = 1024; canvas.height = 320
         const context = canvas.getContext('2d')!
@@ -175,10 +178,10 @@ function WallSign({ decor, basePos, rotation, width, opacity }: {
         context.fillText((decor.subtitle ?? '').slice(0, 80), 108, 215, 840)
         const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace
         return map
-    }, [decor.text, decor.subtitle, decor.backgroundColor, decor.textColor])
-    useEffect(() => () => texture.dispose(), [texture])
+    }, [showTextures, decor.text, decor.subtitle, decor.backgroundColor, decor.textColor])
+    useEffect(() => () => texture?.dispose(), [texture])
     return <group position={basePos} rotation={rotation}>
         <mesh castShadow><boxGeometry args={[width + 0.04, width * 0.3125 + 0.04, 0.035]} /><meshStandardMaterial color="#b89b68" metalness={0.65} roughness={0.36} transparent={opacity < 1} opacity={opacity} /></mesh>
-        <mesh position={[0, 0, 0.019]}><planeGeometry args={[width, width * 0.3125]} /><meshStandardMaterial map={texture} roughness={0.8} transparent={opacity < 1} opacity={opacity} /></mesh>
+        <mesh position={[0, 0, 0.019]}><planeGeometry args={[width, width * 0.3125]} /><meshStandardMaterial map={texture} color={texture ? '#ffffff' : decor.backgroundColor ?? '#24483f'} roughness={0.8} transparent={opacity < 1} opacity={opacity} /></mesh>
     </group>
 }

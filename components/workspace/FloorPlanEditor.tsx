@@ -43,7 +43,7 @@ import { PlacedStairs, StairsType } from './lib/stairs-constants'
 import { checkPlacementValidity, findNearestWallPoint } from './lib/lights-drag-utils'
 import { migrateToMultiFloor, recomputeFloorElevations } from './lib/migrateToMultiFloor'
 import { createEmptyFloor, Floor, ProjectFloorPlan } from './lib/floor-data'
-import { getPreviewFloors } from './lib/floor-view'
+import { getFloorViewCandidates, getInspectionFloors, getPreviewFloors } from './lib/floor-view'
 import { computeDerivedFloorData } from './computeDerivedFloorData'
 import ViewModeControl from '../ui/ViewModeControl'
 import { WalkMinimap } from './WalkMinimap'
@@ -3357,6 +3357,7 @@ export default function FloorPlanEditor({
 
 
     const [previewOpen, setPreviewOpen] = useState(true)
+    const [showTextures, setShowTextures] = useState(true)
     const [inspection, setInspection] = useState<InspectionMode>('solid')
     const [floorSpacing, setFloorSpacing] = useState(0)
     const [isolatedFloor, setIsolatedFloor] = useState(false)
@@ -3387,12 +3388,12 @@ export default function FloorPlanEditor({
     useEffect(() => {
         if (inspection === 'solid' && selectedInterior) requestInteriorNudge()
     }, [inspection, selectedInterior, requestInteriorNudge])
-    const hiddenInspectionFloors = useMemo(() => new Set(floors.filter(floor =>
-        !(floorOverrides[floor.id] ?? (floor.visible || floor.id === activeFloorId))).map(floor => floor.id)),
-        [floors, floorOverrides, activeFloorId])
-    const inspectionFloors = useMemo(() => new Set(isolatedFloor ? [activeFloorId] :
-        floors.filter(floor => !hiddenInspectionFloors.has(floor.id)).map(floor => floor.id)),
-        [floors, isolatedFloor, activeFloorId, hiddenInspectionFloors])
+    const activeInspectionFloor = floors.find(floor => floor.id === activeFloorId)
+    const inspectionChoices = useMemo(() => getFloorViewCandidates(floors, activeInspectionFloor, viewMode),
+        [floors, activeInspectionFloor, viewMode])
+    const inspectionFloors = useMemo(() => new Set(getInspectionFloors(
+        inspectionChoices, activeInspectionFloor, isolatedFloor || viewMode === 'single', floorOverrides,
+    ).map(floor => floor.id)), [inspectionChoices, activeInspectionFloor, viewMode, isolatedFloor, floorOverrides])
     useEffect(() => {
         if (!previewOpen || walkMode) return
         const handleKey = (event: KeyboardEvent) => {
@@ -3995,6 +3996,7 @@ export default function FloorPlanEditor({
                                         viewMode={viewMode}
                                         showUnderlay={showUnderlay}
                                         sceneConfig={sceneConfig}
+                                        showTextures={showTextures}
                                         inspection={walkMode ? 'solid' : inspection}
                                         inspectionFloors={inspectionFloors}
                                         floorSpacing={floorSpacing}
@@ -4016,8 +4018,8 @@ export default function FloorPlanEditor({
                                         cutoutDrawInProgress={cutoutArmed}
                                     />
                                     {!walkMode && <InspectionToolbar mode={inspection} onMode={changeInspection}
-                                        floors={floors} activeFloorId={activeFloorId} hidden={hiddenInspectionFloors} isolated={isolatedFloor}
-                                        onFloor={id => setFloorOverrides(current => ({ ...current, [id]: hiddenInspectionFloors.has(id) }))}
+                                        floors={inspectionChoices} visibleFloors={inspectionFloors} isolated={isolatedFloor && viewMode !== 'single'}
+                                        onFloor={id => setFloorOverrides(current => ({ ...current, [id]: !inspectionFloors.has(id) }))}
                                         onIsolate={() => setIsolatedFloor(value => !value)}
                                         spacing={floorSpacing} onSpacing={setFloorSpacing}
                                         onCamera={id => scene3DRef.current?.frameInspection(id)}
@@ -4058,6 +4060,8 @@ export default function FloorPlanEditor({
                             onToggleShowLabels={() =>
                                 setSceneConfig(c => ({ ...c, showLabels: !c.showLabels }))
                             }
+                            showTextures={showTextures}
+                            onToggleShowTextures={() => setShowTextures(value => !value)}
                             previewOpen={previewOpen}
                             onTogglePreview={() => setPreviewOpen(o => !o)}
                             cameraViewPickerSlot={

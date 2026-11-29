@@ -12,10 +12,10 @@ const button = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded
 const active = 'bg-indigo-800 text-white'
 const inactive = 'text-neutral-800 hover:bg-neutral-100'
 
-export function InspectionToolbar({ mode, onMode, floors, activeFloorId, hidden, isolated, onFloor, onIsolate, spacing,
+export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolated, onFloor, onIsolate, spacing,
     onSpacing, onCamera, coach, onDismiss, nudge, onDismissNudge }: {
     mode: InspectionMode; onMode: (mode: InspectionMode) => void
-    floors: Floor[]; activeFloorId: string; hidden: ReadonlySet<string>; isolated: boolean
+    floors: Floor[]; visibleFloors: ReadonlySet<string>; isolated: boolean
     onFloor: (id: string) => void; onIsolate: () => void; spacing: number; onSpacing: (value: number) => void
     onCamera: (preset: 'preset-top' | 'preset-iso') => void
     coach: boolean; onDismiss: () => void; nudge: boolean; onDismissNudge: () => void
@@ -42,8 +42,8 @@ export function InspectionToolbar({ mode, onMode, floors, activeFloorId, hidden,
             <div className="absolute left-0 top-full mt-1 grid w-56 max-w-[70vw] gap-2 rounded-xl border border-neutral-300 bg-white p-2 shadow-md">
                 <div role="group" aria-label="Floor visibility" className="flex max-h-40 flex-wrap gap-1 overflow-auto">
                     {floors.map(floor => {
-                        const visible = isolated ? floor.id === activeFloorId : !hidden.has(floor.id)
-                        return <button key={floor.id} type="button" disabled={isolated} aria-pressed={visible}
+                        const visible = visibleFloors.has(floor.id)
+                        return <button key={floor.id} type="button" disabled={isolated || floors.length === 1 || (visible && visibleFloors.size === 1)} aria-pressed={visible}
                             className={`max-w-full truncate border border-neutral-200 ${button} ${visible ? active : inactive}`}
                             onClick={() => onFloor(floor.id)}>{floor.label}</button>
                     })}

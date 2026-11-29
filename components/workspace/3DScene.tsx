@@ -28,6 +28,7 @@ import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
 import { stairCutoutFootprint } from "./lib/stairs-constants"
 import { StairsMesh } from "./mesh/stairsMesh"
 import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
+import { SceneTextures } from "./texture/scene-textures"
 
 // Neutral clay-gray backdrop instead of stark white — keeps the model from
 // dissolving into an infinite white void and matches the app's canvas color
@@ -54,6 +55,7 @@ type Scene3DProps = {
     viewMode: 'single' | 'stacked' | 'stacked-full'
     showUnderlay: boolean
     sceneConfig?: SceneConfig
+    showTextures?: boolean
     walkMode?: boolean
     walkPoseRef?: RefObject<WalkPose | null>
     onExitWalk?: () => void
@@ -84,6 +86,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         viewMode,
         showUnderlay,
         sceneConfig,
+        showTextures = true,
         walkMode = false,
         walkPoseRef,
         onExitWalk,
@@ -382,9 +385,9 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const shadowExtent = Math.max(sunSpan * 1.15, 4)
     useEffect(() => {
         invalidate()
-    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, floorSpacing, inspectionFloors, invalidate])
+    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, floorSpacing, inspectionFloors, showTextures, invalidate])
     return (
-        <>
+        <SceneTextures.Provider value={showTextures}>
             <color attach="background" args={[SCENE_BG]} />
 
             {/* Visible staging platform — a circular disc the model sits on,
@@ -523,7 +526,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     screenSpacePanning={false}
                 />
             )}
-        </>
+        </SceneTextures.Provider>
     )
 })
 

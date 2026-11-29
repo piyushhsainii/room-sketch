@@ -2,7 +2,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PlacedFurniture } from '../lib/furniture-constants'
 import type { FurnitureModelDef } from './furniture-model-registry'
@@ -11,6 +11,7 @@ import { getMaterialsFor } from '../texture/universalMaterials'
 import { useTextureMaterialProps } from './furnitureMesh'
 import { useClickVsDrag } from '@/lib/helpers'
 import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib/custom-furniture'
+import { removeSurfaceMaps, SceneTextures } from '../texture/scene-textures'
 
 const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
@@ -36,6 +37,7 @@ export function GLTFFurnitureMesh({
     transparent?: boolean
 }) {
     const itemTransparent = transparent || opacity < 1
+    const showTextures = useContext(SceneTextures)
 
     const groupRef = useRef<THREE.Group>(null)
 
@@ -283,6 +285,7 @@ export function GLTFFurnitureMesh({
                  * material.
                  */
                 const mat = srcMaterial.clone() as THREE.Material
+                if (!showTextures) removeSurfaceMaps(mat)
 
                 // -------------------------------------------------------------
                 // MATERIAL SLOT CHECK
@@ -556,6 +559,7 @@ export function GLTFFurnitureMesh({
         def,
         opacity,
         itemTransparent,
+        showTextures,
         textures,
         status,
         textureScale,

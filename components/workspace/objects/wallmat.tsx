@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { useMemo } from 'react'
+import { useContext, useEffect, useMemo, type ComponentProps } from 'react'
 import { WALL_MAT_DEFS, WallMaterial, } from '../lib/constants'
 import { useTextureMaterialProps } from '../texture/textureLoader'
+import { SceneTextures } from '../texture/scene-textures'
 import { MaterialDef, } from '../texture/materials-registry'
 
 interface WallMatProps {
@@ -237,28 +238,6 @@ export function WallMat({
     const repeatW = wallRunLength ?? width
     const repeatH = wallRunHeight ?? height
 
-    const texture = useMemo(() => {
-        if (def.textureUrl) return null
-
-        const tex = createProceduralTexture(mat)
-
-        if (tex) {
-            tex.repeat.set(
-                Math.max(1, repeatW * def.repeatScale),
-                Math.max(1, repeatH * def.repeatScale)
-            )
-            tex.needsUpdate = true
-        }
-
-        return tex
-    }, [
-        mat,
-        repeatW,
-        repeatH,
-        def.repeatScale,
-        def.textureUrl,
-    ])
-
     if (def.textureUrl) {
         return (
             <RealTextureWallMat width={repeatW} height={repeatH} def={def} fallbackColor={finalColor} fallbackRoughness={finalRoughness} opacity={opacity} transparent={finalTransparent}
@@ -386,12 +365,14 @@ export function WallMat({
      * PROCEDURAL / BASIC MATERIAL
      */
     return (
-        <meshStandardMaterial
+        <ProceduralWallMaterial
+            mat={mat}
+            repeatX={Math.max(1, repeatW * def.repeatScale)}
+            repeatY={Math.max(1, repeatH * def.repeatScale)}
             attach={attach}
             color={finalColor}
             roughness={finalRoughness}
             metalness={def.metalness}
-            map={texture || undefined}
             opacity={opacity}
             transparent={finalTransparent}
             polygonOffset={polygonOffset}
@@ -399,5 +380,24 @@ export function WallMat({
             polygonOffsetUnits={polygonOffsetUnits}
         />
     )
+}
+
+function ProceduralWallMaterial({ mat, repeatX, repeatY, ...materialProps }: {
+    mat: WallMaterial
+    repeatX: number
+    repeatY: number
+} & ComponentProps<'meshStandardMaterial'>) {
+    const showTextures = useContext(SceneTextures)
+    const texture = useMemo(() => {
+        if (!showTextures) return null
+        const map = createProceduralTexture(mat)
+        if (map) {
+            map.repeat.set(repeatX, repeatY)
+            map.needsUpdate = true
+        }
+        return map
+    }, [mat, repeatX, repeatY, showTextures])
+    useEffect(() => () => texture?.dispose(), [texture])
+    return <meshStandardMaterial {...materialProps} map={texture} />
 }
 

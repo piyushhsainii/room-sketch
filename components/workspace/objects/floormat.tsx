@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
 import { FloorMaterial, FLOOR_MAT_DEFS, MaterialDef } from '../lib/constants'
 import { useTextureMaterialProps } from '../texture/textureLoader'
+import { SceneTextures } from '../texture/scene-textures'
 
 // ── Procedural fallback for solids / anything without a real texture ──────
 // Kept string-matching only as a *visual* fallback for materials that
@@ -76,11 +77,14 @@ function createFloorTexture(mat: FloorMaterial, def: MaterialDef): THREE.CanvasT
 function ProceduralFloorMat({
     mat, def, width, depth, opacity = 1, transparent = false, polygonOffsetUnits = 0,
 }: { mat: FloorMaterial; def: MaterialDef; width: number; depth: number; opacity?: number; transparent?: boolean; polygonOffsetUnits?: number }) {
+    const showTextures = useContext(SceneTextures)
     const texture = useMemo(() => {
+        if (!showTextures) return null
         const tex = createFloorTexture(mat, def)
         if (tex) { tex.repeat.set(width * def.repeatScale, depth * def.repeatScale); tex.needsUpdate = true }
         return tex
-    }, [mat, width, depth, def])
+    }, [mat, width, depth, def, showTextures])
+    useEffect(() => () => texture?.dispose(), [texture])
 
     return <meshStandardMaterial attach="material" side={THREE.DoubleSide} forceSinglePass color={def.color} roughness={def.roughness} metalness={def.metalness} map={texture || undefined} opacity={opacity} transparent={transparent}
         polygonOffset={polygonOffsetUnits !== 0} polygonOffsetUnits={polygonOffsetUnits} />

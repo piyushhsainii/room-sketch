@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { SceneTextures } from './scene-textures'
 
 const loader = new THREE.TextureLoader()
 const cache = new Map<string, THREE.Texture | null>()
@@ -41,7 +42,8 @@ export function useTextureMaterialProps(
     repeatY = 2,
 ): { textures: Record<string, THREE.Texture | undefined>; status: TextureLoadStatus } {
     const [revision, refresh] = useState(0)
-    const key = JSON.stringify(Object.entries(urls ?? {}).filter(([, url]) => !!url))
+    const enabled = useContext(SceneTextures)
+    const key = enabled ? JSON.stringify(Object.entries(urls ?? {}).filter(([, url]) => !!url)) : '[]'
     const entries = useMemo(() => JSON.parse(key) as [string, string][], [key])
 
     useEffect(() => {

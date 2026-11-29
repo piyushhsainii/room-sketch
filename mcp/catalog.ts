@@ -68,7 +68,7 @@ export function furnitureCatalog() {
 }
 
 export function materialCatalog(fullMaterials: boolean, includeAllDomains = false) {
-  const basic = new Set(['plain', 'paint', 'wood', 'solid-white', 'solid-gray', 'solid-beige', 'solid-black', 'tile-ceramic', 'tiles-038-wide', 'concrete']);
+  const basic = new Set(['plain', 'paint', 'wood', 'solid-white', 'solid-gray', 'solid-beige', 'solid-black', 'tile-ceramic', 'tiles-038-wide', 'concrete', 'stone-weathered-masonry']);
   return Object.entries(MATERIAL_REGISTRY)
     .filter(([id]) => fullMaterials || basic.has(id))
     .map(([id, def]) => ({ id, label: id === 'tiles-038-wide' ? 'White Textured Tile with Grout' : def.label ?? id, category: def.category,
@@ -98,5 +98,7 @@ export function outdoorCatalog() {
 export function openingCatalog() {
   return [...DOOR_VARIANTS.map(id => ({ id, type: 'door' })),
     ...WINDOW_VARIANTS.map(id => ({ id, type: 'window', glazing: GLAZING_OPTIONS,
-      suitable_for: id === 'window-storefront' ? 'Wide frontage glazing and sightlines.' : undefined }))];
+      suitable_for: id === 'window-storefront' ? 'Wide frontage glazing and sightlines.' : undefined })),
+    { id: 'opening-passage', type: 'opening', suitable_for: 'Open passage between rooms.' },
+    { id: 'opening-archway', type: 'opening', suitable_for: 'Masonry arch or monumental gateway. Specify height to the crown and arch_rise.' }];
 }

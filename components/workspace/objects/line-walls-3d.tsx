@@ -750,10 +750,10 @@ function LineWalls3DImpl({
                             if (op) {
                                 const opPos2 = (op.segmentT ?? 0) * len
                                 const openingBottom = op.sillHeight ?? 0
-                                const openingTop = openingBottom + op.height
-                                const headerH = effH - openingTop
                                 const isPassage = op.type === 'opening' && op.variant === 'opening-passage'
                                 const isArchway = op.type === 'opening' && op.variant === 'opening-archway'
+                                const openingTop = openingBottom + op.height - (isArchway ? Math.min(op.archRise ?? 0, op.height) : 0)
+                                const headerH = effH - openingTop
                                 const isRailingSpan = op.type === 'railing' && !op.railingSolidAbove
 
                                 const effOpeningTop = op.type === 'railing' && op.railingSolidAbove
@@ -771,6 +771,7 @@ function LineWalls3DImpl({
                                                 <ArchHeader3D
                                                     width={op.width}
                                                     headerH={headerH}
+                                                    archRise={op.archRise}
                                                     thickness={segT}
                                                     angle={-angle}
                                                     mat={interior.mat}

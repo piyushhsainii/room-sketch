@@ -152,7 +152,8 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
     const frames = new Map(openingFrames(fp).map(frame => [frame.opening.id, frame.point]));
     for (const opening of fp.openings) {
       all.push({ field: 'openings', id: opening.id, type: opening.type, room_id: opening.roomId, wall: opening.wall,
-        ...frames.get(opening.id), width: opening.width, height: opening.height, y: opening.sillHeight, material_id: opening.material });
+        ...frames.get(opening.id), width: opening.width, height: opening.height, y: opening.sillHeight, material_id: opening.material,
+        variant: opening.variant, arch_rise: opening.archRise, entity_hash: payloadHash(opening) });
     }
   }
   if (selected.has('furniture')) for (const item of furniture(fp)) {
@@ -166,7 +167,9 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
       z: transform?.pos[2], intensity: light.intensity, color: light.color, mode: light.mode });
   }
   if (selected.has('walls')) for (const wall of fp.lineSegments) {
-    all.push({ field: 'walls', id: wall.id, type: wall.wallType ?? 'solid', thickness: wall.thickness, height: wall.height,
+    const config = document.sceneConfig.rooms.find(item => item.roomId === wall.id);
+    all.push({ field: 'walls', id: wall.id, type: wall.wallType ?? 'solid', thickness: wall.thickness, height: wall.height ?? fp.roomHeight,
+      material_id: config?.wallMaterial, exterior_material_id: config?.exteriorWallMaterial, entity_hash: payloadHash(wall),
       node_count: wall.nodeIds.length, node_ids: wall.nodeIds, closed: wall.closed,
       vertices: wall.nodeIds.map(id => fp.lineNodes.find(node => node.id === id)) });
   }
@@ -178,7 +181,8 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
   if (selected.has('stairs')) for (const item of fp.stairs) {
     if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z,
       width: item.width, depth: item.depth, rotation: round(item.rotation * 180 / Math.PI),
-      rise: item.rise, destination_floor_id: item.toLevel, entity_hash: payloadHash(item) });
+      rise: item.rise, steps: item.steps, material_id: item.materialId,
+      destination_floor_id: item.toLevel, entity_hash: payloadHash(item) });
   }
   if (selected.has('wall_decor')) for (const item of fp.wallDecor) {
     all.push({ field: 'wall_decor', id: item.id, type: item.type, room_id: item.roomId, wall: item.wall, position: item.position });
@@ -473,8 +477,10 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     const roomLabels: { id: string; box: RotRect }[] = [];
     for (const room of rooms) {
       const dimensions = zoneBounds(room);
-      if (rules.has('walkway') && Math.min(dimensions.width, dimensions.depth) < WALKWAY) {
-        add('walkway', 'warning', [room.id], 'Widen the zone so it can accommodate a 0.8 m route.');
+      const wallInset = room.rect && (room.rect.wallType ?? 'solid') === 'solid' ? 2 * (room.rect.wallThickness ?? .15) : 0;
+      const clearWidth = Math.max(0, Math.min(dimensions.width, dimensions.depth) - wallInset);
+      if (rules.has('walkway') && clearWidth < WALKWAY) {
+        add('walkway', 'warning', [room.id], `The estimated clear width is ${round(clearWidth)} m after wall thickness. Widen the zone to allow a 0.8 m route.`);
       }
       if (rules.has('bare_surfaces')) {
         const { floorMissing, wallsMissing } = unfinishedRoomSurfaces(document, room);

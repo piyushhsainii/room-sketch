@@ -40,7 +40,7 @@ const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-offic
 
 export function createServer(principal: McpPrincipal, origin: string) {
   const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions:
-    'For a complete workspace, use preview_workspace_build and save_workspace_build before sharing an editor link. ' + INSTRUCTIONS });
+    'For a complete workspace, read get_build_schema, inspect the draft image and findings from preview_workspace_build, then use save_workspace_build and verify the saved revision before sharing an editor link. ' + INSTRUCTIONS });
   const service = new ProjectService(principal);
   registerWorkspaceBuildTools(server, service, principal, origin);
   registerInspectionTools(server, service);
@@ -76,7 +76,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
-        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true },
+        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
+        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), stair_finish_editing: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
@@ -187,11 +188,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
       if (!item) throw new McpToolError('not_found', 'The item is unavailable. Use search_catalog to find an accessible alternative.');
       return { item };
     }));
-    server.registerTool('list_materials', { description: 'List plan-accessible finishes for a surface with texture-repeat scale. Ceiling entries expose color swatches. Use search_catalog for a name or alias.',
-      inputSchema: { domain: z.enum(surfaceDomains), style: z.string().trim().min(1).max(60).optional(),
-        limit: catalogLimit, cursor: cursorSchema.optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ domain, style, limit, cursor }) => {
+    server.registerTool('list_materials', { description: 'Find plan-accessible finishes. Use query for a material name such as stone or marble. Domain is optional and filters by surface, such as wall, exterior or stairs.',
+      inputSchema: { domain: z.enum(surfaceDomains).optional(), query: z.string().trim().max(100).optional(), style: z.string().trim().min(1).max(60).optional(),
+        limit: catalogLimit, cursor: cursorSchema.optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ domain, query, style, limit, cursor }) => {
       authorize(principal, 'projects:read');
-      return searchCatalog({ kind: 'materials', query: '', domain, filters: style ? { style } : undefined, limit, cursor },
+      return searchCatalog({ kind: 'materials', query: query ?? '', domain, filters: style ? { style } : undefined, limit, cursor },
         (await service.plan()).features.has('fullMaterials'));
     }));
   }

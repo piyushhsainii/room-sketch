@@ -1,10 +1,11 @@
 export const DESIGN_GUIDANCE = {
   workflow: [
-    'For a complete new workspace, call preview_workspace_build before creating any project, then save_workspace_build with the same input and the preview token. Give the user the editor link only after verifying the saved revision and floors with get_project.',
+    'For a complete workspace, use get_build_schema for required operation fields. Call preview_workspace_build with preview_view and preview_floor to inspect the actual staged plan. Resolve findings before save_workspace_build. Pass the same build input and preview token without the preview controls, then verify the saved revision and floors.',
     'Send the original request_text plus each requested object, effect, and material with its qualifiers in requested_requirements. Read the checklist from preview_changes and apply_changes, including the evidence for each placed or approximated item. Report every unresolved item to the user.',
     'Resolve each requirement in order: exact catalog entry, suitable variant or material swap, then a custom object proposal. Relay proposals to the user and wait for their confirmation. A flagged placeholder is an option only after the user declines a proposal.',
     'Start with activities, capacity, entrances, daylight, storage and circulation. Keep public, staff and service flows distinct when the brief calls for it. Reuse existing geometry and assets where they fit.',
     'Reserve paths, door swings and working clearances before furnishing. Check the actual footprint and height of each object. Put wall-backed storage along usable walls and keep power, plumbing and service access in mind without assuming their locations.',
+    'For a fortress or historic monument, plan the clear interior dimensions after wall thickness. Use requested_routes to verify clear paths between the entrance, main rooms, stair approaches and landings at occupied scale. Build tall ramparts and gate walls with add_wall or update_wall and use opening-archway, with height measured to the crown.',
     'Choose the nearest catalog piece first. Use a resizable preset when the form fits and custom_model when a bespoke assembly matters. Use metre dimensions and consistent finishes. Use height_offset for objects supported by counters or shelving.',
     'Check daylight, sightlines, glare, paths and object overlaps in the preview. Treat the schematic as a layout check and the fixture intensities as visual values, not measured illuminance or code compliance.',
     'Read workspace_review with every preview. Resolve blocking findings, use suggested operations where they fit the brief, and preview again. For a saved workspace, review_workspace explains findings and preview_workspace_repairs stages deterministic surface repairs.',
@@ -19,7 +20,7 @@ export const DESIGN_GUIDANCE = {
     'Outdoor: use sidewalks for pedestrian connections and umbrellas over seating. Place the canopy and its base clear of circulation, and keep other street furniture out of the route.',
   ],
   surfaces: [
-    'Choose a surface by domain first. Filter materials by floor, wall or door and check the catalog domains before using an ID. A wall texture may have no floor equivalent.',
+    'Choose a surface by domain first. Use list_materials with domain and a query such as stone or marble. Use exterior for facade finishes and stairs for tread finishes. Use update_stair on existing stairs and confirm the saved material_id.',
     'Use an appropriate tile or other hard-surface visual in wet and clean-up areas, tougher-looking hard finishes along busy routes, and wood or textile visuals in quieter dry areas. Confirm real slip, cleanability and acoustic performance separately from appearance.',
     'Use matte paint or plaster as a quiet field. Reserve slats, masonry, pattern or saturated color for intentional accent walls and wayfinding. Keep work and display backgrounds simple when contrast matters.',
     'Clear glazing supports daylight and sightlines. Frosted glazing suits visual privacy where daylight is still useful. Use smoked glazing for deliberate tint and review its effect in the scene.',

@@ -82,6 +82,12 @@ function inspectUnscopedRequirements(document: DesignDocument, text?: string, re
     floors.forEach(({ state }) => {
       state.openings.forEach(opening => record('openings', opening.variant, opening.id));
       state.outdoorObjects.forEach(object => record('outdoor', object.type, object.id));
+      state.stairs.forEach(stair => { if (stair?.id) record('materials', stair.materialId, stair.id); });
+      state.lineSegments.forEach(wall => {
+        const config = roomConfigs.get(wall.id);
+        record('materials', config?.wallMaterial, wall.id);
+        record('materials', config?.exteriorWallMaterial, wall.id);
+      });
     });
     rooms.forEach(room => {
       const config = roomConfigs.get(room.id);
@@ -198,6 +204,11 @@ export function inspectRequirements(document: DesignDocument, text?: string, req
       host.state.openings = host.state.openings.filter(opening => opening.roomId === room.id);
       host.state.wallDecor = host.state.wallDecor.filter(decor => decor.roomId === room.id);
       host.state.outdoorObjects = [];
+      host.state.stairs = host.state.stairs.filter(stair => stair && pointInPolygon(
+        { x: stair.x + stair.width / 2, z: stair.z + stair.depth / 2 }, room.polygon));
+      host.state.lineSegments = host.state.lineSegments.filter(segment =>
+        segment.nodeIds.length > 0 && segment.nodeIds.every(id =>
+          host.state.lineNodes.some(node => node.id === id && room.polygon.some(point => point.x === node.x && point.z === node.z))));
       scoped.projectFloorPlan.floors = [host];
     }
     const result = inspectUnscopedRequirements(scoped, undefined, [{ item: requirement.item }])[0];

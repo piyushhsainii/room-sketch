@@ -15,8 +15,9 @@ const wall = z.enum(['north', 'south', 'east', 'west']);
 const rotation = z.number().finite().min(-360).max(360);
 const entityHash = z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Hash of the current saved entity from get_project.');
 const elevation = z.number().finite().min(0).max(20);
-const openingOptions = { variant: z.enum([...DOOR_VARIANTS, ...WINDOW_VARIANTS]).optional(),
-  glazing: z.enum(GLAZING_OPTIONS).optional(), material_id: id.optional() };
+const openingOptions = { variant: z.enum([...DOOR_VARIANTS, ...WINDOW_VARIANTS, 'opening-passage', 'opening-archway']).optional(),
+  glazing: z.enum(GLAZING_OPTIONS).optional(), material_id: id.optional(),
+  arch_rise: z.number().min(.1).max(5).optional().describe('Arched passage rise in metres. Height is measured to the crown.') };
 export const furniturePaletteSchema = z.object({ wood: color, upholstery: color, metal: color }).strict();
 const partCoordinate = z.number().finite().min(-20).max(20);
 const partSize = z.number().finite().min(.01).max(20);
@@ -45,28 +46,39 @@ export const projectIdSchema = z.string().uuid();
 export const requestIdSchema = z.string().uuid().describe('A unique UUID for this write. Reuse it only when retrying the identical request.');
 export const revisionSchema = z.string().uuid().nullable().describe('Latest revision from get_project, or null for a legacy unversioned document.');
 const roomFields = { x: coordinate, z: coordinate, width: length, depth: length };
+const wallThickness = z.number().min(.05).max(2).describe('Physical wall thickness in metres.');
+const wallHeight = z.number().min(.3).max(12).describe('Wall height above this floor in metres.');
+const point = z.object({ x: coordinate, z: coordinate }).strict();
+const openingTypes = z.enum(['door', 'window', 'opening']);
 const operations = [
   z.object({ op: z.literal('remove_polygon_room'), floor_id: id, id, expected_hash: entityHash }).strict(),
   z.object({ op: z.literal('add_polygon_room'), floor_id: id, ref: id, label,
     vertices: z.array(z.object({ x: coordinate, z: coordinate }).strict()).min(3).max(100),
     edge_refs: z.array(id).min(3).max(100).optional().describe('One reference per edge in vertex order. Use with edge_index 0 when placing openings.'),
-    wall_thickness: z.number().min(.05).max(1).default(.15) }).strict(),
+    wall_thickness: wallThickness.default(.15) }).strict(),
+  z.object({ op: z.literal('add_wall'), floor_id: id, ref: id, start: point, end: point,
+    wall_thickness: wallThickness.default(.15), height: wallHeight.optional(), material_id: id.optional() }).strict(),
+  z.object({ op: z.literal('update_wall'), floor_id: id, id, expected_hash: entityHash,
+    wall_thickness: wallThickness.optional(), height: wallHeight.optional(), material_id: id.optional() }).strict(),
   z.object({ op: z.literal('move_wall_node'), floor_id: id, id, x: coordinate, z: coordinate,
     affected_room_ids: z.array(id).max(100) }).strict(),
   z.object({ op: z.literal('add_wall_opening'), floor_id: id, wall_id: id, edge_index: z.number().int().min(0).max(100).default(0),
-    ref: id, type: z.enum(['door', 'window']), position: coordinate, width: length, height: length, sill_height: elevation.default(0) }).strict(),
-  z.object({ op: z.literal('add_room'), floor_id: id, ref: id, label, ...roomFields }).strict(),
+    ref: id, type: openingTypes, ...openingOptions, position: coordinate.describe('Centre distance from the first vertex, in metres.'),
+    width: length, height: length, sill_height: elevation.default(0) }).strict(),
+  z.object({ op: z.literal('add_room'), floor_id: id, ref: id, label, ...roomFields, wall_thickness: wallThickness.optional() }).strict(),
   z.object({ op: z.literal('add_stair'), floor_id: id, destination_floor_id: id, ref: id,
     x: coordinate.describe('X of the unrotated footprint corner.'), z: coordinate.describe('Z of the unrotated footprint corner.'),
     width: length.min(.8).max(4), depth: length.max(16),
     rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).default(0)
       .describe('Heading uphill in degrees, measured from +Z toward +X around the centre.'),
-    steps: z.number().int().min(3).max(48).optional() }).strict(),
+    steps: z.number().int().min(3).max(48).optional(), material_id: id.optional().describe('Tread finish from list_materials with domain stairs.') }).strict(),
+  z.object({ op: z.literal('update_stair'), floor_id: id, id, expected_hash: entityHash,
+    material_id: id.nullable().describe('Tread finish from the stairs material catalog, or null for the default finish.') }).strict(),
   z.object({ op: z.literal('update_room'), floor_id: id, id, expected_hash: entityHash,
     label: label.optional(), x: coordinate.optional(), z: coordinate.optional(),
-    width: length.optional(), depth: length.optional(), carry_contents: z.boolean().optional() }).strict(),
+    width: length.optional(), depth: length.optional(), wall_thickness: wallThickness.optional(), carry_contents: z.boolean().optional() }).strict(),
   z.object({ op: z.literal('add_opening'), floor_id: id, ref: id, room_id: id,
-    type: z.enum(['door', 'window']), wall, ...openingOptions,
+    type: openingTypes, wall, ...openingOptions,
     position: coordinate.describe('Centre offset in metres along wall from its room origin.'), width: length,
     height: length, sill_height: elevation.default(0) }).strict(),
   z.object({ op: z.literal('update_opening'), floor_id: id, id, expected_hash: entityHash, ...openingOptions,
@@ -85,7 +97,7 @@ const operations = [
       (!input.if_unmoved || input.expected_position !== undefined),
     'Use absolute or relative coordinates. if_unmoved requires expected_position.'),
   z.object({ op: z.literal('set_room_material'), floor_id: id, room_id: id,
-    domain: z.enum(['floor', 'wall']), wall: wall.optional(), material_id: id }).strict(),
+    domain: z.enum(['floor', 'wall', 'exterior']), wall: wall.optional(), material_id: id }).strict(),
   z.object({ op: z.literal('place_outdoor'), floor_id: id, ref: id, type: z.enum(OUTDOOR_OBJECT_TYPES),
     x: coordinate, z: coordinate, rotation: rotation.default(0), width: length.optional(), depth: length.optional(), color: color.optional(),
     tilt: z.number().min(-30).max(30).optional().describe('Umbrella canopy tilt in degrees.'),
@@ -119,6 +131,13 @@ const operations = [
 ] as const;
 export const operationSchema = z.discriminatedUnion('op', operations);
 export const operationNames = operations.map(schema => schema.shape.op.value).filter(name => !['set_lighting_mood', 'update_light'].includes(name) || roomRgbEnabled());
+export function describeOperationShape(name: string) {
+  const operation = operations.find(schema => schema.shape.op.value === name);
+  if (!operation || !operationNames.some(enabled => enabled === name)) return null;
+  const { properties, required } = z.toJSONSchema(operation, { io: 'input' });
+  return { op: name, required: required?.filter(key => key !== 'op') ?? [],
+    fields: Object.fromEntries(Object.entries(properties ?? {}).filter(([key]) => key !== 'op')) };
+}
 export const operationsSchema = z.array(operationSchema).min(1).max(100);
 export const autoRepairSchema = z.boolean().optional().describe('Trim supported outdoor surfaces around enclosed rooms in the draft. Use the same setting on preview and apply.');
 export type Operation = z.infer<typeof operationSchema>;

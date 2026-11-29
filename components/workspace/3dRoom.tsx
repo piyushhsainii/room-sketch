@@ -364,7 +364,7 @@ function Room3D({
                         const isPassage = op.type === 'opening' && op.variant === 'opening-passage'
                         const isArchway = op.type === 'opening' && op.variant === 'opening-archway'
                         const isRailingSpan = op.type === 'railing' && !op.railingSolidAbove
-                        const openingTop = op.sillHeight + op.height
+                        const openingTop = op.sillHeight + op.height - (isArchway ? Math.min(op.archRise ?? 0, op.height) : 0)
                         const headerH = H - openingTop
 
                         const effOpeningTop = op.type === 'railing' && op.railingSolidAbove
@@ -389,6 +389,7 @@ function Room3D({
                                         <ArchHeader3D
                                             width={op.width}
                                             headerH={headerH}
+                                            archRise={op.archRise}
                                             thickness={T}
                                             angle={wall.axis === 'x' ? 0 : Math.PI / 2}
                                             mat={resolvedWallMaterial}

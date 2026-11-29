@@ -55,6 +55,7 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
   const fp = floor.state;
   const inspection = view === 'cutaway' || view === 'xray' ? view : mode ?? 'solid';
   const showRoom = view === 'top_down';
+  const frames = openingFrames(fp);
   const faces: Face[] = [];
   let truncated = false;
   const add = (points: Point[], fill: string, opacity = 1, order = 0) => {
@@ -76,11 +77,42 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
     if (normal.y > 0) add(top, shade(color, 1.08), opacity);
   };
 
-  const wall = (a: { x: number; z: number }, b: { x: number; z: number }, height: number, color: string, outward = false) => {
+  const wall = (a: { x: number; z: number }, b: { x: number; z: number }, height: number, thickness: number,
+    color: string, openings: typeof frames, outward = false) => {
     const renderedHeight = inspection === 'cutaway' && outward ? Math.min(.32, height) : height;
-    if (showRoom || renderedHeight <= 0) return;
-    add([[a.x, 0, a.z], [b.x, 0, b.z], [b.x, renderedHeight, b.z], [a.x, renderedHeight, a.z]],
-      color, inspection === 'xray' ? .2 : .92);
+    const span = Math.hypot(b.x - a.x, b.z - a.z);
+    if (showRoom || renderedHeight <= 0 || span < .001) return;
+    const ux = (b.x - a.x) / span, uz = (b.z - a.z) / span;
+    const angle = Math.atan2(uz, ux), opacity = inspection === 'xray' ? .2 : 1;
+    const slice = (left: number, right: number, bottom: number, top: number) => {
+      if (right - left < .001 || top - bottom < .001) return;
+      const mid = (left + right) / 2;
+      box(a.x + ux * mid, bottom, a.z + uz * mid, right - left, top - bottom, thickness, angle, color, opacity);
+    };
+    const intervals = openings.filter(({ opening }) => opening.type !== 'railing').map(({ opening, point }) => {
+      const mid = (point.x - a.x) * ux + (point.z - a.z) * uz;
+      return { opening, left: Math.max(0, mid - opening.width / 2), right: Math.min(span, mid + opening.width / 2) };
+    }).sort((first, second) => first.left - second.left);
+    let cursor = 0;
+    for (const { opening, left, right } of intervals) {
+      if (right <= cursor || left >= span) continue;
+      slice(cursor, left, 0, renderedHeight);
+      const bottom = Math.min(renderedHeight, opening.sillHeight);
+      const top = opening.sillHeight + opening.height;
+      slice(Math.max(cursor, left), right, 0, bottom);
+      const arch = opening.variant === 'opening-archway';
+      if (arch) {
+        const spring = top - (opening.archRise ?? 0);
+        const rise = opening.archRise ?? Math.max(0, height - spring);
+        for (let i = 0; i < 12; i++) {
+          const t = (i + .5) / 12 * 2 - 1;
+          slice(Math.max(cursor, left + (right - left) * i / 12), left + (right - left) * (i + 1) / 12,
+            spring + Math.sqrt(1 - t * t) * rise, renderedHeight);
+        }
+      } else if (opening.variant !== 'opening-passage') slice(Math.max(cursor, left), right, top, renderedHeight);
+      cursor = right;
+    }
+    slice(cursor, span, 0, renderedHeight);
   };
 
   for (const zone of zones(fp)) {
@@ -89,18 +121,41 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
     if (!zone.rect || zone.rect.wallType === 'open') continue;
     const height = zone.rect.wallType === 'railing' ? Math.min(fp.roomHeight, 1.1) : fp.roomHeight;
     const directions = [-normal.z, normal.x, normal.z, -normal.x];
-    zone.polygon.forEach((point, i) => wall(point, zone.polygon[(i + 1) % zone.polygon.length], height,
-      materialColor(finishes.walls[SIDES[i]], '#a8aeb1'), directions[i] > 0));
+    zone.polygon.forEach((point, i) => wall(point, zone.polygon[(i + 1) % zone.polygon.length], height, zone.rect!.wallThickness ?? .15,
+      materialColor(directions[i] > 0 ? finishes.exterior ?? finishes.walls[SIDES[i]] : finishes.walls[SIDES[i]], '#a8aeb1'),
+      frames.filter(({ opening, onSegment }) => !onSegment && opening.roomId === zone.id && opening.wall === SIDES[i]), directions[i] > 0));
   }
+  const segmentFinishes = new Map(document.sceneConfig.rooms.map(config => [config.roomId, config]));
   for (const segment of lineWalls(fp)) {
     if (segment.type === 'open') continue;
     const height = segment.type === 'railing' ? Math.min(segment.height ?? fp.roomHeight, 1.1) : segment.height ?? fp.roomHeight;
-    wall(segment.a, segment.b, height, '#a8aeb1', true);
+    const finish = segmentFinishes.get(segment.id);
+    const visibleFace = (segment.b.z - segment.a.z) * normal.x - (segment.b.x - segment.a.x) * normal.z;
+    wall(segment.a, segment.b, height, segment.thickness,
+      materialColor(visibleFace > 0 ? finish?.exteriorWallMaterial ?? finish?.wallMaterial : finish?.wallMaterial ?? finish?.exteriorWallMaterial, '#a8aeb1'),
+      frames.filter(({ opening }) => opening.segmentNodeIds?.includes(segment.a.id) && opening.segmentNodeIds.includes(segment.b.id)),
+      visibleFace > 0);
   }
-  if (!showRoom) for (const { opening, point, rotation } of openingFrames(fp)) {
-    if (opening.type === 'railing' || inspection === 'cutaway') continue;
+  if (!showRoom) for (const { opening, point, rotation } of frames) {
+    if (opening.type === 'railing' || opening.type === 'opening' || inspection === 'cutaway') continue;
     box(point.x, opening.sillHeight, point.z, opening.width, opening.height, .025, rotation,
       opening.type === 'window' ? '#77bdd4' : '#73685e', opening.type === 'window' ? .58 : .9);
+  }
+  for (const stair of fp.stairs) {
+    if (!stair?.id || !Number.isFinite(stair.width) || !Number.isFinite(stair.depth)) continue;
+    const height = stair.rise ?? fp.roomHeight;
+    const color = materialColor(stair.materialId, '#b9aa91');
+    const x = stair.x + stair.width / 2, z = stair.z + stair.depth / 2;
+    if (stair.type !== 'stairs-straight') {
+      box(x, 0, z, stair.width, Math.min(height, .24), stair.depth, -stair.rotation, color);
+      continue;
+    }
+    const steps = Math.min(48, Math.max(3, stair.steps ?? Math.ceil(height / .185)));
+    for (let i = 0; i < steps; i++) {
+      const offset = stair.depth * ((i + .5) / steps - .5);
+      box(x + Math.sin(stair.rotation) * offset, height * i / steps, z + Math.cos(stair.rotation) * offset,
+        stair.width, height / steps, stair.depth / steps, -stair.rotation, color);
+    }
   }
   for (const item of positionedOutdoorObjects(fp)) {
     const { w, d } = outdoorFootprint(item);

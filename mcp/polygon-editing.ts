@@ -1,10 +1,13 @@
-import type { FloorPlanState } from '@/components/workspace/lib/constants';
+import type { EditorOpening, FloorPlanState } from '@/components/workspace/lib/constants';
 import type { Operation } from './schemas';
 import { McpToolError } from './errors';
 import { entityId } from './entity-ids';
 import { payloadHash } from './payload-hash';
 
 type Point = { x: number; z: number };
+export function defaultOpeningVariant(type: EditorOpening['type']) {
+  return type === 'door' ? 'door-swing-single' : type === 'window' ? 'window-fixed' : 'opening-passage';
+}
 const cross = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 const on = (a: Point, b: Point, p: Point) => Math.abs(cross(a, b, p)) < 1e-8 &&
   p.x >= Math.min(a.x, b.x) - 1e-8 && p.x <= Math.max(a.x, b.x) + 1e-8 &&
@@ -44,17 +47,21 @@ export function validatePolygonGeometry(fp: FloorPlanState) {
     const a = nodes.get(pair[0]), b = nodes.get(pair[1]);
     const length = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
     const centre = (opening.segmentT ?? 0) * length;
-    if (!fp.lineSegments.some(segment => segment.nodeIds.some((id, i) => id === pair[0] &&
+    const edgeMatches = (segment: FloorPlanState['lineSegments'][number]) => segment.nodeIds.some((id, i) => id === pair[0] &&
       (segment.nodeIds[i + 1] ?? (segment.closed ? segment.nodeIds[0] : undefined)) === pair[1]) ||
-      segment.nodeIds.some((id, i) => id === pair[1] && (segment.nodeIds[i + 1] ?? (segment.closed ? segment.nodeIds[0] : undefined)) === pair[0])))
-      throw new McpToolError('invalid_geometry', 'Opening wall no longer exists.');
+      segment.nodeIds.some((id, i) => id === pair[1] && (segment.nodeIds[i + 1] ?? (segment.closed ? segment.nodeIds[0] : undefined)) === pair[0]);
+    const wall = fp.lineSegments.find(segment => segment.id === opening.roomId && edgeMatches(segment)) ?? fp.lineSegments.find(edgeMatches);
+    if (!wall) throw new McpToolError('invalid_geometry', 'Opening wall no longer exists.');
+    const height = wall.height ?? fp.roomHeight;
     if (opening.width <= 0 || centre - opening.width / 2 < -.001 || centre + opening.width / 2 > length + .001 ||
-        opening.sillHeight < 0 || opening.height + opening.sillHeight > fp.roomHeight + .001)
-      throw new McpToolError('invalid_geometry', 'Opening must fit within its polygon wall.');
+        opening.sillHeight < 0 || opening.height + opening.sillHeight > height + .001)
+      throw new McpToolError('invalid_geometry', 'Opening must fit within its host wall.', { wall_height: height, wall_length: length,
+        next_steps: ['Resize the opening or use update_wall to raise the host wall before adding the gate.'] });
   }
 }
 
-export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (id: string) => string, issueId: (ref: string, existingId?: string) => string) {
+export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (id: string) => string, issueId: (ref: string, existingId?: string) => string,
+  finish?: Partial<Pick<EditorOpening, 'variant' | 'material' | 'glazing' | 'archRise'>>) {
   if (operation.op === 'remove_polygon_room') {
     const shape = fp.closedShapes.find(item => item.id === resolve(operation.id));
     if (!shape) throw new McpToolError('not_found', 'Polygon room not found.');
@@ -121,7 +128,7 @@ export function editPolygon(fp: FloorPlanState, operation: Operation, resolve: (
     if (!segment || !a || !b) throw new McpToolError('not_found', 'Wall edge not found.');
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     fp.openings.push({ id: issueId(operation.ref), roomId: segment.id, wall: 'north', type: operation.type,
-      variant: operation.type === 'door' ? 'door-swing-single' : 'window-fixed', swingDirection: 'inward',
+      variant: defaultOpeningVariant(operation.type), swingDirection: 'inward', ...finish,
       position: operation.position, segmentT: operation.position / length, segmentNodeIds: [a.id, b.id],
       width: operation.width, height: operation.height, sillHeight: operation.sill_height });
     return true;

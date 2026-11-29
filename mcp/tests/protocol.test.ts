@@ -280,3 +280,37 @@ test('a connector can preview and save a complete two-floor build in one revisio
   ]);
   expect(await call('save_workspace_build', save)).toMatchObject({ project_id: saved.project_id, revision: saved.revision, replayed: true });
 });
+
+test('connector can discover required fields, find masonry, and see a blocked unsaved build', async () => {
+  const call = (name: string, args: object, token?: string) => rpc('tools/call', { name, arguments: args }, token);
+  const schema = value(await call('get_build_schema', { operations: 'add_wall_opening,update_room,unknown' }, 'test-read'));
+  expect(schema.schemas).toMatchObject([
+    { op: 'add_wall_opening', required: expect.arrayContaining(['wall_id', 'width', 'height', 'position']) },
+    { op: 'update_room', required: expect.arrayContaining(['id']) },
+  ]);
+  expect(schema.unknown_operations).toEqual(['unknown']);
+  expect(value(await call('list_materials', { query: 'stone' }, 'test-read')).entries[0])
+    .toMatchObject({ id: 'stone-weathered-masonry', textured: true });
+  const target = { name: 'Historic Gatehouse', request_id: '00000000-0000-4000-8000-000000000124' };
+  const invalid = value(await call('preview_workspace_build', { ...target,
+    build_json: JSON.stringify({ batches: [[{ op: 'add_wall_opening' }]] }) }, 'test-read'));
+  expect(invalid.error).toMatchObject({ code: 'invalid_input', details: {
+    issues: expect.arrayContaining([expect.objectContaining({ op: 'add_wall_opening', path: ['batches', 0, 0, 'wall_id'] })]),
+  }, suggestions: [expect.stringContaining('get_build_schema')] });
+  const input = { ...target, build_json: JSON.stringify({ batches: [[
+    { op: 'add_room', floor_id: 'ground', ref: 'hall', label: 'Hall', x: 0, z: 0, width: 12, depth: 10 },
+    { op: 'add_wall', floor_id: 'ground', ref: 'rampart', start: { x: -10, z: 14 }, end: { x: 22, z: 14 },
+      height: 5.2, wall_thickness: 1.1, material_id: 'stone-weathered-masonry' },
+    { op: 'add_wall_opening', floor_id: 'ground', ref: 'gate', wall_id: 'rampart', type: 'opening',
+      variant: 'opening-archway', position: 16, width: 4.8, height: 4.2, arch_rise: 1.2 },
+    { op: 'place_furniture', floor_id: 'ground', ref: 'first', asset_id: 'sofa', x: 6, z: 5 },
+    { op: 'place_furniture', floor_id: 'ground', ref: 'second', asset_id: 'sofa', x: 6, z: 5 },
+  ]] }) };
+  const result = await call('preview_workspace_build', { ...input, preview_view: 'exterior' }, 'test-read');
+  const preview = value(result);
+  expect(preview).toMatchObject({ ready: false, visual_preview: { kind: 'schematic', requested_view: 'exterior' },
+    workspace_review: { findings: expect.arrayContaining([expect.objectContaining({ code: 'collisions' })]) } });
+  expect(result.body.result.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+  const refused = value(await call('save_workspace_build', { ...input, preview_token: preview.preview_token }));
+  expect(refused.error.code).toBe('workspace_not_ready');
+});

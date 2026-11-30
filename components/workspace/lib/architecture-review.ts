@@ -6,7 +6,7 @@ export type ArchitectureFinding = { code: string; floorId: string; entityId: str
     openingPatch?: Partial<EditorOpening>; revealRoof?: boolean }
 export function reviewArchitecture(plan: ProjectFloorPlan): ArchitectureFinding[] {
     const findings: ArchitectureFinding[] = []
-    if (plan.roof?.type !== 'none' && plan.roof && !plan.roof.visible) findings.push({ code: 'configured_roof_hidden', floorId: plan.floors[0].id,
+    if (plan.roof?.type !== 'none' && plan.roof && !plan.roof.visible && !plan.roof.floorVisibility) findings.push({ code: 'configured_roof_hidden', floorId: plan.floors[0].id,
         entityId: 'roof', message: 'The configured roof is hidden in solid view.', blocking: false, revealRoof: true })
     for (const section of plan.roof?.sections ?? []) if (!plan.floors.some(f => f.id === section.floorId)) findings.push({
         code: 'roof_floor_missing', floorId: section.floorId, entityId: section.id, message: 'A roof section refers to a missing floor. Choose its host floor.', blocking: true })

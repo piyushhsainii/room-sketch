@@ -18,9 +18,11 @@ export const roofSectionSchema = z.object({
     heightOffset: z.number().finite().min(0).max(10).optional(),
 }).strict()
 export const roofConfigSchema = z.object({ ...finish, visible: z.boolean(),
+    floorVisibility: z.record(z.string().min(1).max(100), z.boolean()).optional().describe('Optional roof visibility by saved floor ID. Omitted floors are visible; global visible is the master switch.'),
     sections: z.array(roofSectionSchema).max(32).optional(),
 }).strict().superRefine((roof, ctx) => {
     const ids = new Set<string>()
+    if (Object.keys(roof.floorVisibility ?? {}).length > 20) ctx.addIssue({ code: 'custom', path: ['floorVisibility'], message: 'Maximum 20 floor visibility entries.' })
     roof.sections?.forEach((section, index) => {
         if (ids.has(section.id)) ctx.addIssue({ code: 'custom', path: ['sections', index, 'id'], message: 'Roof section IDs must be unique.' })
         ids.add(section.id)

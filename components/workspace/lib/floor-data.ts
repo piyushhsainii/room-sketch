@@ -16,6 +16,7 @@ export type RoofConfig = {
   type: RoofType;
   visible: boolean;
   pitch?: number;
+  floorVisibility?: Record<string, boolean>;
   overhang?: number;
   color?: string;
   material?: WallMaterial;
@@ -26,7 +27,7 @@ export type RoofConfig = {
 };
 
 /** Explicit roof volumes, anchored to the top of their host storey. */
-export type RoofSection = Omit<RoofConfig, 'visible' | 'sections'> & {
+export type RoofSection = Omit<RoofConfig, 'visible' | 'sections' | 'floorVisibility'> & {
   id: string;
   floorId: string;
   x: number;

@@ -166,6 +166,11 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           if (!document.projectFloorPlan.floors.some(floor => floor.id === section.floorId))
             throw new McpToolError('not_found', `Roof section floor not found: ${section.floorId}`);
         }
+        if (roof.floorVisibility) {
+          roof.floorVisibility = Object.fromEntries(Object.entries(roof.floorVisibility).map(([id, visible]) => [resolve(id), visible]));
+          for (const id of Object.keys(roof.floorVisibility)) if (!document.projectFloorPlan.floors.some(item => item.id === id))
+            throw new McpToolError('not_found', `Roof visibility floor not found: ${id}`);
+        }
         document.projectFloorPlan.roof = roof as RoofConfig;
         changes.push(`Set ${roof.type} roof with ${roof.sections?.length ?? 0} explicit sections`);
         break;

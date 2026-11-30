@@ -61,8 +61,9 @@ function footprints(floor: Floor, pad = 0): Point[][] {
 
 export function resolveRoofSections(roof: RoofConfig | undefined, floors: Floor[]): RoofSection[] {
     if (!roof?.visible || roof.type === 'none') return []
-    if (roof.sections?.length) return roof.sections.map(section => ({ ...roof, ...section, sections: undefined } as RoofSection))
-    return floors.flatMap(floor => {
+    if (roof.sections?.length) return roof.sections.filter(section => roof.floorVisibility?.[section.floorId] !== false)
+        .map(section => ({ ...roof, ...section, sections: undefined } as RoofSection))
+    return floors.filter(floor => roof.floorVisibility?.[floor.id] !== false).flatMap(floor => {
         const points = footprints(floor).flat()
         if (!points.length) return []
         return [{ ...roof, ...bounds(points.map(p => ({ ...p, width: 0, depth: 0 }))), sections: undefined, id: `roof-${floor.id}`, floorId: floor.id } as RoofSection]

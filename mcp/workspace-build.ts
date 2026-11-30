@@ -208,6 +208,8 @@ async function renderDraft(document: DesignDocument, floor: string, view: 'plan_
 
 // Cross-batch references use the same fields as the single-batch API.
 function resolveReferences(value: unknown, refs: Map<string, string>, field?: string): unknown {
+  if (field === 'floorVisibility' && value && typeof value === 'object' && !Array.isArray(value))
+    return Object.fromEntries(Object.entries(value).map(([id, visible]) => [refs.get(id) ?? id, visible]));
   if (typeof value === 'string' && field && /^(floor_id|floorId|destination_floor_id|room_id|wall_id|id|targetId|affected_room_ids)$/.test(field))
     return refs.get(value) ?? value;
   if (Array.isArray(value)) return value.map(item => resolveReferences(item, refs, field));

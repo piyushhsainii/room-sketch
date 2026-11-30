@@ -42,7 +42,8 @@ export function deleteDocumentFloor(plan: ProjectFloorPlan, floorId: string): Pr
     return {
         ...plan,
         floors,
-        roof: { ...plan.roof, sections: plan.roof.sections?.filter(section => section.floorId !== floorId) },
+        roof: { ...plan.roof, sections: plan.roof.sections?.filter(section => section.floorId !== floorId),
+            ...(plan.roof.floorVisibility && { floorVisibility: Object.fromEntries(Object.entries(plan.roof.floorVisibility).filter(([id]) => id !== floorId)) }) },
         activeFloorId: plan.activeFloorId === floorId ? floors[0].id : plan.activeFloorId,
     }
 }

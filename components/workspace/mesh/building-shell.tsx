@@ -1,6 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Path, Shape } from 'three'
 import { useEffect, useMemo } from 'react'
 import { buildRoofFaces, type RoofFace } from '../lib/roof-geometry'
+import { isFloorRoofVisible } from '../lib/roof-settings'
 import { MATERIAL_REGISTRY } from '../lib/constants'
 import { useTextureMaterialProps } from '../texture/textureLoader'
 import type { Floor, RoofConfig } from '../lib/floor-data'
@@ -31,7 +32,7 @@ function RoofPanel({ face }: { face: RoofFace }) {
 
 export function BuildingRoof({ roof, floor, floors, elevation }: { roof: RoofConfig; floor: Floor; floors?: Floor[]; elevation: number }) {
     const faces = useMemo(() => buildRoofFaces(roof, floors ?? [floor]).filter(face => face.floorId === floor.id), [roof, floors, floor])
-    if (!roof.visible || roof.type === 'none') return null
+    if (!isFloorRoofVisible(roof, floor.id)) return null
     return <group name={`roof-${floor.id}`} position={[0, elevation - floor.elevation, 0]}>
         {faces.map((face, i) => <RoofPanel key={face.sectionId + ':' + i} face={face} />)}
     </group>

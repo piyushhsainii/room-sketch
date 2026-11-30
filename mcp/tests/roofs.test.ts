@@ -45,10 +45,19 @@ test('requirements verify actual roof shape and color, and reject a missing comp
 test('section floor references resolve across workspace batches', () => {
     const build = parseWorkspaceBuild(JSON.stringify({ batches: [[{ op: 'add_floor', ref: 'upper', label: 'Upstairs' }], [
         { op: 'add_room', floor_id: 'upper', ref: 'bed', label: 'Bedroom', x: 0, z: 0, width: 6, depth: 5 },
-        { op: 'set_roof', floor_id: 'ground', roof: { ...roof, sections: [{ id: 'upper-roof', floorId: 'upper', type: 'gable', x: 0, z: 0, width: 6, depth: 5 }] } },
+        { op: 'set_roof', floor_id: 'ground', roof: { ...roof, floorVisibility: { ground: true, upper: false }, sections: [{ id: 'upper-roof', floorId: 'upper', type: 'gable', x: 0, z: 0, width: 6, depth: 5 }] } },
     ]] }))
     const result = stageWorkspaceBuild({ name: 'House', document: emptyDocument() }, build, true)
     expect(result.document.projectFloorPlan.roof.sections?.[0].floorId).toBe(result.refs.upper)
+    expect(result.document.projectFloorPlan.roof.floorVisibility).toEqual({ [result.refs.ground]: true, [result.refs.upper]: false })
+    expect(parseDocument(JSON.parse(JSON.stringify(result.document))).projectFloorPlan.roof.floorVisibility).toEqual(result.document.projectFloorPlan.roof.floorVisibility)
+})
+
+test('roof visibility rejects missing host floors and persists explicit hiding', () => {
+    const { document, floor_id } = fixture()
+    const hidden = applyOperations(document, [{ op: 'set_roof', floor_id, roof: { ...roof, floorVisibility: { [floor_id]: false } } }]).document
+    expect(hidden.projectFloorPlan.roof.floorVisibility).toEqual({ [floor_id]: false })
+    expect(() => applyOperations(document, [{ op: 'set_roof', floor_id, roof: { ...roof, floorVisibility: { missing: false } } }])).toThrow('visibility floor not found')
 })
 test('reference house is ready with six red gables, two storeys and no layout findings', () => {
     const build = parseWorkspaceBuild(readFileSync(resolve(__dirname, '../../examples/doraemon-house.build.json'), 'utf8'))

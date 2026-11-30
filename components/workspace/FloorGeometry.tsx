@@ -50,7 +50,7 @@ function FloorGeometryImpl({
                     const roomCutouts = (fp.closedShapes ?? [])
                         .filter(sh => sh.cutout?.enabled)
                         .map(sh => sh.nodeIds.map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as { x: number; z: number }[])
-                        .filter(poly => poly.some(p => p.x >= room.x && p.x <= room.x + room.width && p.z >= room.z && p.z <= room.z + room.depth))
+                        .filter(poly => poly.length >= 3)
 
                     const openings = roomOpenings(room, fp.rooms, fp.openings)
                     return (

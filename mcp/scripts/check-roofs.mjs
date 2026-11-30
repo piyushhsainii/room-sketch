@@ -8,7 +8,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 const require = createRequire(import.meta.url), root = process.cwd();
 const output = resolve(process.argv[2] ?? 'artifacts/doraemon-house');
 const document = JSON.parse(await readFile(join(output, 'document.json'), 'utf8'));
-const route = resolve(root, 'app/qa-roof-system'), port = 3152, debugPort = 9349;
+const reuseServer = process.env.ROOF_TEST_USE_EXISTING === '1', coreOnly = process.env.ROOF_TEST_CORE_ONLY === '1';
+const route = resolve(root, 'app/qa-roof-system'), port = reuseServer ? 3000 : 3152, debugPort = 9349;
+const origin = `http://${reuseServer?'localhost':'127.0.0.1'}:${port}`;
 let server, chrome, socket, created = false, outputLog = '';
 const profile = resolve(root, '.roof-test-browser');
 const fixture = `"use client";
@@ -20,11 +22,13 @@ import { repairArchitecture } from '@/components/workspace/lib/architecture-revi
 import * as THREE from 'three';
 import type { DesignDocument } from '@/mcp/document';
 const initial = ${JSON.stringify(document)} as unknown as DesignDocument;
+Object.assign(initial.projectFloorPlan.floors[0].state.stairs[0],{x:5.12,z:1,width:.85,depth:3.8,rotation:Math.PI});
+if(${coreOnly}){initial.sceneConfig.showFurniture=false;for(const f of initial.projectFloorPlan.floors){f.state.furniture=[];f.state.lights=[];f.state.outdoorObjects=[];}}
 export default function RoofTest() {
- const [roof, setRoof] = useState(initial.projectFloorPlan.roof), [inspection, setInspection] = useState<'solid'|'cutaway'>('solid');
+ const [roof, setRoof] = useState(initial.projectFloorPlan.roof), [inspection, setInspection] = useState<'solid'|'cutaway'|'xray'>('solid');
  const [plan, setPlan] = useState(initial.projectFloorPlan);
  const scene = useRef(null), root = useRef(null);
- useEffect(()=>{ (window as any).__setTestStair=(patch:any)=>setPlan(p=>({...p,floors:p.floors.map((f,i)=>i?{...f,visible:false}:{...f,state:{...f.state,stairs:f.state.stairs.map((s,j)=>j?s:{...s,...patch})}})}));(window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__setTestStair;delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
+ useEffect(()=>{ (window as any).__setTestInspection=setInspection;(window as any).__setTestStair=(patch:any)=>setPlan(p=>({...p,floors:p.floors.map((f,i)=>i?{...f,visible:false}:{...f,state:{...f.state,stairs:f.state.stairs.map((s,j)=>j?s:{...s,...patch})}})}));(window as any).__roofScene=scene;(window as any).__roofRoot=root;(window as any).__roofThree=THREE;return()=>{delete (window as any).__setTestInspection;delete (window as any).__setTestStair;delete (window as any).__roofScene;delete (window as any).__roofRoot;delete (window as any).__roofThree}},[]);
  return <main style={{height:'100vh',display:'flex',flexDirection:'column'}}>
   <header style={{display:'flex',gap:24,padding:16,background:'#FBF8F2',zIndex:1}}>
    <RoofControls roof={roof} floors={plan.floors} activeFloorId={plan.activeFloorId} onChange={setRoof} inspection={inspection} onPreviewRoof={()=>{setInspection('solid');setRoof(r=>({...r,visible:true}))}}/>
@@ -33,7 +37,7 @@ export default function RoofTest() {
    <output style={{display:'none'}} data-testid="roof-state">{JSON.stringify(roof)}</output>
   </header><div style={{flex:1,minHeight:0}}>
    <EditorPreview sceneRef={scene} exportRootRef={root} floors={plan.floors} activeFloorId={plan.activeFloorId} activeFp={plan.floors[0].state}
-    sceneConfig={initial.sceneConfig} viewMode="stacked-full" showUnderlay={false} inspection={inspection} roof={roof} designed cutoutDrawInProgress={false}/>
+    sceneConfig={initial.sceneConfig} viewMode="stacked-full" showUnderlay={false} inspection={inspection} {...({xrayOpacity:.24} as any)} roof={roof} designed cutoutDrawInProgress={false}/>
   </div>
  </main>;
 }`;
@@ -48,9 +52,9 @@ async function stop(child) {
 }
 try {
  await mkdir(route);created=true;await writeFile(join(route,'page.tsx'),fixture);
- server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','-p',String(port),'-H','127.0.0.1'],{cwd:root,env:process.env,windowsHide:true,stdio:['ignore','pipe','pipe']});
- for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{outputLog=(outputLog+data).slice(-10000)});
- await eventually(async()=>{try{return(await fetch(`http://127.0.0.1:${port}/qa-roof-system`)).ok}catch{return false}},'Next fixture');
+ if(!reuseServer){server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','-p',String(port),'-H','127.0.0.1'],{cwd:root,env:process.env,windowsHide:true,stdio:['ignore','pipe','pipe']});
+ for(const stream of [server.stdout,server.stderr])stream.on('data',data=>{outputLog=(outputLog+data).slice(-10000)});}
+ await eventually(async()=>{try{return(await fetch(`${origin}/qa-roof-system`)).ok}catch{return false}},'Next fixture');
  chrome=spawn(process.env.CHROME_PATH??'C:/Program Files/Google/Chrome/Application/chrome.exe',[
   '--headless','--no-first-run','--disable-background-networking','--enable-unsafe-swiftshader',`--remote-debugging-port=${debugPort}`,`--user-data-dir=${profile}`,'about:blank'],{windowsHide:true,stdio:'ignore'});
  const tab=await eventually(async()=>{try{return(await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(r=>r.json())).find(t=>t.type==='page')}catch{return false}},'Chrome');
@@ -60,7 +64,7 @@ try {
  const send=(method,params={})=>new Promise((done,reject)=>{waiting.set(++sequence,{done,reject});socket.send(JSON.stringify({id:sequence,method,params}))});
  const evaluate=async expression=>{const reply=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description??'Browser exception');return reply.result.value};
  await send('Emulation.setDeviceMetricsOverride',{width:1200,height:850,deviceScaleFactor:1,mobile:false});
- await send('Page.navigate',{url:`http://127.0.0.1:${port}/qa-roof-system`});
+ await send('Page.navigate',{url:`${origin}/qa-roof-system`});
  await eventually(()=>evaluate(`!!document.querySelector('canvas') && !!document.querySelector('[aria-label="Roof settings"]')`).catch(()=>false),'roof controls and WebGL');
  await eventually(()=>evaluate(`!!window.__roofScene?.current?.getCurrentView()`),'camera');
  await evaluate(`window.__roofScene.current.flyTo({id:'roof-iso',label:'House',position:[22,16,24],target:[6,3,5]});true`);
@@ -85,6 +89,24 @@ try {
  await evaluate(`Array.from(document.querySelectorAll('summary')).find(s=>s.textContent.includes('Review & repair')).click();true`);
  const capture=async name=>{const screenshot=await send('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name),Buffer.from(screenshot.data,'base64'))};
  await capture('editor-exterior.png');
+ await evaluate(`document.fonts.ready.then(()=>true)`);
+ const font=await evaluate(`({family:getComputedStyle(document.body).fontFamily,loaded:[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family)})`);
+ assert.ok(font.family.toLowerCase().includes('inter'),'existing local Inter is active globally');
+ assert.ok(font.loaded.some(f=>f.toLowerCase().includes('inter')&&!f.toLowerCase().includes('fallback')),'Inter font file is loaded');
+ const openingState=()=>evaluate(`(()=>{let scene=window.__roofRoot.current;while(scene.parent)scene=scene.parent;scene.updateMatrixWorld(true);const T=window.__roofThree,floors=[],ceilings=[];scene.traverse(m=>{if(!m.isMesh)return;if(m.userData.walkSurface&&m.userData.workspaceId===${JSON.stringify(document.projectFloorPlan.floors[1].state.rooms.find(r=>r.label==='Landing').id)})floors.push(m);if(m.userData.ceiling&&m.userData.roomId===${JSON.stringify(document.projectFloorPlan.floors[0].state.rooms.find(r=>r.label==='Hall').id)})ceilings.push(m)});const down=new T.Raycaster(new T.Vector3(5.545,3,2),new T.Vector3(0,-1,0),0,.5),up=new T.Raycaster(new T.Vector3(5.545,2.3,2),new T.Vector3(0,1,0),0,.5);const floorHits=down.intersectObjects(floors,false).length,ceilingHits=up.intersectObjects(ceilings,false).length;down.ray.origin.x=6.4;return{floorHits,ceilingHits,aisleHits:down.intersectObjects(floors,false).length,floors:floors.length,ceilings:ceilings.length}})()`);
+ const opening=await openingState();assert.ok(opening.floors>0&&opening.ceilings>0,'floor and ceiling exist around stair');assert.equal(opening.floorHits,0,'destination floor has stair opening');assert.equal(opening.ceilingHits,0,'source ceiling has stair opening');assert.ok(opening.aisleHits>0,'landing aisle remains solid');
+ const wallState=()=>evaluate(`(()=>{let scene=window.__roofRoot.current;while(scene.parent)scene=scene.parent;const result=[];scene.traverse(m=>{if(m.isMesh&&(m.userData.workspaceId?.includes('::wall::')||m.userData.inspectionWall))for(const material of Array.isArray(m.material)?m.material:[m.material])if(material)result.push({id:material.uuid,version:material.version,opacity:material.opacity,transparent:material.transparent,depthWrite:material.depthWrite})});return result})()`);
+ let previousWalls=await wallState();
+ for(const mode of ['xray','solid','cutaway','xray','solid']){
+  await evaluate(`window.__setTestInspection(${JSON.stringify(mode)});true`);
+  await eventually(async()=>{const walls=await wallState();return walls.length>0&&walls.every(m=>mode==='xray'?m.transparent&&m.opacity<1&&!m.depthWrite:!m.transparent&&m.opacity===1)},'inspection material transition '+mode);
+  const walls=await wallState();
+  if(mode==='xray')for(const material of walls){const before=previousWalls.find(m=>m.id===material.id);if(before&&!before.transparent)assert.ok(material.version>before.version,'transparency refreshes cached opaque shader')}
+  const cut=await openingState();assert.equal(cut.floorHits,0,'stair floor opening survives '+mode);assert.equal(cut.ceilingHits,0,'stair ceiling opening survives '+mode);assert.ok(cut.aisleHits>0,'aisle remains solid in '+mode);
+  if(mode==='xray')await capture('editor-xray-transition.png');previousWalls=walls;
+ }
+ console.log('PASS stair floor/ceiling openings, landing aisle, direct Solid/X-Ray transitions and original Inter loading',JSON.stringify({opening,font}));
+ if(!coreOnly){
  await evaluate(`document.querySelector('[aria-label="Roof settings"]').click(); true`);
  await eventually(()=>evaluate(`!!document.querySelector('.ra-roof-controls')`),'roof dialog');
  const anchor=await evaluate(`(()=>{const a=document.querySelector('[aria-label="Roof settings"]').getBoundingClientRect(),p=document.querySelector('.ra-roof-controls').getBoundingClientRect();return {buttonBottom:a.bottom,panelTop:p.top,buttonLeft:a.left,panelLeft:p.left}})()`);
@@ -163,6 +185,7 @@ try {
  }
  console.log('PASS stair types, railing styles, closed-tread landing height and entrance direction');
  console.log('PASS WebGL shared wall cuts, single door leaves, rail height, automatic review/repair, exterior, roof controls and cutaway',JSON.stringify(geometry));
+ }
 } finally {
  socket?.close();await stop(chrome);await stop(server);
  assert.equal(route,resolve(root,'app/qa-roof-system'));

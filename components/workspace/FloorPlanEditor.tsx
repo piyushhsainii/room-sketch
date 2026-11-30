@@ -3620,7 +3620,7 @@ export default function FloorPlanEditor({
 
             <div
                 ref={editorRef}
-                style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: THEME.bg, fontFamily: 'system-ui, sans-serif', color: THEME.text, overflow: 'hidden', maxHeight: '100vh', maxWidth: '100vw' }}
+                style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: THEME.bg, fontFamily: 'var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif', color: THEME.text, overflow: 'hidden', maxHeight: '100vh', maxWidth: '100vw' }}
             >
                 {/* ── Top bar ────────────────────────────────────────────────────── */}
                 <div className='z-99999]'>

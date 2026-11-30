@@ -1,3 +1,4 @@
+import { buildSlabGeometry } from './lib/slab-geometry'
 import { ArchHeader3D } from "./objects/arch-header";
 import { InspectionWall, sharedWallRuns, type InspectionMode } from './mesh/inspection-wall';
 import { facadePoint } from './lib/outdoor-anchors';
@@ -183,36 +184,7 @@ function Room3D({
         }
     }
 
-    const floorShape = useMemo(() => {
-        const s = new THREE.Shape()
-        const hx = W / 2 - T, hz = D / 2 - T // half-extents matching the old plane's W-T*2 / D-T*2 size
-        s.moveTo(-hx, -hz)
-        s.lineTo(hx, -hz)
-        s.lineTo(hx, hz)
-        s.lineTo(-hx, hz)
-        s.closePath()
-
-        for (const poly of cutouts ?? []) {
-            if (poly.length < 3) continue
-            const hole = new THREE.Path()
-            // The mesh's -90° X rotation maps shape Y to negative world Z.
-            hole.moveTo(poly[0]!.x - cx, cz - poly[0]!.z)
-            for (let i = 1; i < poly.length; i++) hole.lineTo(poly[i]!.x - cx, cz - poly[i]!.z)
-            hole.closePath()
-            s.holes.push(hole)
-        }
-        return s
-    }, [W, D, T, cx, cz, cutouts])
-
-    const floorGeometry = useMemo(() => {
-        const geometry = new THREE.ShapeGeometry(floorShape)
-        const positions = geometry.getAttribute('position')
-        const uv = geometry.getAttribute('uv')
-        for (let i = 0; i < positions.count; i++) {
-            uv.setXY(i, (positions.getX(i) + W / 2) / W, (positions.getY(i) + D / 2) / D)
-        }
-        return geometry
-    }, [floorShape, W, D])
+    const floorGeometry = useMemo(() => buildSlabGeometry(room, cutouts, T), [room.x, room.z, W, D, T, cutouts])
     useEffect(() => () => floorGeometry.dispose(), [floorGeometry])
 
     return (

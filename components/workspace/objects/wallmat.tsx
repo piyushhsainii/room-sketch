@@ -1,3 +1,4 @@
+import { refreshMaterialTransparency } from '../lib/material-transparency'
 import * as THREE from 'three'
 import { useContext, useEffect, useMemo, type ComponentProps } from 'react'
 import { WALL_MAT_DEFS, WallMaterial, } from '../lib/constants'
@@ -131,7 +132,7 @@ export function RealTextureWallMat({
     }, Math.max(1, width * def.repeatScale), Math.max(1, height * def.repeatScale))
 
     return (
-        <meshStandardMaterial
+        <meshStandardMaterial onUpdate={refreshMaterialTransparency}
             key={Object.keys(textures).join(",")}
             attach={attach}
             color={textures.map ? "#FFFFFF" : fallbackColor}
@@ -252,7 +253,7 @@ export function WallMat({
 
         return (
             <>
-                <meshStandardMaterial
+                <meshStandardMaterial onUpdate={refreshMaterialTransparency}
                     attach={attach}
                     color={finalColor}
                     roughness={finalRoughness}
@@ -296,7 +297,7 @@ export function WallMat({
                                     ]}
                                 />
 
-                                <meshStandardMaterial
+                                <meshStandardMaterial onUpdate={refreshMaterialTransparency}
                                     color={finalColor}
                                     roughness={
                                         finalRoughness + 0.1
@@ -343,7 +344,7 @@ export function WallMat({
                                     ]}
                                 />
 
-                                <meshStandardMaterial
+                                <meshStandardMaterial onUpdate={refreshMaterialTransparency}
                                     color={finalColor}
                                     roughness={
                                         finalRoughness + 0.1
@@ -398,6 +399,6 @@ function ProceduralWallMaterial({ mat, repeatX, repeatY, ...materialProps }: {
         return map
     }, [mat, repeatX, repeatY, showTextures])
     useEffect(() => () => texture?.dispose(), [texture])
-    return <meshStandardMaterial {...materialProps} map={texture} />
+    return <meshStandardMaterial onUpdate={refreshMaterialTransparency} {...materialProps} map={texture} />
 }
 

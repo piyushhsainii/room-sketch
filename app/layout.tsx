@@ -1,3 +1,4 @@
+import { inter } from './fonts/inter';
 import type { Metadata } from "next";
 // @ts-ignore
 import "./globals.css"
@@ -90,10 +91,9 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <body
-        className="antialiased"
-        style={{ fontFamily: "'General Sans', system-ui, -apple-system, sans-serif" }}
+        className={`${inter.className} antialiased`}
       >
         <script
           type="application/ld+json"

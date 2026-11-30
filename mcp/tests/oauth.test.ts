@@ -16,7 +16,7 @@ import { POST as postPublicOAuth } from '@/app/api/oauth/[action]/route';
 import { GET as startAuthorization } from '@/app/api/oauth/authorize/route';
 import { adminClient, hashToken } from '../auth';
 import { connectorRedirectAllowed, pkceChallenge } from '../oauth';
-import { OAUTH_API_PATH, OAUTH_ISSUER, OAUTH_PUBLIC_API_PATH, OAUTH_RESOURCE_METADATA_PATH, oauthChallenge } from '../oauth-metadata';
+import { OAUTH_API_PATH, OAUTH_ISSUER, OAUTH_PUBLIC_API_PATH, OAUTH_RESOURCE_METADATA_PATH, connectorOAuthEnabled, oauthChallenge } from '../oauth-metadata';
 import { PUBLIC_MCP_ENDPOINT } from '../public-endpoint';
 
 const callback = 'http://127.0.0.1:32042/callback';
@@ -36,6 +36,13 @@ beforeEach(() => {
   process.env.MCP_OAUTH_SIGNING_KEY = 'isolated-test-key';
   process.env.MCP_CONNECTOR_OAUTH = 'false';
   jest.clearAllMocks();
+});
+
+test('refresh support defaults on and can be explicitly disabled for legacy deployments', () => {
+  delete process.env.MCP_CONNECTOR_OAUTH;
+  expect(connectorOAuthEnabled()).toBe(true);
+  process.env.MCP_CONNECTOR_OAUTH = 'false';
+  expect(connectorOAuthEnabled()).toBe(false);
 });
 
 test('clients can discover OAuth and exchange a browser-approved code', async () => {
@@ -188,6 +195,12 @@ test('registration and refresh use durable storage and hashed credentials', asyn
   expect(refresh.status).toBe(200);
   const renewed = await refresh.json();
   expect(renewed.refresh_token).not.toBe(issued.refresh_token);
+  const retried = await post('token', new URLSearchParams({
+    grant_type: 'refresh_token', client_id: clientId, refresh_token: issued.refresh_token, resource: PUBLIC_MCP_ENDPOINT,
+  }));
+  const retriedTokens = await retried.json();
+  expect(retriedTokens.access_token).toBe(renewed.access_token);
+  expect(retriedTokens.refresh_token).toBe(renewed.refresh_token);
   expect(rpc).toHaveBeenCalledWith('mcp_rotate_oauth_refresh', expect.objectContaining({
     p_refresh_hash: hashToken(issued.refresh_token), p_new_refresh_hash: hashToken(renewed.refresh_token),
   }));

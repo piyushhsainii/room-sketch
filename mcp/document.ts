@@ -1,8 +1,10 @@
-import { editPolygon, validatePolygonGeometry } from './polygon-editing';
+import { validateStair } from './stairs';
+import { defaultOpeningVariant, editPolygon, validatePolygonGeometry } from './polygon-editing';
 import { pointInPolygon, zones } from './scene-inspection';
 import { entityId } from './entity-ids';
 import type { DoorStyle, EditorOpening, EditorRoom, FloorPlanState, FloorMaterial, WallMaterial } from '@/components/workspace/lib/constants';
 import type { ProjectFloorPlan } from '@/components/workspace/lib/floor-data';
+import type { RoofConfig } from '@/components/workspace/lib/floor-data';
 import type { SceneConfig } from '@/components/workspace/lib/scene-config';
 import { customFurnitureSize, getFurnitureFootprintFor, type FurnitureType } from '@/components/workspace/lib/furniture-constants';
 import { DEFAULT_FP } from '@/components/workspace/lib/constants';
@@ -19,6 +21,8 @@ import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
 import { McpToolError } from './errors';
 import { payloadHash } from './payload-hash';
 import { operationsSchema, type Operation } from './schemas';
+import { repairWorkspaceSurface } from './workspace-review';
+import { stairCutoutFootprint, type PlacedStairs } from '@/components/workspace/lib/stairs-constants';
 
 export type DesignDocument = { revision: string | null; projectFloorPlan: ProjectFloorPlan; sceneConfig: SceneConfig };
 export type Diagnostic = { severity: 'error' | 'warning'; code: string; floor_id: string; entity_id: string; message: string };
@@ -49,14 +53,29 @@ function wallFits(room: EditorRoom, wall: EditorOpening['wall'], position: numbe
   return position - width / 2 >= -0.001 && position + width / 2 <= wallLength + 0.001;
 }
 
-function openingOptions(type: EditorOpening['type'], input: { variant?: string; glazing?: EditorOpening['glazing']; material_id?: string }, fullMaterials: boolean) {
-  const variants: readonly string[] = type === 'door' ? DOOR_VARIANTS : type === 'window' ? WINDOW_VARIANTS : [];
+function openingOptions(type: EditorOpening['type'], input: { variant?: string; glazing?: EditorOpening['glazing']; material_id?: string;
+  arch_rise?: number; width?: number; height?: number }, fullMaterials: boolean, existing?: EditorOpening) {
+  const variants: readonly string[] = type === 'door' ? DOOR_VARIANTS : type === 'window' ? WINDOW_VARIANTS :
+    type === 'opening' ? ['opening-passage', 'opening-archway'] : [];
   if (input.variant && !variants.includes(input.variant)) throw new McpToolError('unsupported_variant', 'Opening variant must match the opening type.');
   if (input.glazing && type !== 'window') throw new McpToolError('unsupported_variant', 'Glazing finish is a window setting.');
   if (input.material_id && (type !== 'door' || !materialCatalog(fullMaterials).some(entry => entry.id === input.material_id && entry.domains.includes('door'))))
     throw new McpToolError('unsupported_material', 'Material is unavailable for door openings on this account plan.');
+  const arched = (input.variant ?? existing?.variant) === 'opening-archway';
+  const height = input.height ?? existing?.height ?? 0;
+  const width = input.width ?? existing?.width ?? 0;
+  const archRise = arched ? input.arch_rise ?? existing?.archRise ??
+    (input.variant === 'opening-archway' ? Math.min(width * .35, height * .4) : undefined) : undefined;
+  if (input.arch_rise !== undefined && !arched || archRise !== undefined && (archRise < .1 || archRise >= height))
+    throw new McpToolError('invalid_geometry', 'Arch rise requires opening-archway and must be below the opening height.');
   return { ...(input.variant && { variant: input.variant }), ...(input.glazing && { glazing: input.glazing }),
-    ...(input.material_id && { material: input.material_id as DoorStyle }) };
+    ...(input.material_id && { material: input.material_id as DoorStyle }), archRise };
+}
+
+function checkSurfaceFinish(id: string, domain: 'wall' | 'floor' | 'stairs', fullMaterials: boolean) {
+  if (!materialCatalog(fullMaterials, true).some(item => item.id === id && item.domains.includes(domain)))
+    throw new McpToolError('unsupported_material', `Material ${id} is unavailable for ${domain} on this account plan.`,
+      { field: 'material_id', next_steps: [`Call list_materials with domain "${domain}" or search_catalog for alternatives.`] });
 }
 
 export function validateDocument(document: DesignDocument): Diagnostic[] {
@@ -104,11 +123,13 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
   const refs: Record<string, string> = Object.create(null);
   const changes: string[] = [];
   const resolve = (id: string) => Object.hasOwn(refs, id) ? refs[id] : id;
-  const issueId = (ref: string) => {
+  const issueId = (ref: string, existingId?: string) => {
     if (Object.hasOwn(refs, ref)) throw new McpToolError('duplicate_reference', `Duplicate batch reference: ${ref}`);
-    const id = entityId(); refs[ref] = id; return id;
+    const id = existingId ?? entityId(); refs[ref] = id; return id;
   };
-  for (const operation of operations) {
+  let activeOperation: Operation | undefined;
+  try { for (const operation of operations) {
+    activeOperation = operation;
     if (operation.op === 'add_floor') {
       if (document.projectFloorPlan.floors.length >= 20) throw new McpToolError('document_limit', 'Maximum 20 floors.');
       const id = issueId(operation.ref);
@@ -127,21 +148,128 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       if (!room) throw new McpToolError('not_found', `Rectangular room not found: ${id}`);
       return room;
     };
-    if (editPolygon(fp, operation, resolve, issueId)) {
+    if (editPolygon(fp, operation, resolve, issueId,
+      operation.op === 'add_wall_opening' ? openingOptions(operation.type, operation, fullMaterials) : undefined)) {
       changes.push(operation.op);
       if (operation.op === 'remove_polygon_room') document.sceneConfig.rooms = document.sceneConfig.rooms.filter(room => room.roomId !== resolve(operation.id));
       validatePolygonGeometry(fp);
       continue;
     }
     switch (operation.op) {
+      case 'set_roof': {
+        const roof = structuredClone(operation.roof);
+        const materials = materialCatalog(fullMaterials);
+        for (const setting of [roof, ...(roof.sections ?? [])]) {
+          if (setting.material && !materials.some(material => material.id === setting.material && material.domains.includes('wall')))
+            throw new McpToolError('unsupported_material', 'Roof finish is unavailable for this account. Search wall or exterior materials.');
+        }
+        for (const section of roof.sections ?? []) {
+          section.floorId = resolve(section.floorId);
+          if (!document.projectFloorPlan.floors.some(floor => floor.id === section.floorId))
+            throw new McpToolError('not_found', `Roof section floor not found: ${section.floorId}`);
+        }
+        if (roof.floorVisibility) {
+          roof.floorVisibility = Object.fromEntries(Object.entries(roof.floorVisibility).map(([id, visible]) => [resolve(id), visible]));
+          for (const id of Object.keys(roof.floorVisibility)) if (!document.projectFloorPlan.floors.some(item => item.id === id))
+            throw new McpToolError('not_found', `Roof visibility floor not found: ${id}`);
+        }
+        document.projectFloorPlan.roof = roof as RoofConfig;
+        changes.push(`Set ${roof.type} roof with ${roof.sections?.length ?? 0} explicit sections`);
+        break;
+      }
+      case 'repair_outdoor_surface': {
+        changes.push(repairWorkspaceSurface(floor, resolve(operation.id)));
+        break;
+      }
       case 'add_room': {
         const id = issueId(operation.ref);
-        fp.rooms.push({ id, label: operation.label, x: operation.x, z: operation.z, width: operation.width, depth: operation.depth });
+        fp.rooms.push({ id, label: operation.label, x: operation.x, z: operation.z, width: operation.width, depth: operation.depth,
+          ...(operation.wall_type !== undefined && { wallType: operation.wall_type }),
+          ...(operation.wall_thickness !== undefined && { wallThickness: operation.wall_thickness }) });
         changes.push(`Added room ${operation.label}`); break;
+      }
+      case 'add_wall':
+      case 'update_wall': {
+        if (operation.material_id) checkSurfaceFinish(operation.material_id, 'wall', fullMaterials);
+        let segment;
+        if (operation.op === 'add_wall') {
+          const { start, end } = operation;
+          if (Math.hypot(end.x - start.x, end.z - start.z) < .05)
+            throw new McpToolError('invalid_geometry', 'A wall must be at least 0.05 m long.');
+          const pointId = (point: typeof start) => {
+            const existing = fp.lineNodes.find(node => Math.hypot(node.x - point.x, node.z - point.z) < .000001);
+            if (existing) return existing.id;
+            const id = entityId();
+            fp.lineNodes.push({ id, ...point });
+            return id;
+          };
+          const nodeIds = [pointId(start), pointId(end)];
+          if (fp.lineSegments.some(wall => wall.nodeIds.some((nodeId, index) => {
+            const next = wall.nodeIds[index + 1] ?? (wall.closed ? wall.nodeIds[0] : undefined);
+            return nodeIds[0] === nodeId && nodeIds[1] === next || nodeIds[1] === nodeId && nodeIds[0] === next;
+          }))) throw new McpToolError('invalid_geometry', 'A wall already occupies this edge. Use update_wall.');
+          segment = { id: issueId(operation.ref), nodeIds, thickness: operation.wall_thickness, closed: false, wallType: 'solid' as const };
+          fp.lineSegments.push(segment);
+        } else {
+          segment = fp.lineSegments.find(wall => wall.id === resolve(operation.id));
+          if (!segment) throw new McpToolError('not_found', 'Wall not found.');
+          guardEntity(segment, operation.expected_hash);
+          if (operation.wall_thickness !== undefined) segment.thickness = operation.wall_thickness;
+        }
+        if (operation.height !== undefined) Object.assign(segment, { height: operation.height });
+        if (operation.material_id) {
+          const config = document.sceneConfig.rooms.find(item => item.roomId === segment.id);
+          const material = operation.material_id as WallMaterial;
+          const finish = { wallMaterial: material, exteriorWallMaterial: material, wallMaterialSide: 'both' as const };
+          if (config) Object.assign(config, finish);
+          else document.sceneConfig.rooms.push({ roomId: segment.id, ...finish });
+        }
+        validatePolygonGeometry(fp);
+        changes.push(`${operation.op === 'add_wall' ? 'Added' : 'Updated'} wall ${segment.id}`);
+        break;
+      }
+      case 'add_stair': {
+        if (operation.material_id) checkSurfaceFinish(operation.material_id, 'stairs', fullMaterials);
+        const destination = document.projectFloorPlan.floors.find(item => item.id === resolve(operation.destination_floor_id));
+        if (!destination || destination.elevation <= floor.elevation)
+          throw new McpToolError('invalid_geometry', 'The stair destination must be a higher floor in this project.');
+        const { x, z, width, depth } = operation;
+        const stair: PlacedStairs = { id: issueId(operation.ref), type: operation.type ?? 'stairs-straight', x, z, width, depth,
+          rotation: operation.rotation * Math.PI / 180, openingMode: 'destination', autoCutout: true, openingOffset: 0,
+          ...(operation.material_id && { materialId: operation.material_id }) };
+        for (const [key, field] of Object.entries({ steps: 'steps', steps_1: 'steps1', steps_2: 'steps2', flight_width: 'flightWidth',
+          landing_thickness: 'landingThickness', show_center_wall: 'showCenterWall', railing: 'railing', tread: 'tread', skirt: 'skirt' }))
+          if ((operation as any)[key] !== undefined) (stair as any)[field] = structuredClone((operation as any)[key]);
+        validateStair(stair, floor, destination);
+        for (const finish of [stair.railing?.materialId, stair.skirt?.materialId]) if (finish) checkSurfaceFinish(finish, 'stairs', fullMaterials);
+        fp.stairs.push(stair);
+        changes.push(`Connected ${floor.label} to ${destination.label} with ${stair.type} and destination cutout.`);
+        break;
+      }
+      case 'update_stair': {
+        const stair = fp.stairs.find(item => item?.id === resolve(operation.id));
+        if (!stair) throw new McpToolError('not_found', 'Stair not found. Read the saved stairs with get_project or get_scene.');
+        guardEntity(stair, operation.expected_hash);
+        if (operation.material_id !== undefined) {
+          if (operation.material_id) { checkSurfaceFinish(operation.material_id, 'stairs', fullMaterials); stair.materialId = operation.material_id; }
+          else delete stair.materialId;
+        }
+        for (const [key, field] of Object.entries({ type: 'type', x: 'x', z: 'z', width: 'width', depth: 'depth', steps: 'steps',
+          steps_1: 'steps1', steps_2: 'steps2', flight_width: 'flightWidth', landing_thickness: 'landingThickness',
+          show_center_wall: 'showCenterWall', railing: 'railing', tread: 'tread', skirt: 'skirt' }))
+          if ((operation as any)[key] !== undefined) (stair as any)[field] = structuredClone((operation as any)[key]);
+        if (operation.rotation !== undefined) stair.rotation = operation.rotation * Math.PI / 180;
+        const destination = document.projectFloorPlan.floors.find(item => item.id === resolve(operation.destination_floor_id ?? stair.toLevel ?? ''));
+        if (['type', 'x', 'z', 'width', 'depth', 'steps', 'steps_1', 'steps_2', 'rotation', 'destination_floor_id', 'flight_width']
+          .some(key => (operation as any)[key] !== undefined)) validateStair(stair, floor, destination);
+        for (const finish of [stair.railing?.materialId, stair.skirt?.materialId]) if (finish) checkSurfaceFinish(finish, 'stairs', fullMaterials);
+        changes.push(`Updated geometry and finishes for ${stair.id}`);
+        break;
       }
       case 'update_room': {
         const room = roomById(operation.id);
         guardEntity(room, operation.expected_hash);
+        if (operation.wall_type !== undefined) room.wallType = operation.wall_type;
         for (const key of ['width', 'depth'] as const) if (operation[key] !== undefined && room.dimensionLock?.[key] !== undefined &&
           operation[key] !== room.dimensionLock[key]) throw new McpToolError('dimension_locked', `${key} is locked for room ${room.id}`);
         const dx = (operation.x ?? room.x) - room.x, dz = (operation.z ?? room.z) - room.z;
@@ -158,12 +286,13 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           const value = operation[key];
           if (value !== undefined) Object.assign(room, { [key]: value });
         }
+        if (operation.wall_thickness !== undefined) room.wallThickness = operation.wall_thickness;
         changes.push(`Updated room ${room.label}`); break;
       }
       case 'add_opening': {
         const room = roomById(operation.room_id), id = issueId(operation.ref);
         fp.openings.push({ id, roomId: room.id, wall: operation.wall, type: operation.type,
-          variant: operation.type === 'door' ? 'door-swing-single' : 'window-fixed', position: operation.position, width: operation.width, height: operation.height,
+          variant: defaultOpeningVariant(operation.type), position: operation.position, width: operation.width, height: operation.height,
           sillHeight: operation.sill_height, swingDirection: 'inward', ...openingOptions(operation.type, operation, fullMaterials) });
         changes.push(`Added ${operation.type} to ${room.label}`); break;
       }
@@ -171,11 +300,17 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const opening = fp.openings.find(item => item.id === resolve(operation.id));
         if (!opening) throw new McpToolError('not_found', 'Opening not found.');
         guardEntity(opening, operation.expected_hash);
-        const options = openingOptions(opening.type, operation, fullMaterials);
-        if (opening.segmentNodeIds && [operation.position, operation.width, operation.height, operation.sill_height].some(value => value !== undefined))
-          throw new McpToolError('unsupported_variant', 'Geometry updates are limited to openings hosted by rectangular rooms.');
+        const options = openingOptions(opening.type, operation, fullMaterials, opening);
+        if (opening.segmentNodeIds && operation.position !== undefined) {
+          const [a, b] = opening.segmentNodeIds.map(id => fp.lineNodes.find(node => node.id === id));
+          if (!a || !b) throw new McpToolError('invalid_geometry', 'Opening wall no longer exists.');
+          opening.segmentT = operation.position / Math.hypot(b.x - a.x, b.z - a.z);
+        }
         Object.assign(opening, options, { width: operation.width ?? opening.width, height: operation.height ?? opening.height,
           sillHeight: operation.sill_height ?? opening.sillHeight, position: operation.position ?? opening.position });
+          if (operation.is_open !== undefined) opening.isOpen = operation.is_open;
+          if (operation.open_amount !== undefined) opening.openAmount = operation.open_amount;
+        if (opening.segmentNodeIds) validatePolygonGeometry(fp);
         changes.push(`Updated opening ${opening.id}`); break;
       }
       case 'place_furniture': {
@@ -232,13 +367,16 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const room = fp.rooms.find(item => item.id === resolve(operation.room_id)) ?? fp.closedShapes.find(item => item.id === resolve(operation.room_id));
         if (!room) throw new McpToolError('not_found', 'Room not found.');
         if ('nodeIds' in room && operation.wall) throw new McpToolError('unsupported_variant', 'Polygon finishes currently apply to the whole wall perimeter.');
-        const material = materialCatalog(fullMaterials).find(item => item.id === operation.material_id && item.domains.includes(operation.domain));
-        if (!material) throw new McpToolError('unsupported_material', 'Material is unavailable for this domain or account plan.');
+        checkSurfaceFinish(operation.material_id, operation.domain === 'exterior' ? 'wall' : operation.domain, fullMaterials);
         if (operation.wall && operation.domain !== 'wall') throw new McpToolError('unsupported_material', 'Specify a side only for wall materials.');
         if (operation.domain === 'wall' && !operation.wall) room.wallMaterial = operation.material_id as WallMaterial;
         let config = document.sceneConfig.rooms.find(item => item.roomId === room.id);
         if (!config) { config = { roomId: room.id }; document.sceneConfig.rooms.push(config); }
         if (operation.domain === 'floor') config.floorMaterial = operation.material_id as FloorMaterial;
+        else if (operation.domain === 'exterior') {
+          room.exteriorWallMaterial = operation.material_id as WallMaterial;
+          config.exteriorWallMaterial = room.exteriorWallMaterial;
+        }
         else if (operation.wall) config.wallOverrides = { ...config.wallOverrides,
           [operation.wall]: { ...config.wallOverrides?.[operation.wall], material: operation.material_id as WallMaterial } };
         else config.wallMaterial = operation.material_id as WallMaterial;
@@ -346,6 +484,22 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           backgroundColor: operation.background_color ?? colors.backgroundColor, textColor: operation.text_color ?? colors.textColor });
         changes.push(`Added brand sign ${operation.text}`); break;
       }
+      case 'add_wall_art': {
+        const room = roomById(operation.room_id);
+        const { wall, position, width, height } = operation;
+        const halfHeight = .35;
+        if ((room.wallType && room.wallType !== 'solid') || !wallFits(room, wall, position, width + .1) ||
+          height < halfHeight || height + halfHeight > fp.roomHeight)
+          throw new McpToolError('invalid_geometry', 'The artwork must fit a solid host wall.');
+        if (fp.openings.some(opening => opening.roomId === room.id && opening.wall === wall &&
+          Math.abs(opening.position - position) < (opening.width + width) / 2 + .03 &&
+          opening.sillHeight < height + halfHeight && opening.sillHeight + opening.height > height - halfHeight))
+          throw new McpToolError('invalid_geometry', 'The artwork overlaps an opening. Choose a clear part of the wall.');
+        fp.wallDecor.push({ id: issueId(operation.ref), type: 'painting', roomId: room.id, wall, position,
+          heightOffset: height, width, scale: 1, facingInward: true });
+        changes.push(`Added framed artwork in ${room.label}.`);
+        break;
+      }
       case 'set_brand_theme': {
         const room = roomById(operation.room_id);
         const { primary, secondary, accent } = operation;
@@ -357,7 +511,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'remove_entity': {
         const id = resolve(operation.id);
         const items = { room: fp.rooms, opening: fp.openings, furniture: fp.furniture,
-          light: fp.lights, outdoor: fp.outdoorObjects, wall_decor: fp.wallDecor }[operation.kind];
+          light: fp.lights, outdoor: fp.outdoorObjects, wall_decor: fp.wallDecor, stair: fp.stairs }[operation.kind];
         const index = items.findIndex(item => item.id === id);
         if (index < 0) throw new McpToolError('not_found', `${operation.kind} not found.`);
         guardEntity(items[index], operation.expected_hash);
@@ -375,9 +529,18 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
     if ([fp.rooms, fp.furniture, fp.openings, fp.lights, fp.outdoorObjects, fp.wallDecor].reduce((total, items) => total + items.length, 0) > 2000)
       throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
   }
+  } catch (error) {
+    if (error instanceof McpToolError && activeOperation) throw new McpToolError(error.code, error.message, {
+      ...(error.details && typeof error.details === 'object' && !Array.isArray(error.details) ? error.details : { cause: error.details }),
+      operation_index: operations.indexOf(activeOperation), op: activeOperation.op,
+      ...('ref' in activeOperation && { ref: activeOperation.ref }),
+      ...('floor_id' in activeOperation && { floor_id: activeOperation.floor_id }),
+    });
+    throw error;
+  }
   for (const floor of document.projectFloorPlan.floors) {
     const fp = floor.state;
-    if (fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length + fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length > 2000)
+    if (fp.rooms.length + fp.closedShapes.length + fp.lineSegments.length + fp.furniture.length + fp.openings.length + fp.lights.length + fp.outdoorObjects.length + fp.wallDecor.length + fp.stairs.length > 2000)
       throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
   }
   const diagnostics = validateDocument(document);
@@ -417,6 +580,9 @@ export function summarize(document: DesignDocument) {
         targetDepth: item.targetDepth === undefined ? undefined : item.targetDepth * factor,
         ...(dimensions && { dimensions: { width: dimensions[0], height: dimensions[1], depth: dimensions[2] } }) };
     }),
+    stairs: floor.state.stairs.filter(stair => typeof stair?.id === 'string').map(stair => ({
+      ...withHash(stair), rotation: stair.rotation * 180 / Math.PI, material_id: stair.materialId, destination_floor_id: stair.toLevel,
+    })),
     lights: floor.state.lights.map(withHash), wall_decor: floor.state.wallDecor.map(withHash),
     outdoor: positionedOutdoorObjects(floor.state).map((item, index) => ({ ...item,
       entity_hash: payloadHash(floor.state.outdoorObjects[index] ?? item), rotation: item.rotation * 180 / Math.PI,

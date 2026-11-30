@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
 import { FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
-import { furnitureCatalog, lightCatalog, materialCatalog, openingCatalog, outdoorCatalog } from './catalog';
+import { furnitureCatalog, lightCatalog, materialCatalog, openingCatalog, outdoorCatalog, stairCatalog, stairRailingCatalog } from './catalog';
 import { McpToolError } from './errors';
 
-export const catalogKinds = ['furniture', 'materials', 'openings', 'lights', 'outdoor'] as const;
-export const surfaceDomains = ['floor', 'wall', 'door', 'ceiling', 'exterior', 'furniture', 'outdoor', 'stairs', 'window'] as const;
+export const catalogKinds = ['furniture', 'materials', 'openings', 'lights', 'outdoor', 'stairs', 'stair_railings'] as const;
+export const surfaceDomains = ['floor', 'wall', 'door', 'ceiling', 'exterior', 'roof', 'furniture', 'outdoor', 'stairs', 'window'] as const;
 type CatalogKind = typeof catalogKinds[number];
 type SurfaceDomain = typeof surfaceDomains[number];
 
@@ -21,7 +21,7 @@ type MaterialEntry = ReturnType<typeof materialCatalog>[number];
 type LightEntry = ReturnType<typeof lightCatalog>[number];
 type OpeningEntry = ReturnType<typeof openingCatalog>[number];
 type OutdoorEntry = ReturnType<typeof outdoorCatalog>[number];
-type RawEntry = FurnitureEntry | MaterialEntry | LightEntry | OpeningEntry | OutdoorEntry;
+type RawEntry = FurnitureEntry | MaterialEntry | LightEntry | OpeningEntry | OutdoorEntry | ReturnType<typeof stairCatalog>[number] | ReturnType<typeof stairRailingCatalog>[number];
 type Placement = 'floor' | 'floor_layer' | 'on_surface' | 'against_wall' | 'ceiling' | 'outside';
 export type CatalogMetadata = {
   kind: CatalogKind;
@@ -59,6 +59,10 @@ const aliases: Record<string, string[]> = {
   gaming_rug_rect: ['rug', 'area rug', 'leather rug', 'fabric rug', 'carpet rug', 'rectangular rug'],
   gaming_rug_round: ['rug', 'area rug', 'leather rug', 'fabric rug', 'carpet rug', 'round rug', 'circular rug'],
   'tiles-038-wide': ['white textured tiles', 'white tile with grout', 'white floor tiles'],
+  'stone-weathered-masonry': ['stone', 'stone wall', 'ashlar', 'historic masonry', 'medieval stone', 'fortress stone', 'castle masonry'],
+  'marble-014-honed': ['honed white marble', 'matte marble', 'marble treads'],
+  'marble-travertine-010': ['travertine', 'travertine stone', 'honed stone'],
+  'opening-archway': ['arched passage', 'stone arch', 'monumental gateway', 'arched gateway'],
   'tile-ceramic': ['ceramic tiles'], shelf_strip: ['rgb lighting', 'rgb strip', 'led strips', 'under shelf lighting', 'linear light'],
   ceiling_pendant: ['pendant', 'hanging light'], ceiling_recessed: ['downlight', 'can light'], wall_sconce: ['sconce', 'wall light'],
   patio_set: ['bistro set', 'terrace seating'], patio_umbrella: ['parasol', 'outdoor umbrella'], awning: ['overdoor canopy', 'window canopy'],
@@ -113,6 +117,7 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
     const item = entry as MaterialEntry;
     const surface_domains: SurfaceDomain[] = [...item.domains];
     if (item.domains.includes('wall') || item.domains.includes('outdoor')) surface_domains.push('exterior');
+    if (item.domains.includes('wall')) surface_domains.push('roof');
     const ceiling_color = item.category === 'solid' && item.domains.includes('wall') ? MATERIAL_REGISTRY[item.id]?.color : undefined;
     if (ceiling_color) surface_domains.push('ceiling');
     return { ...base, styles: materialStyles[item.category], surface_domains, ceiling_color };
@@ -139,6 +144,8 @@ function rawCatalog(kind: CatalogKind, fullMaterials: boolean, allDomains = fals
     case 'openings': return openingCatalog();
     case 'lights': return lightCatalog();
     case 'outdoor': return outdoorCatalog();
+    case 'stairs': return stairCatalog();
+    case 'stair_railings': return stairRailingCatalog();
   }
 }
 

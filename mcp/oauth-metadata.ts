@@ -11,8 +11,7 @@ export const OAUTH_ACCESS_SECONDS = 30 * 86400;
 export const OAUTH_ROTATING_ACCESS_SECONDS = 3600;
 
 export function connectorOAuthEnabled() {
-  return process.env.MCP_CONNECTOR_OAUTH === 'true' ||
-    (process.env.MCP_CONNECTOR_OAUTH !== 'false' && process.env.NODE_ENV === 'development');
+  return process.env.MCP_CONNECTOR_OAUTH !== 'false';
 }
 
 export function isOAuthOrigin(request: Request) {

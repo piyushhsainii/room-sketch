@@ -6,6 +6,7 @@ import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
 import { positionedFurniture } from '@/components/workspace/lib/indoor-anchors';
 import { resolveLightTransform } from '@/components/workspace/lib/lights/resolveLightPosition';
 import { outdoorBounds, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '@/components/workspace/lib/outdoor-constants';
+import { stairCutoutFootprint } from '@/components/workspace/lib/stairs-constants';
 
 function escape(text: string) { return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!); }
 const safeColor = (color: unknown, fallback: string) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
@@ -35,10 +36,13 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
   const width = Math.max(5, ...points.map(p => p.x - minX)) + 1, height = Math.max(5, ...points.map(p => p.z - minZ)) + 1;
   const styles = new Map(document.sceneConfig.rooms.map(config => [config.roomId, config]));
   const nameTags: string[] = [];
-  const rooms = fp.rooms.map(room => {
+  const rooms = fp.rooms.map((room, index) => {
     const id = styles.get(room.id)?.floorMaterial ?? document.sceneConfig.globalFloorMaterial;
     const color = styled ? safeColor(MATERIAL_REGISTRY[id]?.color, '#e9e5dc') : '#eef2ff';
-    const label = `<text x="${room.x + room.width / 2}" y="${room.z + room.depth / 2}" text-anchor="middle" font-size="0.25"${styled ? ' fill="#253347" stroke="white" stroke-width=".06" paint-order="stroke" font-family="sans-serif"' : ''}>${escape(styled ? room.label.slice(0, 120) : room.label)}</text>`;
+    const text = room.label.slice(0, 120);
+    const scale = Math.min(.02, Math.max(.004, (room.width - .3) / Math.max(20, text.length * 7)));
+    // Integer glyph sizes avoid rasterizer-dependent subpixel font inflation in metre viewBoxes.
+    const label = `<defs><clipPath id="label-${index}"><rect x="${room.x + .1}" y="${room.z + .1}" width="${Math.max(.01, room.width - .2)}" height="${Math.max(.01, room.depth - .2)}"/></clipPath></defs><g clip-path="url(#label-${index})"><text transform="translate(${room.x + room.width / 2} ${room.z + room.depth / 2}) scale(${scale})" text-anchor="middle" font-size="12" fill="#253347" font-family="sans-serif">${escape(text)}</text></g>`;
     if (styled) nameTags.push(label);
     return `<g><rect x="${room.x}" y="${room.z}" width="${room.width}" height="${room.depth}" fill="${color}" stroke="#334155" stroke-width="0.12"/>${styled ? '' : label}</g>`;
   }).join('');
@@ -47,6 +51,11 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
     const points = shape.nodeIds.map(id => nodes.get(id)).filter(point => point !== undefined);
     const material = styles.get(shape.id)?.floorMaterial ?? shape.floorMaterial ?? document.sceneConfig.globalFloorMaterial;
     const fill = styled ? safeColor(MATERIAL_REGISTRY[material]?.color, '#e9e5dc') : '#eef2ff';
+    if (shape.cutout?.enabled) return '';
+    if (shape.label && points.length) {
+      const x = points.reduce((n, p) => n + p.x, 0) / points.length, z = points.reduce((n, p) => n + p.z, 0) / points.length;
+      nameTags.push(`<text transform="translate(${x} ${z}) scale(.018)" text-anchor="middle" font-size="12" fill="#253347" font-family="sans-serif">${escape(shape.label.slice(0, 80))}</text>`);
+    }
     return '<polygon points="' + points.map(p => p.x + ',' + p.z).join(' ') + '" fill="' + fill + '"><title>' + escape(shape.label ?? 'Polygon room') + '</title></polygon>';
   }).join('');
   const segmentOpenings = fp.openings.filter(item => item.segmentNodeIds).map(item => {
@@ -93,5 +102,19 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
     const color = styled ? safeColor(item.color, '#e8a436') : '#e8a436';
     return x === undefined || z === undefined ? '' : `<circle cx="${x}" cy="${z}" r="0.07" fill="${color}"/>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minZ} ${width} ${height}" width="960" height="720" role="img" aria-label="${escape(floor.label)}"><rect x="${minX}" y="${minZ}" width="${width}" height="${height}" fill="white"/>${outdoor}${rooms}${polygons}${walls}${furniture}${openings}${segmentOpenings}${signs}${lights}${nameTags.join('')}</svg>`;
+  const stairs = fp.stairs.map(stair => {
+    const footprint = stairCutoutFootprint(stair), cx = stair.x + stair.width / 2, cz = stair.z + stair.depth / 2;
+    const treads = Array.from({ length: Math.min(24, stair.steps ?? stair.steps1 ?? 12) }, (_, i) => {
+      const z = stair.z + stair.depth * (stair.type === 'stairs-u' ? .75 : 1) * (i + 1) / ((stair.steps ?? stair.steps1 ?? 12) + 1);
+      if (stair.type === 'stairs-u') return `<path d="M ${stair.x} ${z} H ${stair.x + stair.width * .45} M ${stair.x + stair.width * .55} ${z} H ${stair.x + stair.width}" stroke="#8c8c84" stroke-width=".015"/>`;
+      return `<line x1="${stair.x}" y1="${z}" x2="${stair.x + stair.width}" y2="${z}" stroke="#8c8c84" stroke-width=".015"/>`;
+    }).join('');
+    const arrow = stair.type === 'stairs-u'
+      ? `M ${stair.x + stair.width * .25} ${stair.z + .2} V ${stair.z + stair.depth * .85} H ${stair.x + stair.width * .75} V ${stair.z + .2} m -.1 .15 l .1 -.15 l .1 .15`
+      : stair.type === 'stairs-l'
+        ? `M ${stair.x + stair.width * .2} ${stair.z + .2} V ${stair.z + stair.depth * .8} H ${stair.x + stair.width - .2} m -.15 -.1 l .15 .1 l -.15 .1`
+        : `M ${cx} ${stair.z + .25} V ${stair.z + stair.depth - .25} m -.12 -.17 l .12 .17 l .12 -.17`;
+    return `<polygon points="${footprint.map(p => p.x + ',' + p.z).join(' ')}" fill="#d7d2c7" stroke="#646862" stroke-width=".035"/><g transform="rotate(${-stair.rotation * 180 / Math.PI} ${cx} ${cz})">${treads}<path d="${arrow}" fill="none" stroke="#464d44" stroke-width=".035"/></g>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minZ} ${width} ${height}" width="960" height="720" role="img" aria-label="${escape(floor.label)}"><rect x="${minX}" y="${minZ}" width="${width}" height="${height}" fill="white"/>${outdoor}${rooms}${polygons}${walls}${stairs}${furniture}${openings}${segmentOpenings}${signs}${lights}${nameTags.join('')}</svg>`;
 }

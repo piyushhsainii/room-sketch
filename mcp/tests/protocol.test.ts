@@ -22,8 +22,8 @@ jest.mock('../service', () => {
       async get() { return { name: 'Test', document: structuredClone(document) }; }
       async changesSince() { return { entities: [], counts: { added: 0, modified: 0, removed: 0 }, more: true }; }
       async receipt(id: string) { return receipts.get(id) ?? null; }
-      async write(args: { baseRevision: string; document: typeof document; projectId: string; result: object; requestId: string }) {
-        if (args.baseRevision !== document.revision) throw new McpToolError('revision_conflict', 'Read the latest project.');
+      async write(args: { create?: boolean; baseRevision: string; document: typeof document; projectId: string; result: object; requestId: string }) {
+        if (!args.create && args.baseRevision !== document.revision) throw new McpToolError('revision_conflict', 'Read the latest project.');
         Object.assign(document, args.document, { revision: '00000000-0000-4000-8000-000000000003' });
         const result = { ...args.result, revision: document.revision, project_id: args.projectId };
         receipts.set(args.requestId, result); return result;
@@ -47,6 +47,34 @@ async function rpc(method: string, params: unknown, token = 'test-write') {
 function value(response: Awaited<ReturnType<typeof rpc>>) { return JSON.parse(response.body.result.content[0].text); }
 beforeAll(() => { process.env.MCP_ENABLED = 'true'; process.env.MCP_REQUIRE_PREVIEW = 'false'; process.env.MCP_PREVIEW_SIGNING_KEY = 'test-preview-signing-key'; });
 afterAll(() => { delete process.env.MCP_ENABLED; });
+
+test('reconstruction contracts expose nested schemas, stable draft refs and honest readiness levels', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const schema = await call('get_build_schema', {});
+  expect(schema.build.json_schema.properties.design_brief.properties.brief.type).toBe('string');
+  expect(schema.build.json_schema.properties.requested_requirements.items.properties.item.type).toBe('string');
+  expect(schema.build.coordinate_conventions.roof_sections).toContain('corner');
+  expect(await call('get_capabilities', {})).toMatchObject({ build_contract: 'workspace-build-v2', schema_hash: expect.stringMatching(/^[a-f0-9]{64}$/), renderer_version: 'physical-walls-v1' });
+  const input = { name: 'Draft reference', request_id: '00000000-0000-4000-8000-000000000801',
+    build_json: JSON.stringify({ handoff: 'reference_verified', batches: [[{ op: 'add_room', floor_id: 'ground', ref: 'room', label: 'Room', x: 0, z: 0, width: 6, depth: 6 }]] }) };
+  const preview = await call('preview_workspace_build', { ...input, preview_view: 'review' });
+  expect(preview.ready).toBe(false);
+  expect(preview.readiness).toMatchObject({ schema_valid: true, reference_verified: false, native_visual_review: 'unavailable' });
+  expect(preview.refs.room).toEqual(expect.any(String));
+  const page = await call('inspect_workspace_draft', { ...input, limit: 1, proposal_hash: preview.proposal_hash });
+  expect(page.entities[0]).toMatchObject({ label: 'Room', refs: ['room'] });
+  expect((await call('inspect_workspace_draft', { ...input, proposal_hash: 'changed' })).error.code).toBe('stale_draft');
+  expect((await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).error.code).toBe('native_review_required');
+});
+
+test('runtime geometry diagnostics identify the failing operation instead of requiring trial previews', async () => {
+  const result = value(await rpc('tools/call', { name: 'preview_workspace_build', arguments: {
+    name: 'Bad target', request_id: '00000000-0000-4000-8000-000000000802', preview_view: 'none', build_json: JSON.stringify({ batches: [[
+      { op: 'add_room', floor_id: 'missing-floor', ref: 'bedroom', label: 'Bedroom', x: 0, z: 0, width: 4, depth: 4 },
+    ]] }),
+  } }));
+  expect(result.error).toMatchObject({ code: 'not_found', details: { batch_index: 0, operation_index: 0, ref: 'bedroom', op: 'add_room', floor_id: 'missing-floor' } });
+});
 
 test('official SDK client connects, negotiates, and calls a tool over the HTTP adapter', async () => {
   const client = new Client({ name: 'integration-test', version: '1' });
@@ -240,4 +268,96 @@ test('strict mode refuses unreviewed writes and compares alternatives against on
     expect(saved.proposal_hash).toBe(compared.alternatives[0].proposal_hash);
     expect(saved.refs).toEqual(compared.alternatives[0].refs);
   } finally { process.env.MCP_REQUIRE_PREVIEW = 'false'; }
+});
+
+test('a connector can preview and save a complete two-floor build in one revision', async () => {
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const before = value(await rpc('tools/call', { name: 'get_project', arguments: { project_id } }));
+  const input = { name: 'Atomic Foundry', request_id: '00000000-0000-4000-8000-000000000123',
+    build_json: JSON.stringify({ batches: [
+      [{ op: 'add_room', floor_id: 'ground', ref: 'lobby', label: 'Lobby', x: 0, z: 0, width: 5, depth: 7 },
+        { op: 'add_polygon_room', floor_id: 'ground', ref: 'pavilion', label: 'Pavilion',
+          vertices: [{ x: 8, z: 0 }, { x: 12, z: 0 }, { x: 12, z: 4 }, { x: 8, z: 4 }],
+          edge_refs: ['pavilion-north', 'pavilion-east', 'pavilion-south', 'pavilion-west'] },
+        { op: 'add_floor', ref: 'upper', label: 'Upper Floor' }],
+      [{ op: 'add_room', floor_id: 'upper', ref: 'gallery', label: 'Gallery', x: 0, z: 0, width: 5, depth: 7 },
+        { op: 'add_opening', floor_id: 'ground', room_id: 'lobby', ref: 'lobby-entry', type: 'door', wall: 'south', position: 2.5, width: 1.2, height: 2.1 },
+        { op: 'add_wall_opening', floor_id: 'ground', wall_id: 'pavilion-north', ref: 'pavilion-door',
+          edge_index: 0, type: 'door', position: 2, width: 1, height: 2.1 },
+        { op: 'add_stair', floor_id: 'ground', destination_floor_id: 'upper', ref: 'stairs', x: 1, z: 1, width: 1.2, depth: 3.6 }],
+    ] }) };
+  const tools = await rpc('tools/list', {});
+  const listed = tools.body.result.tools.find((item: { name: string }) => item.name === 'save_workspace_build');
+  expect(listed.inputSchema.properties.build_json.type).toBe('string');
+  const call = async (name: string, args: object, token?: string) =>
+    value(await rpc('tools/call', { name, arguments: args }, token));
+  const preview = await call('preview_workspace_build', input);
+  expect(preview.ready).toBe(true);
+  expect(preview.floors).toMatchObject([{ rooms: 2, stairs: 1 }, { rooms: 1, stairs: 0 }]);
+  expect(await call('get_project', { project_id })).toMatchObject({ revision: before.revision, floors: before.floors });
+  const save = { ...input, preview_token: preview.preview_token };
+  expect((await call('save_workspace_build', save, 'test-read')).error.code).toBe('insufficient_scope');
+  expect((await call('save_workspace_build', { ...save, name: 'Changed' })).error.code).toBe('preview_mismatch');
+  expect(await call('get_project', { project_id })).toMatchObject({ revision: before.revision, floors: before.floors });
+  const saved = await call('save_workspace_build', save);
+  expect(saved.editor_url).toContain(saved.project_id);
+  expect(saved.proposal_hash).toBe(preview.proposal_hash);
+  expect((await call('get_project', { project_id: saved.project_id })).floors).toMatchObject([
+    { rooms: [{ label: 'Lobby' }], polygon_rooms: [{ label: 'Pavilion' }],
+      openings: expect.arrayContaining([{ roomId: saved.refs['pavilion-north'] }].map(item => expect.objectContaining(item))), other_entities: { stairs: 1 } },
+    { rooms: [{ label: 'Gallery' }] },
+  ]);
+  expect(await call('save_workspace_build', save)).toMatchObject({ project_id: saved.project_id, revision: saved.revision, replayed: true });
+});
+
+test('connector can discover required fields, find masonry, and see a blocked unsaved build', async () => {
+  const call = (name: string, args: object, token?: string) => rpc('tools/call', { name, arguments: args }, token);
+  const schema = value(await call('get_build_schema', { operations: 'add_wall_opening,update_room,unknown' }, 'test-read'));
+  expect(schema.schemas).toMatchObject([
+    { op: 'add_wall_opening', required: expect.arrayContaining(['wall_id', 'width', 'height', 'position']) },
+    { op: 'update_room', required: expect.arrayContaining(['id']) },
+  ]);
+  expect(schema.unknown_operations).toEqual(['unknown']);
+  expect(value(await call('list_materials', { query: 'stone' }, 'test-read')).entries[0])
+    .toMatchObject({ id: 'stone-weathered-masonry', textured: true });
+  const target = { name: 'Historic Gatehouse', request_id: '00000000-0000-4000-8000-000000000124' };
+  const invalid = value(await call('preview_workspace_build', { ...target,
+    build_json: JSON.stringify({ batches: [[{ op: 'add_wall_opening' }]] }) }, 'test-read'));
+  expect(invalid.error).toMatchObject({ code: 'invalid_input', details: {
+    issues: expect.arrayContaining([expect.objectContaining({ op: 'add_wall_opening', path: ['batches', 0, 0, 'wall_id'] })]),
+  }, suggestions: [expect.stringContaining('get_build_schema')] });
+  const input = { ...target, build_json: JSON.stringify({ batches: [[
+    { op: 'add_room', floor_id: 'ground', ref: 'hall', label: 'Hall', x: 0, z: 0, width: 12, depth: 10 },
+    { op: 'add_wall', floor_id: 'ground', ref: 'rampart', start: { x: -10, z: 14 }, end: { x: 22, z: 14 },
+      height: 5.2, wall_thickness: 1.1, material_id: 'stone-weathered-masonry' },
+    { op: 'add_wall_opening', floor_id: 'ground', ref: 'gate', wall_id: 'rampart', type: 'opening',
+      variant: 'opening-archway', position: 16, width: 4.8, height: 4.2, arch_rise: 1.2 },
+    { op: 'place_furniture', floor_id: 'ground', ref: 'first', asset_id: 'sofa', x: 6, z: 5 },
+    { op: 'place_furniture', floor_id: 'ground', ref: 'second', asset_id: 'sofa', x: 6, z: 5 },
+  ]] }) };
+  const result = await call('preview_workspace_build', { ...input, preview_view: 'exterior' }, 'test-read');
+  const preview = value(result);
+  expect(preview).toMatchObject({ ready: false, visual_preview: { kind: 'schematic', requested_view: 'exterior' },
+    workspace_review: { findings: expect.arrayContaining([expect.objectContaining({ code: 'collisions' })]) } });
+  expect(result.body.result.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+  const refused = value(await call('save_workspace_build', { ...input, preview_token: preview.preview_token }));
+  expect(refused.error.code).toBe('workspace_not_ready');
+});
+
+test('roof capability, operation fields and finish domain are available through MCP', async () => {
+  const call = (name: string, args: object) => rpc('tools/call', { name, arguments: args }, 'test-read');
+  expect(value(await call('get_capabilities', {}))).toMatchObject({ features: { roofs: true }, roofs: { types: expect.arrayContaining(['gable', 'hip', 'shed', 'flat']) } });
+  expect(value(await call('get_build_schema', { operations: 'set_roof' })).schemas).toMatchObject([{ op: 'set_roof', required: ['floor_id', 'roof'] }]);
+  const materials = value(await call('search_catalog', { kind: 'materials', domain: 'roof', query: 'paint' }));
+  expect(materials.entries).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'paint', surface_domains: expect.arrayContaining(['roof']) })]));
+  const project_id = '00000000-0000-4000-8000-000000000002';
+  const project = value(await call('get_project', { project_id }));
+  const preview = value(await rpc('tools/call', { name: 'preview_changes', arguments: {
+    project_id, base_revision: project.revision,
+    operations: [{ op: 'set_roof', floor_id: project.floors[0].id, roof: { type: 'gable', visible: true, color: '#E84E37', pitch: 35 } }],
+    requested_requirements: [{ item: 'red gabled roof' }],
+  } }));
+  expect(preview.proposed.roof).toMatchObject({ type: 'gable', color: '#E84E37' });
+  expect(preview.requirements).toEqual([expect.objectContaining({ item: 'red gabled roof', status: 'placed' })]);
+  expect(preview.preview_token).toEqual(expect.any(String));
 });

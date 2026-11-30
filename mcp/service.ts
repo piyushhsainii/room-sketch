@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getEntitlements, PlanLimitError } from '@/lib/entitlements';
+import { getEntitlements, PlanLimitError, requireProjectSlot } from '@/lib/entitlements';
 import { projectFloorPlanToSceneJSON } from '@/lib/workspace/floorPlanConvertor';
 import { sceneConfigToWorkspaceConfig } from '@/lib/workspace/sceneConfigToWorkspaceConfig';
 import { migrateToMultiFloor } from '@/components/workspace/lib/migrateToMultiFloor';
@@ -8,13 +8,18 @@ import { emptyDocument, type DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { parseDocument } from './document-schema';
 import type { inspectRequirements } from './design-requirements';
+import type { reviewWorkspace } from './workspace-review';
+import type { stageWorkspaceBuild } from './workspace-build';
 import type { ProjectRevision, RevisionSource } from '@/lib/workspace/revision-types';
 import { combineRevisionSummaries, historyEnabled, revisionKey } from './revisions';
 import { payloadHash } from './payload-hash';
 export { payloadHash } from './payload-hash';
 
 export type WriteResult = { proposal_hash?: string; project_id: string; revision: string; refs?: Record<string, string>; changes?: string[]; diagnostics?: unknown[];
-  requirements?: ReturnType<typeof inspectRequirements>; rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
+  requirements?: ReturnType<typeof inspectRequirements>; workspace_review?: ReturnType<typeof reviewWorkspace>; auto_repairs?: string[];
+  routes?: ReturnType<typeof stageWorkspaceBuild>['routes'];
+  readiness?: Record<string, unknown>; reference_review?: unknown;
+  rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
 
 export class ProjectService {
   private db = adminClient();
@@ -24,7 +29,8 @@ export class ProjectService {
 
   async list(offset: number, limit: number) {
     authorize(this.principal, 'projects:read');
-    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId);
+    let query = this.db.from('projects').select('id,name,updated_at').eq('user_id', this.principal.userId)
+      .or('archived.is.null,archived.eq.false');
     if (this.principal.projectIds) query = query.in('id', this.principal.projectIds);
     const { data, error } = await query.order('updated_at', { ascending: false }).order('id').range(offset, offset + limit);
     if (error) throw new Error(error.message);
@@ -134,7 +140,8 @@ export class ProjectService {
       p_base_revision: args.baseRevision, p_document: document,
       p_scene: projectFloorPlanToSceneJSON(document.projectFloorPlan, document.sceneConfig),
       p_config: sceneConfigToWorkspaceConfig(document.sceneConfig), p_result: result,
-      p_project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : 1000000,
+      // SQL treats NULL as unlimited. Keep authentication, ownership and revision checks in the RPC.
+      p_project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
     });
     if (error) {
       const codes = ['revision_conflict', 'not_found', 'insufficient_scope', 'idempotency_conflict', 'unauthorized', 'project_limit'];
@@ -167,6 +174,9 @@ export class ProjectService {
     const current = await query().select('id,name,archived,updated_at').eq('id', projectId).eq('user_id', this.principal.userId).maybeSingle();
     if (current.error) throw new Error(current.error.message);
     if (!current.data) throw new McpToolError('not_found', 'Project not found or not authorized.');
+    if (patch.archived === false && current.data.archived === true) {
+      await requireProjectSlot(this.db, this.principal.userId);
+    }
     const target = { ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.archived !== undefined && { archived: patch.archived, archived_at: patch.archived ? new Date().toISOString() : null }) };
     if ((patch.name === undefined || patch.name === current.data.name) &&

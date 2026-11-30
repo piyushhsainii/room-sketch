@@ -23,6 +23,9 @@ test('plugin templates reject non-HTTP endpoints and credentials embedded in URL
 test('public setup defaults to production and accepts explicit development overrides only', () => {
   expect(resolvePublicMcpEndpoint()).toBe('https://roomsketch.vercel.app/api/mcp');
   expect(resolvePublicMcpEndpoint('http://localhost:3000/api/mcp')).toBe('http://localhost:3000/api/mcp');
+  expect(() => resolvePublicMcpEndpoint('http://localhost:3000/api/mcp', 'production')).toThrow('public HTTPS');
+  expect(() => resolvePublicMcpEndpoint('https://127.0.0.1/api/mcp', 'production')).toThrow('public HTTPS');
+  expect(resolvePublicMcpEndpoint('https://preview.example/api/mcp', 'production')).toBe('https://preview.example/api/mcp');
   expect(() => resolvePublicMcpEndpoint('http://external.example/api/mcp')).toThrow();
   expect(() => resolvePublicMcpEndpoint('https://example.com/api/mcp?token=secret')).toThrow();
 });

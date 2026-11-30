@@ -131,7 +131,7 @@ test('registered tools have read annotations and use the project service', async
     await server.connect(serverTransport);
     await client.connect(clientTransport);
     const { tools } = await client.listTools();
-    expect(tools.map(tool => tool.name)).toEqual(['get_scene', 'get_room_summary', 'check_layout']);
+    expect(tools.map(tool => tool.name)).toEqual(['review_workspace', 'get_scene', 'get_room_summary', 'check_layout']);
     for (const tool of tools) expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     const result = await client.callTool({ name: 'get_scene', arguments: { project_id: project, floor: floor.id, fields: ['rooms'] } });
     expect(get).toHaveBeenCalledWith(project);

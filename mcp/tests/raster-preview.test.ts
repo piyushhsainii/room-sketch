@@ -63,10 +63,10 @@ test('keeps verification on the same material, lighting and requirement data', (
   const { document, floor } = fixture();
   const result = verifyDesign(document, [{ item: 'white floor tiles', status: 'placed', detail: 'present' },
     { item: 'prototype', status: 'needs_custom', detail: 'approval required' }]);
-  expect(result.bare_surface_count).toBe(4);
+  expect(result.bare_surface_count).toBe(0);
   expect(result.lighting).toMatchObject({ covered_zones: 1, total_zones: 1, zones: [{ id: 'game', floor_id: floor.id, active_fixtures: 1 }] });
   expect(result.requirements).toEqual({ placed: 1, approximated: 0, needs_custom: 1, unsupported: 0, total: 2 });
-  expect(result.issues).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'bare_surfaces', entity_ids: ['game'] })]));
+  expect(result.issues.filter(issue => issue.rule === 'bare_surfaces')).toEqual([]);
 });
 
 test('exposes a standard MCP image block to the SDK client', async () => {

@@ -1,0 +1,2697 @@
+{
+  "design_brief": {
+    "brief": "Recreate user's attached 1210 SQ FT G+1 residence reference as an editable private workspace. Follow visible floor-plan proportions because labels are inconsistent: north at top, entrance south. Ground: northwest bedroom, two rear-center bathrooms and dressing, northeast kitchen/utility, west-middle U stair and storage zone, southwest open carport, central foyer/porch, southeast living and east-middle dining. First: four corner bedrooms, rear-center bath/study, west-center stairs, east-center attached bath, central family lounge and south-center balcony. Modern flat-roof elevation with cream frame, travertine, timber slats, railings and rooftop stair headroom. Furniture and openings to follow reference. Source is AI-modified and cannot support exact measured construction dimensions. Approximate facade details with native assets; no car catalog asset available and no bespoke asset authorized."
+  },
+  "requested_requirements": [
+    {
+      "item": "double bed",
+      "floor_id": "ground",
+      "quantity": 1
+    },
+    {
+      "item": "double bed",
+      "floor_id": "first",
+      "quantity": 1
+    },
+    {
+      "item": "double bed",
+      "floor_id": "first",
+      "quantity": 1
+    },
+    {
+      "item": "double bed",
+      "floor_id": "first",
+      "quantity": 1
+    },
+    {
+      "item": "double bed",
+      "floor_id": "first",
+      "quantity": 1
+    }
+  ],
+  "batches": [
+    [
+      {
+        "op": "add_floor",
+        "ref": "first",
+        "label": "First Floor",
+        "height": 3.1
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gbed",
+        "label": "Bedroom 1",
+        "x": 0,
+        "z": 0,
+        "width": 3.9,
+        "depth": 3.8,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gbath",
+        "label": "Bedroom Bathroom",
+        "x": 3.9,
+        "z": 0,
+        "width": 1.65,
+        "depth": 2.65,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gbath2",
+        "label": "Common Bathroom",
+        "x": 5.55,
+        "z": 0,
+        "width": 1.65,
+        "depth": 2.65,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gdress",
+        "label": "Dressing",
+        "x": 3.9,
+        "z": 2.65,
+        "width": 1.65,
+        "depth": 1.15,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gpass",
+        "label": "Wash / Passage",
+        "x": 5.55,
+        "z": 2.65,
+        "width": 1.65,
+        "depth": 1.15,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gutility",
+        "label": "Utility",
+        "x": 7.2,
+        "z": 0,
+        "width": 3.4,
+        "depth": 0.85,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gkitchen",
+        "label": "Kitchen",
+        "x": 7.2,
+        "z": 0.85,
+        "width": 3.4,
+        "depth": 2.95,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gstair",
+        "label": "Stair Hall",
+        "x": 0,
+        "z": 3.8,
+        "width": 3.9,
+        "depth": 2.5,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "gfoyer",
+        "label": "Foyer",
+        "x": 3.9,
+        "z": 6.3,
+        "width": 2.5,
+        "depth": 2.9,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "ground",
+        "ref": "gliving",
+        "label": "Living & Dining",
+        "vertices": [
+          {
+            "x": 3.9,
+            "z": 3.8
+          },
+          {
+            "x": 10.6,
+            "z": 3.8
+          },
+          {
+            "x": 10.6,
+            "z": 10.6
+          },
+          {
+            "x": 6.4,
+            "z": 10.6
+          },
+          {
+            "x": 6.4,
+            "z": 6.3
+          },
+          {
+            "x": 3.9,
+            "z": 6.3
+          }
+        ],
+        "edge_refs": [
+          "glivinge0",
+          "glivinge1",
+          "glivinge2",
+          "glivinge3",
+          "glivinge4",
+          "glivinge5"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "parking",
+        "type": "terrace",
+        "x": 1.95,
+        "z": 8.45,
+        "width": 3.9,
+        "depth": 4.3,
+        "color": "#BEB9B1"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "porch",
+        "type": "terrace",
+        "x": 5.15,
+        "z": 10.2,
+        "width": 2.5,
+        "depth": 2,
+        "color": "#D8D1C6"
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "ground",
+        "ref": "carport-west",
+        "start": {
+          "x": 0,
+          "z": 6.3
+        },
+        "end": {
+          "x": 0,
+          "z": 10.6
+        },
+        "height": 3.1,
+        "wall_thickness": 0.22,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "ground",
+        "ref": "carport-pier",
+        "start": {
+          "x": 0.1,
+          "z": 10.45
+        },
+        "end": {
+          "x": 0.45,
+          "z": 10.45
+        },
+        "height": 3.1,
+        "wall_thickness": 0.35,
+        "material_id": "marble-travertine-010"
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "ground",
+        "ref": "plot-left",
+        "start": {
+          "x": -0.65,
+          "z": 8.4
+        },
+        "end": {
+          "x": -0.65,
+          "z": 11.1
+        },
+        "height": 1,
+        "wall_thickness": 0.15,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "ground",
+        "ref": "plot-right",
+        "start": {
+          "x": 11.1,
+          "z": 8.4
+        },
+        "end": {
+          "x": 11.1,
+          "z": 11.1
+        },
+        "height": 1,
+        "wall_thickness": 0.15,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fbednw",
+        "label": "Bedroom 2",
+        "x": 0,
+        "z": 0,
+        "width": 4.25,
+        "depth": 3.8,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fbath",
+        "label": "Common Bathroom",
+        "x": 4.25,
+        "z": 0,
+        "width": 2.05,
+        "depth": 2.45,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fstudy",
+        "label": "Study / Work Area",
+        "x": 4.25,
+        "z": 2.45,
+        "width": 2.05,
+        "depth": 1.35,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fbedne",
+        "label": "Bedroom 3",
+        "x": 6.3,
+        "z": 0,
+        "width": 4.3,
+        "depth": 3.8,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fstair",
+        "label": "Stair Landing",
+        "x": 0,
+        "z": 3.8,
+        "width": 3.9,
+        "depth": 2.5,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fattach",
+        "label": "Attached Bathroom",
+        "x": 7,
+        "z": 3.8,
+        "width": 3.6,
+        "depth": 2.5,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fbedsw",
+        "label": "Bedroom 4",
+        "x": 0,
+        "z": 6.3,
+        "width": 3.6,
+        "depth": 4.3,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "fmaster",
+        "label": "Master Bedroom",
+        "x": 6.6,
+        "z": 6.3,
+        "width": 4,
+        "depth": 4.3,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "first",
+        "ref": "flounge",
+        "label": "Family Lounge",
+        "vertices": [
+          {
+            "x": 3.9,
+            "z": 3.8
+          },
+          {
+            "x": 7,
+            "z": 3.8
+          },
+          {
+            "x": 7,
+            "z": 6.3
+          },
+          {
+            "x": 6.6,
+            "z": 6.3
+          },
+          {
+            "x": 6.6,
+            "z": 9.4
+          },
+          {
+            "x": 3.6,
+            "z": 9.4
+          },
+          {
+            "x": 3.6,
+            "z": 6.3
+          },
+          {
+            "x": 3.9,
+            "z": 6.3
+          }
+        ],
+        "edge_refs": [
+          "floungee0",
+          "floungee1",
+          "floungee2",
+          "floungee3",
+          "floungee4",
+          "floungee5",
+          "floungee6",
+          "floungee7"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "balcony",
+        "type": "terrace",
+        "x": 5.1,
+        "z": 10.3,
+        "width": 3,
+        "depth": 1.8,
+        "color": "#D9D2C7"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "balustrade",
+        "type": "outdoor_railing",
+        "x": 5.1,
+        "z": 11.17,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 0,
+        "color": "#B8C7CA"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "balustradeL",
+        "type": "outdoor_railing",
+        "x": 3.64,
+        "z": 10.3,
+        "width": 1.8,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#B8C7CA"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "balustradeR",
+        "type": "outdoor_railing",
+        "x": 6.56,
+        "z": 10.3,
+        "width": 1.8,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#B8C7CA"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gbdoor",
+        "room_id": "gbed",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 3.2,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gattachdoor",
+        "room_id": "gbath",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 0.75,
+        "width": 0.75,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gcommondoor",
+        "room_id": "gbath2",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 0.85,
+        "width": 0.75,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gdress-entry",
+        "room_id": "gdress",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 0.8,
+        "width": 1.25,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gpass-entry",
+        "room_id": "gpass",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 0.8,
+        "width": 1.25,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gkentry",
+        "room_id": "gkitchen",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 0.65,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gutilentry",
+        "room_id": "gutility",
+        "type": "door",
+        "variant": "door-sliding",
+        "wall": "south",
+        "position": 0.65,
+        "width": 0.75,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gstairentry",
+        "room_id": "gstair",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 1.25,
+        "width": 1.4,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "foyerdining",
+        "room_id": "gfoyer",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "north",
+        "position": 1.25,
+        "width": 1.6,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "frontdoor",
+        "room_id": "gfoyer",
+        "type": "door",
+        "variant": "door-pivot",
+        "wall": "south",
+        "position": 1.25,
+        "width": 1.2,
+        "height": 2.5,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "foyerliving",
+        "room_id": "gfoyer",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 1.3,
+        "width": 1.5,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fdoorNW",
+        "room_id": "fbednw",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 3.45,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fbathdoor",
+        "room_id": "fbath",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 1.5,
+        "width": 0.75,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fstudyentry",
+        "room_id": "fstudy",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 1.2,
+        "width": 1.5,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fdoorNE",
+        "room_id": "fbedne",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 0.65,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fstairentry",
+        "room_id": "fstair",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 1.25,
+        "width": 1.5,
+        "height": 2.2,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fswdoor",
+        "room_id": "fbedsw",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "east",
+        "position": 0.65,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fmasterdoor",
+        "room_id": "fmaster",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "west",
+        "position": 0.65,
+        "width": 0.95,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fattachdoor",
+        "room_id": "fattach",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "south",
+        "position": 0.8,
+        "width": 0.8,
+        "height": 2.2,
+        "sill_height": 0,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "balconydoor",
+        "wall_id": "floungee4",
+        "edge_index": 0,
+        "type": "door",
+        "variant": "door-sliding-double",
+        "position": 1.5,
+        "width": 2,
+        "height": 2.4
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gbedwn",
+        "room_id": "gbed",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 1.9,
+        "width": 2.1,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gbedww",
+        "room_id": "gbed",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "west",
+        "position": 1.5,
+        "width": 1.6,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gbvent",
+        "room_id": "gbath",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 0.8,
+        "width": 0.65,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gbvent2",
+        "room_id": "gbath2",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 0.8,
+        "width": 0.65,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "gkw",
+        "room_id": "gkitchen",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "east",
+        "position": 1.25,
+        "width": 1.3,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "guw",
+        "room_id": "gutility",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 1.9,
+        "width": 1.6,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fnww",
+        "room_id": "fbednw",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 2,
+        "width": 2,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fnwww",
+        "room_id": "fbednw",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "west",
+        "position": 1.7,
+        "width": 1.6,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fnew",
+        "room_id": "fbedne",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 2.15,
+        "width": 2.1,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fnewe",
+        "room_id": "fbedne",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "east",
+        "position": 1.7,
+        "width": 1.5,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fbw",
+        "room_id": "fbath",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "north",
+        "position": 1,
+        "width": 0.7,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fabw",
+        "room_id": "fattach",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "east",
+        "position": 1.2,
+        "width": 0.75,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fsww",
+        "room_id": "fbedsw",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "south",
+        "position": 1.8,
+        "width": 2.3,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fswww",
+        "room_id": "fbedsw",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "west",
+        "position": 2.3,
+        "width": 1.5,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fmw",
+        "room_id": "fmaster",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "south",
+        "position": 2,
+        "width": 2.6,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "fmwe",
+        "room_id": "fmaster",
+        "type": "window",
+        "variant": "window-sliding",
+        "wall": "east",
+        "position": 2.4,
+        "width": 1.7,
+        "height": 1.5,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "livingfrontglass",
+        "wall_id": "glivinge2",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-sliding",
+        "position": 2.1,
+        "width": 2.7,
+        "height": 1.85,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "livingeastglass",
+        "wall_id": "glivinge1",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-sliding",
+        "position": 4.8,
+        "width": 1.8,
+        "height": 1.6,
+        "sill_height": 0.85
+      },
+      {
+        "op": "add_stair",
+        "floor_id": "ground",
+        "destination_floor_id": "first",
+        "ref": "mainstair",
+        "x": 1.35,
+        "z": 3.55,
+        "width": 2,
+        "depth": 3,
+        "type": "stairs-u",
+        "rotation": 90,
+        "steps_1": 9,
+        "steps_2": 9,
+        "flight_width": 0.9,
+        "show_center_wall": false,
+        "material_id": "marble-014-honed",
+        "tread": {
+          "mode": "closed"
+        },
+        "railing": {
+          "enabled": true,
+          "style": "glass",
+          "height": 0.95,
+          "side": "both",
+          "color": "#68645E",
+          "postSpacing": 1,
+          "railingWidth": 0.04
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbed-bed",
+        "asset_id": "bed_double",
+        "x": 1.65,
+        "z": 1.5,
+        "width": 1.6,
+        "depth": 2.05,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbed-storage",
+        "asset_id": "cabinet_bed",
+        "x": 1.2,
+        "z": 3.1999999999999997,
+        "width": 1.7,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbed-side",
+        "asset_id": "side_table",
+        "x": 0.6,
+        "z": 0.5,
+        "width": 0.35,
+        "depth": 0.35,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbednw-bed",
+        "asset_id": "bed_double",
+        "x": 1.65,
+        "z": 1.5,
+        "width": 1.6,
+        "depth": 2.05,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbednw-storage",
+        "asset_id": "cabinet_bed",
+        "x": 1.2,
+        "z": 3.1999999999999997,
+        "width": 1.7,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbednw-side",
+        "asset_id": "side_table",
+        "x": 0.6,
+        "z": 0.5,
+        "width": 0.35,
+        "depth": 0.35,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedne-bed",
+        "asset_id": "bed_double",
+        "x": 8.45,
+        "z": 1.5,
+        "width": 1.6,
+        "depth": 2.05,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedne-storage",
+        "asset_id": "cabinet_bed",
+        "x": 9.2,
+        "z": 3.1999999999999997,
+        "width": 1.7,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedne-side",
+        "asset_id": "side_table",
+        "x": 9.65,
+        "z": 0.5,
+        "width": 0.35,
+        "depth": 0.35,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedsw-bed",
+        "asset_id": "bed_double",
+        "x": 1.55,
+        "z": 8.75,
+        "width": 1.6,
+        "depth": 2.05,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedsw-storage",
+        "asset_id": "cabinet_bed",
+        "x": 1.2,
+        "z": 10,
+        "width": 1.7,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbedsw-side",
+        "asset_id": "side_table",
+        "x": 0.6,
+        "z": 7.619999999999999,
+        "width": 0.4,
+        "depth": 0.4,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fmaster-bed",
+        "asset_id": "bed_double",
+        "x": 8.95,
+        "z": 8.8,
+        "width": 1.6,
+        "depth": 2.05,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fmaster-storage",
+        "asset_id": "cabinet_bed",
+        "x": 7.8,
+        "z": 10,
+        "width": 1.7,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fmaster-side",
+        "asset_id": "side_table",
+        "x": 9.8,
+        "z": 7.67,
+        "width": 0.4,
+        "depth": 0.4,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gsofaeast",
+        "asset_id": "sofa",
+        "x": 9.9,
+        "z": 8.55,
+        "width": 2.1,
+        "depth": 0.85,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gsofasouth",
+        "asset_id": "sofa",
+        "x": 8.2,
+        "z": 10,
+        "width": 1.9,
+        "depth": 0.85,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gsofanorth",
+        "asset_id": "sofa",
+        "x": 8.2,
+        "z": 6.9,
+        "width": 1.9,
+        "depth": 0.85,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gcoffee",
+        "asset_id": "coffee_table",
+        "x": 8.35,
+        "z": 8.55,
+        "width": 0.7,
+        "depth": 1.05,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gdiningtable",
+        "asset_id": "dining_table",
+        "x": 8.5,
+        "z": 5,
+        "width": 1.65,
+        "depth": 0.9,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair0",
+        "asset_id": "chair",
+        "x": 8,
+        "z": 4.25,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair1",
+        "asset_id": "chair",
+        "x": 9,
+        "z": 4.25,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair2",
+        "asset_id": "chair",
+        "x": 8,
+        "z": 5.75,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair3",
+        "asset_id": "chair",
+        "x": 9,
+        "z": 5.75,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair4",
+        "asset_id": "chair",
+        "x": 7.35,
+        "z": 5,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dchair5",
+        "asset_id": "chair",
+        "x": 9.65,
+        "z": 5,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      }
+    ],
+    [
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "kfridge",
+        "asset_id": "kitchen_fridge",
+        "x": 9.850000000000001,
+        "z": 3.15,
+        "width": 0.75,
+        "depth": 0.7,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "kcab1",
+        "asset_id": "kitchen_cabinet_base",
+        "x": 9.950000000000001,
+        "z": 1.65,
+        "width": 0.8,
+        "depth": 0.6,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "kstove",
+        "asset_id": "kitchen_stove",
+        "x": 9.950000000000001,
+        "z": 2.45,
+        "width": 0.6,
+        "depth": 0.6,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "ksink",
+        "asset_id": "kitchen_sink",
+        "x": 8.95,
+        "z": 1.45,
+        "width": 1.2,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "kcab2",
+        "asset_id": "kitchen_cabinet_base",
+        "x": 7.9,
+        "z": 1.45,
+        "width": 0.8,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "kwall1",
+        "asset_id": "kitchen_cabinet_wall",
+        "x": 10.05,
+        "z": 1.9,
+        "width": 1.4,
+        "depth": 0.35,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        },
+        "height_offset": 1.5
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "utilitycab",
+        "asset_id": "kitchen_cabinet_base",
+        "x": 9.15,
+        "z": 0.43,
+        "width": 2.1,
+        "depth": 0.32,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "dressingcab",
+        "asset_id": "cabinet_bed",
+        "x": 4.45,
+        "z": 3.25,
+        "width": 0.6,
+        "depth": 0.55,
+        "rotation": 0,
+        "height": 2.1,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbtoilet",
+        "asset_id": "toilet",
+        "x": 5.1499999999999995,
+        "z": 0.6,
+        "width": 0.4,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbshower",
+        "asset_id": "shower",
+        "x": 4.525,
+        "z": 0.7,
+        "width": 0.75,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gbbasin",
+        "asset_id": "kitchen_sink",
+        "x": 5.1,
+        "z": 1.65,
+        "width": 0.5,
+        "depth": 0.4,
+        "rotation": 90,
+        "height": 0.8,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gcbtoilet",
+        "asset_id": "toilet",
+        "x": 6.799999999999999,
+        "z": 0.6,
+        "width": 0.4,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gcbshower",
+        "asset_id": "shower",
+        "x": 6.175,
+        "z": 0.7,
+        "width": 0.75,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "gcbbasin",
+        "asset_id": "kitchen_sink",
+        "x": 6.75,
+        "z": 1.65,
+        "width": 0.5,
+        "depth": 0.4,
+        "rotation": 90,
+        "height": 0.8,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbtoilet",
+        "asset_id": "toilet",
+        "x": 5.8999999999999995,
+        "z": 0.6,
+        "width": 0.4,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbshower",
+        "asset_id": "shower",
+        "x": 4.95,
+        "z": 0.7,
+        "width": 0.75,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fbbasin",
+        "asset_id": "kitchen_sink",
+        "x": 4.65,
+        "z": 1.9000000000000001,
+        "width": 0.5,
+        "depth": 0.4,
+        "rotation": 90,
+        "height": 0.8,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fatoilet",
+        "asset_id": "toilet",
+        "x": 10.2,
+        "z": 4.3999999999999995,
+        "width": 0.4,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fashower",
+        "asset_id": "shower",
+        "x": 7.7,
+        "z": 4.499999999999999,
+        "width": 0.75,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "fabasin",
+        "asset_id": "kitchen_sink",
+        "x": 9.85,
+        "z": 5.6,
+        "width": 0.5,
+        "depth": 0.4,
+        "rotation": 90,
+        "height": 0.8,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "studytable",
+        "asset_id": "desk",
+        "x": 4.8500000000000005,
+        "z": 3.12,
+        "width": 0.9,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "studychair",
+        "asset_id": "desk_chair",
+        "x": 5.4,
+        "z": 3.12,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "loungesofa",
+        "asset_id": "sofa_l",
+        "x": 5,
+        "z": 8.35,
+        "width": 2,
+        "depth": 1.1,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "loungetable",
+        "asset_id": "coffee_table",
+        "x": 5.1,
+        "z": 7.2,
+        "width": 0.85,
+        "depth": 0.55,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "loungeseat",
+        "asset_id": "single_sofa",
+        "x": 6.05,
+        "z": 5.1,
+        "width": 0.8,
+        "depth": 0.8,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#AC8965",
+          "upholstery": "#DED9D0",
+          "metal": "#45443F"
+        }
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbed",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbed",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbed",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath2",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath2",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gbath2",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gdress",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gdress",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gdress",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gpass",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gpass",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gpass",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gutility",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gutility",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gutility",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gkitchen",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gkitchen",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gkitchen",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gstair",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gstair",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gstair",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gfoyer",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gfoyer",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gfoyer",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gliving",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gliving",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gliving",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbednw",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbednw",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbednw",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbath",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbath",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbath",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstudy",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstudy",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstudy",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedne",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedne",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedne",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstair",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstair",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fstair",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fattach",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fattach",
+        "domain": "wall",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fattach",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedsw",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedsw",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedsw",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fmaster",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fmaster",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fmaster",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "flounge",
+        "domain": "floor",
+        "material_id": "marble-white"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "flounge",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "flounge",
+        "domain": "exterior",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fbedsw",
+        "domain": "wall",
+        "wall": "south",
+        "material_id": "wood-slat-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "fmaster",
+        "domain": "wall",
+        "wall": "south",
+        "material_id": "marble-travertine-010"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "gliving",
+        "domain": "exterior",
+        "material_id": "marble-travertine-010"
+      },
+      {
+        "op": "set_scene_lighting",
+        "floor_id": "ground",
+        "ambient_intensity": 0.65,
+        "sun_enabled": true,
+        "sun_hour": 15
+      },
+      {
+        "op": "set_scene_lighting",
+        "floor_id": "first",
+        "ambient_intensity": 0.65,
+        "sun_enabled": true,
+        "sun_hour": 15
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "frontplant",
+        "type": "planter",
+        "x": 8.8,
+        "z": 11.05,
+        "width": 3.3,
+        "depth": 0.4,
+        "color": "#E0D9CD"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "balconyplant",
+        "type": "planter",
+        "x": 6.15,
+        "z": 10.65,
+        "width": 0.45,
+        "depth": 0.45,
+        "color": "#E0D9CD"
+      },
+      {
+        "op": "add_floor",
+        "ref": "rooflevel",
+        "label": "Roof Terrace / Stair Headroom",
+        "height": 2.4
+      },
+      {
+        "op": "add_room",
+        "floor_id": "rooflevel",
+        "ref": "headroom",
+        "label": "Stair Headroom",
+        "x": 0,
+        "z": 3.8,
+        "width": 4.9,
+        "depth": 2.5,
+        "wall_thickness": 0.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "rooflevel",
+        "room_id": "headroom",
+        "domain": "floor",
+        "material_id": "tile-travertine"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "rooflevel",
+        "room_id": "headroom",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "rooflevel",
+        "room_id": "headroom",
+        "domain": "exterior",
+        "material_id": "marble-travertine-010"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "rooflevel",
+        "room_id": "headroom",
+        "domain": "wall",
+        "wall": "south",
+        "material_id": "wood-slat-oak"
+      }
+    ],
+    [
+      {
+        "op": "add_stair",
+        "floor_id": "first",
+        "destination_floor_id": "rooflevel",
+        "ref": "roofstair",
+        "x": 1.35,
+        "z": 3.55,
+        "width": 2,
+        "depth": 3,
+        "type": "stairs-u",
+        "rotation": 90,
+        "steps_1": 9,
+        "steps_2": 9,
+        "flight_width": 0.9,
+        "material_id": "marble-014-honed",
+        "tread": {
+          "mode": "closed"
+        },
+        "railing": {
+          "enabled": true,
+          "style": "glass",
+          "height": 0.95,
+          "side": "both"
+        }
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "rooflevel",
+        "ref": "roofdoor",
+        "room_id": "headroom",
+        "type": "door",
+        "variant": "door-swing-single",
+        "wall": "east",
+        "position": 1.3,
+        "width": 0.9,
+        "height": 2.1,
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "rooflevel",
+        "ref": "roofterrace",
+        "type": "terrace",
+        "x": 7.8,
+        "z": 7.1,
+        "width": 5.6,
+        "depth": 6.1,
+        "color": "#CFCBC2"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "rooflevel",
+        "ref": "roofrailing",
+        "type": "outdoor_railing",
+        "x": 7.1,
+        "z": 10.15,
+        "width": 6.3,
+        "depth": 0.12,
+        "color": "#B8C6CA"
+      },
+      {
+        "op": "set_roof",
+        "floor_id": "first",
+        "roof": {
+          "type": "flat",
+          "visible": true,
+          "thickness": 0.22,
+          "color": "#E4DED3",
+          "material": "concrete-smooth",
+          "overhang": 0.18,
+          "parapet": 0.15,
+          "sections": [
+            {
+              "id": "mainroof",
+              "floorId": "first",
+              "type": "flat",
+              "x": 0,
+              "z": 0,
+              "width": 10.6,
+              "depth": 10.6,
+              "thickness": 0.22,
+              "parapet": 0.12
+            },
+            {
+              "id": "towerroof",
+              "floorId": "rooflevel",
+              "type": "flat",
+              "x": 0,
+              "z": 3.8,
+              "width": 4.9,
+              "depth": 2.5,
+              "thickness": 0.22,
+              "parapet": 0.12
+            },
+            {
+              "id": "balconycanopy",
+              "floorId": "first",
+              "type": "flat",
+              "x": 3.4,
+              "z": 9.2,
+              "width": 3.4,
+              "depth": 2.1,
+              "thickness": 0.22
+            }
+          ]
+        }
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gbedlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 1.95,
+          "z": 1.9
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gbathlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 4.725,
+          "z": 1.325
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gbath2light",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 6.375,
+          "z": 1.325
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gdresslight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 4.725,
+          "z": 3.2249999999999996
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gpasslight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 6.375,
+          "z": 3.2249999999999996
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gutilitylight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.9,
+          "z": 0.425
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gkitchenlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.9,
+          "z": 2.325
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gstairlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 1.95,
+          "z": 5.05
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "gfoyerlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 5.15,
+          "z": 7.75
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "glivinglight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.5,
+          "z": 8.5
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fbednwlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 2.125,
+          "z": 1.9
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fbathlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 5.275,
+          "z": 1.225
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fstudylight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 5.275,
+          "z": 3.125
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fbednelight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.45,
+          "z": 1.9
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fstairlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 1.95,
+          "z": 5.05
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fattachlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.8,
+          "z": 5.05
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fbedswlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 1.8,
+          "z": 8.45
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "fmasterlight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 8.6,
+          "z": 8.45
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "floungelight",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 5.1,
+          "z": 5.3
+        },
+        "height": 2.7,
+        "color": "#FFF1D8",
+        "intensity": 1
+      }
+    ]
+  ],
+  "auto_repair": true
+}

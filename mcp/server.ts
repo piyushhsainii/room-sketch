@@ -1,4 +1,6 @@
+import { stairTypes, railingStyles } from './stair-schema';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { paymentGateEnabled } from '@/lib/payment-gate';
 import { z } from 'zod';
 import { authorize, type McpPrincipal } from './auth';
 import { catalogKinds, catalogSearchEnabled, cursorSchema, filtersSchema, getCatalogItem, legacyCatalogSearch, searchCatalog, surfaceDomains } from './catalog-search';
@@ -11,7 +13,7 @@ import { McpToolError } from './errors';
 import { toolFailure, toolResult, toolOutputSchema } from './tool-response';
 import { stageDesignPreview } from './stage-preview';
 import { renderPreview } from './preview';
-import { furnitureModelSchema, operationNames, operationsSchema, projectIdSchema, requestIdSchema, revisionSchema } from './schemas';
+import { autoRepairSchema, furnitureModelSchema, operationNames, operationsSchema, projectIdSchema, requestIdSchema, revisionSchema, type Operation } from './schemas';
 import { payloadHash, planError, ProjectService } from './service';
 import { autoRebaseEnabled, historyEnabled, rebaseOverlap } from './revisions';
 import { signPreview, verifyPreview } from './preview-receipt';
@@ -22,6 +24,9 @@ import { customObjectsEnabled } from './custom-object-spec';
 import { inspectionToolsEnabled, registerInspectionTools } from './inspection-tools';
 import { registerRasterPreviewTool, rasterPreviewEnabled } from './raster-preview';
 import { verifyDesign } from './verification';
+import { reviewWorkspace } from './workspace-review';
+import { editorReviewConfig, renderEditorReview } from './editor-review-render';
+import { REVIEW_VIEWS } from '@/components/workspace/lib/workspace-review-views';
 import { exportJobsEnabled, registerExportTools } from './export-jobs';
 import { archetypes, archetypesEnabled, archetypeBrief, createRoomOperations, furnishingOperations, getArchetype, roomTarget,
   styleOperations, terraceOperations } from './archetypes';
@@ -29,14 +34,19 @@ import { ROOM_MOODS, roomRgbEnabled } from '@/components/workspace/lib/rgb-light
 import { registerCustomObjectTools, resolveApprovedObjectPlacements } from './custom-object-tools';
 import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
 import { recordCatalogGaps } from './catalog-gaps';
+import { registerWorkspaceBuildTools } from './workspace-build';
+import { contractVersion } from './contract-version';
+import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
 export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
 export function createServer(principal: McpPrincipal, origin: string) {
-  const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, { instructions:
+    'For a complete workspace, read get_build_schema, inspect the draft image and findings from preview_workspace_build, then use save_workspace_build and verify the saved revision before sharing an editor link. ' + INSTRUCTIONS });
   const service = new ProjectService(principal);
+  registerWorkspaceBuildTools(server, service, principal, origin);
   registerInspectionTools(server, service);
   registerRasterPreviewTool(server, service, (projectId, operations) => resolveApprovedObjectPlacements(projectId, principal, operations));
   registerCustomObjectTools(server, principal, origin);
@@ -63,21 +73,29 @@ export function createServer(principal: McpPrincipal, origin: string) {
   server.registerTool('get_capabilities', { description: 'Read supported operations, units, limitations, and current account entitlements.', inputSchema: {}, outputSchema: toolOutputSchema, annotations: read }, safe(async () => {
     authorize(principal, 'projects:read');
     const plan = await service.plan();
-    return { version: '0.3.0', units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
+    return { version: '0.3.0', ...contractVersion(), units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
+      access: { payment_gate_enabled: paymentGateEnabled(), project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
+        features: Array.from(plan.features) },
       features: { revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
-        polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true,
-        preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false' },
+        polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true, roofs: true,
+        preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
+        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
+        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
+      stairs: { types: stairTypes, railing_styles: railingStyles, railing_sides: ['left', 'right', 'both', 'none'], tread_modes: ['closed', 'floating'], per_flight_railing: true, operations: ['add_stair', 'update_stair'], catalog_kinds: ['stairs', 'stair_railings'] },
+      roofs: { types: ['none', 'flat', 'gable', 'hip', 'shed'], pitch_unit: 'degrees', ridge_axes: ['x', 'z'], max_sections: 32,
+        per_floor_visibility: true, visibility_field: 'floorVisibility', operation: 'set_roof' },
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
-        'Room overlaps are warnings; no architectural-code certification or automatic shared-wall repair.',
-        'Preview is schematic SVG; furniture footprints are approximate.',
+        'Stair and railing details render in the editor WebGL view. Schematic previews simplify non-straight stairs; elevator meshes do not use railings. Spiral stairs use one outer railing; side none hides it.',
+        'Shared wall openings use canonical collinear geometry. Occupied circulation and stair landings are checked; this is not architectural-code certification.',
+        'Schematic preview uses approximate furniture footprints. WebGL review requires a configured Chromium worker.',
         'Editor tabs can review remote revisions while preserving local drafts.',
-        'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes, scene rendering and publication are outside the MCP API.'] };
+        'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes and publication are outside the MCP API.'] };
   }));
   server.registerTool('get_design_guidance', { description: 'Get practical guidance on layout and choosing objects, surfaces, textures, and lights for any workspace. Omit topic for the complete guide.',
     inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic }) => {
@@ -124,7 +142,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     safe(async ({ project_id, base_revision, request_id }) => service.restore(project_id, request_id, base_revision)));
   }
   const nameField = z.string().trim().min(1).max(120);
-  server.registerTool('create_project', { description: 'Create an editable project with an optional room template. Requires account-wide write access.',
+  server.registerTool('create_project', { description: 'Create an empty editable project or a project with an optional room template. For a complete design, use preview_workspace_build and save_workspace_build to create the project with its contents in one transaction. Requires account-wide write access.',
     inputSchema: { name: nameField, request_id: requestIdSchema, template: templates.optional() }, annotations: { ...write, destructiveHint: false } },
     safe(async ({ name, request_id, template }) => {
       if (template && !projectToolsEnabled()) throw new McpToolError('unavailable', 'Project templates are disabled.');
@@ -180,11 +198,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
       if (!item) throw new McpToolError('not_found', 'The item is unavailable. Use search_catalog to find an accessible alternative.');
       return { item };
     }));
-    server.registerTool('list_materials', { description: 'List plan-accessible finishes for a surface with texture-repeat scale. Ceiling entries expose color swatches. Use search_catalog for a name or alias.',
-      inputSchema: { domain: z.enum(surfaceDomains), style: z.string().trim().min(1).max(60).optional(),
-        limit: catalogLimit, cursor: cursorSchema.optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ domain, style, limit, cursor }) => {
+    server.registerTool('list_materials', { description: 'Find plan-accessible finishes. Use query for a material name such as stone or marble. Domain is optional and filters by surface, such as wall, exterior or stairs.',
+      inputSchema: { domain: z.enum(surfaceDomains).optional(), query: z.string().trim().max(100).optional(), style: z.string().trim().min(1).max(60).optional(),
+        limit: catalogLimit, cursor: cursorSchema.optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ domain, query, style, limit, cursor }) => {
       authorize(principal, 'projects:read');
-      return searchCatalog({ kind: 'materials', query: '', domain, filters: style ? { style } : undefined, limit, cursor },
+      return searchCatalog({ kind: 'materials', query: query ?? '', domain, filters: style ? { style } : undefined, limit, cursor },
         (await service.plan()).features.has('fullMaterials'));
     }));
   }
@@ -200,14 +218,15 @@ export function createServer(principal: McpPrincipal, origin: string) {
     return { filename: `${asset_id}.glb`, mime_type: 'model/gltf-binary', encoding: 'base64',
       width: dimensions[0], height: dimensions[1], depth: dimensions[2], data: Buffer.from(data).toString('base64') };
   }));
-  const previewInput = { project_id: projectIdSchema, operations: operationsSchema, ...briefFields };
-  const previewBatchData = async (input: z.output<z.ZodObject<typeof previewInput>>, previewFloor?: string) => {
-    const { project_id, operations, design_brief, request_text, requested_requirements } = input;
-    const project = await service.get(project_id), plan = await service.plan();
+  const previewInput = { project_id: projectIdSchema, operations: operationsSchema, auto_repair: autoRepairSchema, ...briefFields };
+  const previewBatchData = async (input: z.output<z.ZodObject<typeof previewInput>>, previewFloor?: string,
+    snapshot?: Awaited<ReturnType<ProjectService['get']>>) => {
+    const { project_id, operations, design_brief, request_text, requested_requirements, auto_repair } = input;
+    const project = snapshot ?? await service.get(project_id), plan = await service.plan();
     const fullMaterials = plan.features.has('fullMaterials');
     const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
-    const { preview, completion } = stageDesignPreview(project, resolved, fullMaterials,
-      { designBrief: design_brief, requestText: request_text });
+    const { preview, completion, repairs } = stageDesignPreview(project, resolved, fullMaterials,
+      { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
     const layout = guardLayout(project.document, preview.document);
     const requirements = inspectRequirements(preview.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && preview.refs[item.room_id] || item.room_id, floor_id: item.floor_id && preview.refs[item.floor_id] || item.floor_id })));
     const proposal_hash = payloadHash(preview.document);
@@ -216,9 +235,10 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const schematic_preview = Buffer.byteLength(svg) <= 32_768 ? { floor_id: floorId, mime_type: 'image/svg+xml', svg }
       : { floor_id: floorId, tool: 'render_preview', reason: 'SVG exceeds the inline preview budget.' };
     return { base_revision: project.document.revision, proposal_hash, schematic_preview, refs: preview.refs,
-      changes: [...preview.changes, ...(completion?.changes ?? [])],
+      changes: [...preview.changes, ...(completion?.changes ?? []), ...repairs], ...(auto_repair && { auto_repairs: repairs }),
       diagnostics: [...preview.diagnostics, ...(completion?.diagnostics ?? [])], proposed: summarize(preview.document),
       requirements, verification: verifyDesign(preview.document, requirements), layout,
+      workspace_review: reviewWorkspace(preview.document, { layout }),
       preview_token: signPreview({ actor: principal.userId, input, document: project.document,
         name: project.name, fullMaterials, resolved, proposal_hash, contract: '0.3.0' }),
       ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) };
@@ -238,6 +258,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         choices.push({ label: candidate.label, applicable: true, base_revision: proposal.base_revision,
           preview_token: proposal.preview_token, proposal_hash: proposal.proposal_hash, refs: proposal.refs,
           schematic_preview: proposal.schematic_preview, requirements: proposal.requirements, verification: proposal.verification,
+          workspace_review: proposal.workspace_review,
           floors: proposal.proposed.floors.map(floor => ({ id: floor.id, rooms: floor.rooms.length, furniture: floor.furniture.length })),
           changes: proposal.changes, diagnostics: proposal.diagnostics });
       } catch (error) {
@@ -271,13 +292,60 @@ export function createServer(principal: McpPrincipal, origin: string) {
   const previewBatch = safe((input: z.output<z.ZodObject<typeof previewInput>>) => previewBatchData(input));
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
     inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
+  if (editorReviewConfig()) {
+    server.registerTool('render_editor_review', {
+      description: 'Render a saved revision or exact staged draft in the RoomSketch WebGL editor. Check the images and asset fallbacks before handoff.',
+      inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100).optional(),
+        views: z.array(z.enum(REVIEW_VIEWS)).min(1).max(3).default(['cutaway']),
+        base_revision: revisionSchema.optional(), operations: operationsSchema.optional(), auto_repair: autoRepairSchema,
+        design_brief: designBriefSchema.optional(), request_text: requestTextSchema.optional() },
+      outputSchema: toolOutputSchema, annotations: read,
+    }, async ({ project_id, floor_id, views, base_revision, operations, auto_repair, design_brief, request_text }) => {
+      try {
+        const project = await service.get(project_id);
+        if (operations && base_revision === undefined) throw new McpToolError('invalid_input', 'Draft rendering requires base_revision.');
+        if (base_revision !== undefined && project.document.revision !== base_revision)
+          throw await conflict(project_id, base_revision, project);
+        if (!operations && (auto_repair || design_brief || request_text))
+          throw new McpToolError('invalid_input', 'Supply operations to render draft changes.');
+        const resolved = operations && await resolveApprovedObjectPlacements(project_id, principal, operations);
+        const draft = resolved && stageDesignPreview(project, resolved, (await service.plan()).features.has('fullMaterials'),
+          { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) }).preview;
+        const document = draft ? draft.document : project.document;
+        const floor = floor_id ? draft?.refs[floor_id] ?? floor_id : document.projectFloorPlan.activeFloorId;
+        if (!document.projectFloorPlan.floors.some(item => item.id === floor)) throw new McpToolError('not_found', 'Floor not found.');
+        const { images, evidence } = await renderEditorReview(document, floor, views);
+        const result = toolResult({ render_kind: 'editor_webgl', revision: project.document.revision,
+          snapshot: draft ? 'draft' : 'saved', ...(draft && { proposal_hash: payloadHash(document) }), floor_id: floor, views: evidence });
+        return { ...result, content: [...result.content, ...images] };
+      } catch (error) { return toolFailure(planError(error)); }
+    });
+  }
+  server.registerTool('preview_workspace_repairs', {
+    description: 'Review all floors and preview safe door-state, configured-roof visibility, furniture-height and outdoor-surface repairs. Returns the signed receipt for apply_changes; unresolved findings remain visible.',
+    inputSchema: { project_id: projectIdSchema, floor_id: z.string().min(1).max(100).optional() },
+    outputSchema: toolOutputSchema, annotations: read,
+  }, safe(async ({ project_id, floor_id }) => {
+    const project = await service.get(project_id);
+    const review = reviewWorkspace(project.document, { floor: floor_id });
+    const repairs = new Map<string, Operation>();
+    for (const { repair } of review.findings) {
+      if (repair) repairs.set(JSON.stringify(repair), repair);
+    }
+    const operations = [...repairs.values()];
+    if (!operations.length) return { base_revision: project.document.revision, operations, workspace_review: review };
+    return { operations, ...(await previewBatchData({ project_id, operations }, floor_id, project)) };
+  }));
   const applyInput = { ...previewInput, base_revision: revisionSchema, request_id: requestIdSchema,
+    require_ready: z.boolean().optional().describe('Only save a handoff revision when the workspace has no blocking scene findings and the explicitly listed requirements are verified.'),
     preview_token: z.string().max(2048).optional(),
     rebase: z.boolean().optional().describe('Set false to require the exact preview revision.') };
-  const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text, requested_requirements }: z.output<z.ZodObject<typeof applyInput>>) => {
+  const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text,
+    requested_requirements, auto_repair, require_ready }: z.output<z.ZodObject<typeof applyInput>>) => {
       authorize(principal, 'projects:write', project_id);
       const hash = payloadHash({ tool: 'apply_changes', project_id, base_revision, operations,
-        ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) });
+        ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }),
+        ...(requested_requirements && { requested_requirements }), ...(auto_repair !== undefined && { auto_repair }), ...(require_ready && { require_ready }) });
       const receipt = await service.receipt(request_id, hash);
       if (receipt) return { ...receipt, editor_url: link(project_id), replayed: true };
       const project = await service.get(project_id);
@@ -289,7 +357,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         if (replay) return { ...replay, editor_url: link(project_id), replayed: true };
         const changes = await service.changesSince(project_id, base_revision, current);
         const overlap = rebaseOverlap(operations, changes);
-        if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || !overlap || overlap.length) {
+        if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || auto_repair || require_ready || !overlap || overlap.length) {
           const error = await conflict(project_id, base_revision, project, overlap);
           const relevant = changes.entities.find(change => operations.some(operation =>
             'id' in operation && 'floor_id' in operation && operation.id === change.id && operation.floor_id === change.floor_id));
@@ -301,19 +369,33 @@ export function createServer(principal: McpPrincipal, origin: string) {
       }
       const plan = await service.plan();
       const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
-      const { preview: changed, completion } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
-        { designBrief: design_brief, requestText: request_text });
+      const { preview: changed, completion, repairs } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
+        { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
       if (preview_token) verifyPreview(preview_token, { actor: principal.userId,
-        input: { project_id, operations, ...(design_brief && { design_brief }), ...(request_text && { request_text }), ...(requested_requirements && { requested_requirements }) },
+        input: { project_id, operations, ...(design_brief && { design_brief }), ...(request_text && { request_text }),
+          ...(requested_requirements && { requested_requirements }), ...(auto_repair !== undefined && { auto_repair }) },
         document: project.document, name: project.name, fullMaterials: plan.features.has('fullMaterials'),
         resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
       if (rebased && completion) throw await conflict(project_id, base_revision, project);
-      guardLayout(project.document, changed.document);
-      const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id, floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id })));
+      const layout = guardLayout(project.document, changed.document);
+      const requested = requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id,
+        floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id }));
+      const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested);
+      const review = reviewWorkspace(changed.document, { layout });
+      if (require_ready) {
+        const savedReference = changed.document.projectFloorPlan.referencePlan;
+        const manifest = savedReference && referencePlanSchema.parse(savedReference.manifest);
+        const unresolved = inspectRequirements(changed.document, undefined, [...(manifest?.requirements ?? []), ...(requested ?? [])]).filter(item => item.status !== 'placed');
+        if (manifest && reviewReferencePlan(changed.document, manifest).status !== 'annotation_match')
+          throw new McpToolError('workspace_not_ready', 'The saved reference annotations no longer match this geometry. Preview the complete reference build before handoff.');
+        if (review.blocking || review.analysis_truncated || unresolved.length)
+          throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
+      }
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
-        document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? [])],
+        document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? []), ...repairs],
           diagnostics: [...changed.diagnostics, ...(completion?.diagnostics ?? [])],
-          requirements, ...(rasterPreviewEnabled() && { verification: verifyDesign(changed.document, requirements) }),
+          requirements, workspace_review: review, ...(auto_repair && { auto_repairs: repairs }),
+          ...(rasterPreviewEnabled() && { verification: verifyDesign(changed.document, requirements) }),
           ...(rebased && { rebased: true, from_revision: base_revision, to_revision: current }),
           ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) } }).catch(async error => {
         if (!(error instanceof McpToolError) || error.code !== 'revision_conflict') throw error;

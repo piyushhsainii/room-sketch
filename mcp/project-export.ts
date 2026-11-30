@@ -5,9 +5,11 @@ import { deriveFlatPlan2D } from '@/components/workspace/lib/export/flatten2d';
 import { customFurnitureSize, getFurnitureFootprintFor } from '@/components/workspace/lib/furniture-constants';
 import { isCustomAsset, packRoomSketchGlb, resolveFurnitureParts, type GlbPart } from '@/components/workspace/lib/custom-furniture';
 import type { Floor } from '@/components/workspace/lib/floor-data';
+import { buildRoofFaces } from '@/components/workspace/lib/roof-geometry';
 import { getFloorContentBounds } from '@/lib/helpers';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
+import { physicalWallPanels } from '@/components/workspace/lib/physical-walls';
 import { renderRasterPreviews } from './raster-preview';
 
 export const exportFormats = ['glb', 'png', 'pdf', 'dxf', 'json'] as const;
@@ -63,6 +65,13 @@ function planPdf(floor: Floor, name: string, revision: string | null) {
 
 function sceneGlb(document: DesignDocument, floors: Floor[]) {
   const parts: GlbPart[] = [];
+  for (const face of buildRoofFaces(document.projectFloorPlan.roof, document.projectFloorPlan.floors)) {
+    if (!floors.some(floor => floor.id === face.floorId)) continue;
+    const points = face.kind === 'surface' ? [...face.points].reverse() : face.points;
+    const vertices: number[] = [];
+    for (let i = 1; i < points.length - 1; i++) for (const point of [points[0], points[i], points[i + 1]]) vertices.push(...point);
+    parts.push({ shape: 'box', vertices, position: [0, 0, 0], size: [1, 1, 1], color: face.color, metalness: 0, alpha: 1, roughness: .78 });
+  }
   const config = document.sceneConfig;
   const materials = new Map(config.rooms.map(room => [room.roomId, room]));
   const box = (position: GlbPart['position'], size: GlbPart['size'], material: string, yaw = 0) => {
@@ -78,13 +87,12 @@ function sceneGlb(document: DesignDocument, floors: Floor[]) {
       box([room.x + room.width / 2, elevation - 0.05, room.z + room.depth / 2],
         [room.width, 0.1, room.depth], style?.floorMaterial ?? config.globalFloorMaterial ?? 'plain');
     }
-    for (const wall of flat.wallPieces) {
-      if (wall.wallType === 'open') continue;
+    for (const wall of physicalWallPanels(floor.state)) {
       const dx = wall.b.x - wall.a.x, dz = wall.b.z - wall.a.z;
       const length = Math.hypot(dx, dz);
       if (length < 0.001) continue;
-      box([(wall.a.x + wall.b.x) / 2, elevation + wall.height / 2, (wall.a.z + wall.b.z) / 2],
-        [length, wall.height, wall.thickness], materials.get(wall.segmentId)?.wallMaterial ?? config.globalWallMaterial ?? 'paint',
+      box([(wall.a.x + wall.b.x) / 2, elevation + (wall.bottom + wall.top) / 2, (wall.a.z + wall.b.z) / 2],
+        [length, wall.top - wall.bottom, wall.thickness], materials.get(wall.owners[0])?.wallMaterial ?? config.globalWallMaterial ?? 'paint',
         -Math.atan2(dz, dx));
     }
     for (const item of floor.state.furniture) {

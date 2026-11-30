@@ -127,6 +127,18 @@ export function roomFinishes(document: DesignDocument, zone: Zone) {
     ceiling_color: config?.ceilingColor };
 }
 
+export function unfinishedRoomSurfaces(document: DesignDocument, zone: Zone) {
+  const config = document.sceneConfig.rooms.find(room => room.roomId === zone.id);
+  const known = (id?: string) => !!id && Object.hasOwn(MATERIAL_REGISTRY, id);
+  const floor = config?.floorMaterial ?? zone.floorMaterial ?? document.sceneConfig.globalFloorMaterial;
+  const base = config?.wallMaterial ?? zone.rect?.wallMaterial ?? zone.wallMaterial ?? document.sceneConfig.globalWallMaterial;
+  const floorMissing = floor === 'plain' || !known(floor);
+  const wallsMissing = zone.rect?.wallType === 'open' ? 0 : zone.rect
+    ? SIDES.filter(side => !known(config?.wallOverrides?.[side]?.material ?? base)).length
+    : Number(!known(base));
+  return { floorMissing, wallsMissing };
+}
+
 function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<SceneField>) {
   const fp = floor.state;
   const all: { field: SceneField; id: string; [key: string]: unknown }[] = [];
@@ -140,7 +152,8 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
     const frames = new Map(openingFrames(fp).map(frame => [frame.opening.id, frame.point]));
     for (const opening of fp.openings) {
       all.push({ field: 'openings', id: opening.id, type: opening.type, room_id: opening.roomId, wall: opening.wall,
-        ...frames.get(opening.id), width: opening.width, height: opening.height, y: opening.sillHeight, material_id: opening.material });
+        ...frames.get(opening.id), width: opening.width, height: opening.height, y: opening.sillHeight, material_id: opening.material,
+        variant: opening.variant, arch_rise: opening.archRise, entity_hash: payloadHash(opening) });
     }
   }
   if (selected.has('furniture')) for (const item of furniture(fp)) {
@@ -154,7 +167,9 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
       z: transform?.pos[2], intensity: light.intensity, color: light.color, mode: light.mode });
   }
   if (selected.has('walls')) for (const wall of fp.lineSegments) {
-    all.push({ field: 'walls', id: wall.id, type: wall.wallType ?? 'solid', thickness: wall.thickness, height: wall.height,
+    const config = document.sceneConfig.rooms.find(item => item.roomId === wall.id);
+    all.push({ field: 'walls', id: wall.id, type: wall.wallType ?? 'solid', thickness: wall.thickness, height: wall.height ?? fp.roomHeight,
+      material_id: config?.wallMaterial, exterior_material_id: config?.exteriorWallMaterial, entity_hash: payloadHash(wall),
       node_count: wall.nodeIds.length, node_ids: wall.nodeIds, closed: wall.closed,
       vertices: wall.nodeIds.map(id => fp.lineNodes.find(node => node.id === id)) });
   }
@@ -164,7 +179,11 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
       depth: size.d * item.scale, rotation: round(item.rotation * 180 / Math.PI), material_id: item.materialId });
   }
   if (selected.has('stairs')) for (const item of fp.stairs) {
-    if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z });
+    if (typeof item?.id === 'string') all.push({ field: 'stairs', id: item.id, type: item.type, x: item.x, z: item.z,
+      width: item.width, depth: item.depth, rotation: round(item.rotation * 180 / Math.PI),
+      rise: item.rise, steps: item.steps, steps_1: item.steps1, steps_2: item.steps2, material_id: item.materialId,
+      railing: item.railing, tread: item.tread, skirt: item.skirt, flight_width: item.flightWidth, landing_thickness: item.landingThickness, show_center_wall: item.showCenterWall,
+      destination_floor_id: item.toLevel, entity_hash: payloadHash(item) });
   }
   if (selected.has('wall_decor')) for (const item of fp.wallDecor) {
     all.push({ field: 'wall_decor', id: item.id, type: item.type, room_id: item.roomId, wall: item.wall, position: item.position });
@@ -351,7 +370,8 @@ function wallOverlap(item: Item, edge: Edge, thickness: number, frames: ReturnTy
   if (span < EPSILON) return false;
   const x = edge.a.x - dz / span * inset, z = edge.a.z + dx / span * inset;
   if (!furnitureIntersectsWallSegment(item.box, x, z, x + dx, z + dz, thickness)) return false;
-  const { length, intervals } = edgeIntervals(edge, frames.filter(({ opening }) =>
+  const { length, intervals } = edgeIntervals(edge, frames.filter(({ opening, rotation }) =>
+    Math.abs(Math.sin(rotation - Math.atan2(dz, dx))) < .001 &&
     item.bottom >= opening.sillHeight - EPSILON && item.top <= opening.sillHeight + opening.height + EPSILON));
   return remainingSpans(length, intervals).some(([from, to]) => furnitureIntersectsWallSegment(item.box,
     x + dx * from / length, z + dz * from / length, x + dx * to / length, z + dz * to / length, thickness));
@@ -401,11 +421,16 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       }
       if (rules.has('seat_clearance') && seats.test(item.type)) {
         const { x, z } = boxPoint(item.box, 0, item.box.hd + SEAT_CLEARANCE / 2);
-        const area = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
+        const front = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
+        const pullback = (item.type === 'chair' || item.type === 'desk_chair' || item.type === 'stool_bar') &&
+          ground.some(other => /^(dining_table|desk|work_surface|cafe_counter)$/.test(other.type) && rotRectsOverlap(front, other.box));
+        const behind = pullback ? boxPoint(item.box, 0, -item.box.hd - .3) : null;
+        const area = behind ? { ...item.box, cx: behind.x, cz: behind.z, hd: .3 } : front;
         const blocker = ground.find(other => other.id !== item.id && rotRectsOverlap(area, other.box));
         const zone = rooms.find(room => pointInPolygon(point, room.polygon));
         if (blocker || (zone && !boxCorners(area).every(corner => pointInPolygon(corner, zone.polygon)))) {
-          add('seat_clearance', 'warning', [item.id, ...(blocker ? [blocker.id] : [])], 'Leave around 0.9 m clear in front of the seat.');
+          add('seat_clearance', 'warning', [item.id, ...(blocker ? [blocker.id] : [])],
+            pullback ? 'Leave around 0.6 m behind the chair for pullback and check the surrounding walkway.' : 'Leave around 0.9 m clear in front of the seat.');
         }
       }
       if (rules.has('rug_alignment') && isRug(item.type)) {
@@ -454,15 +479,15 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     const roomLabels: { id: string; box: RotRect }[] = [];
     for (const room of rooms) {
       const dimensions = zoneBounds(room);
-      if (rules.has('walkway') && Math.min(dimensions.width, dimensions.depth) < WALKWAY) {
-        add('walkway', 'warning', [room.id], 'Widen the zone so it can accommodate a 0.8 m route.');
+      const wallInset = room.rect && (room.rect.wallType ?? 'solid') === 'solid' ? 2 * (room.rect.wallThickness ?? .15) : 0;
+      const clearWidth = Math.max(0, Math.min(dimensions.width, dimensions.depth) - wallInset);
+      if (rules.has('walkway') && clearWidth < WALKWAY) {
+        add('walkway', 'warning', [room.id], `The estimated clear width is ${round(clearWidth)} m after wall thickness. Widen the zone to allow a 0.8 m route.`);
       }
       if (rules.has('bare_surfaces')) {
-        const finishes = roomFinishes(document, room);
-        const untextured = (id: string | undefined) => !id || !Object.hasOwn(MATERIAL_REGISTRY, id) || !MATERIAL_REGISTRY[id].textureUrl;
-        const surfaces = [untextured(finishes.floor) ? 'floor' : '',
-          room.rect?.wallType === 'open' ? '' : Object.values(finishes.walls).some(untextured) ? 'walls' : ''].filter(Boolean);
-        if (surfaces.length) add('bare_surfaces', 'warning', [room.id], 'Review untextured ' + surfaces.join(' and ') + ' and apply a finish where appropriate.');
+        const { floorMissing, wallsMissing } = unfinishedRoomSurfaces(document, room);
+        const surfaces = [floorMissing ? 'floor' : '', wallsMissing ? 'walls' : ''].filter(Boolean);
+        if (surfaces.length) add('bare_surfaces', 'warning', [room.id], 'Select a finish for the ' + surfaces.join(' and ') + '.');
       }
       if (rules.has('lighting') && !roomLights(fp, room).some(light => light.intensity > 0)) {
         add('lighting', 'warning', [room.id], 'Add an active light fixture to the room zone.');

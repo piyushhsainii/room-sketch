@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roofConfigSchema } from '@/components/workspace/lib/roof-schema';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { modelPartsSchema, outdoorAnchorSchema } from './schemas';
@@ -29,7 +30,7 @@ const state = z.object({ rooms: z.array(room).max(2000), furniture: z.array(furn
   outdoorObjects: z.array(outdoor).max(10000).default([]), savedViews: opaqueArray }).passthrough();
 const schema = z.object({ revision: z.string().max(200).nullable(),
   projectFloorPlan: z.object({ floors: z.array(z.object({ id, label: z.string().max(1000), order: n,
-    elevation: n, visible: z.boolean(), state }).passthrough()).min(1).max(20), activeFloorId: id }).passthrough(),
+    elevation: n, visible: z.boolean(), state }).passthrough()).min(1).max(20), activeFloorId: id, roof: roofConfigSchema.optional() }).passthrough(),
   sceneConfig: z.object({ rooms: z.array(z.object({ roomId: id }).passthrough()).max(10000), lights: opaqueArray }).passthrough(),
 }).passthrough();
 

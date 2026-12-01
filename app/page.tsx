@@ -12,6 +12,8 @@ import McpFeature from "@/components/landing/McpFeature";
 import Pricing from "@/components/landing/Pricing";
 import ScrollReveal from "@/components/landing/ScrollReveal";
 import VideoShowcase from "@/components/landing/VideoShowcase";
+import ViewShowcase from "@/components/landing/ViewShowcase";
+import AudienceStrip from "@/components/landing/AudienceStrip";
 import "./landing.css";
 
 export default function Home() {
@@ -22,8 +24,10 @@ export default function Home() {
         <Nav />
         <Hero2 />
         <BenchStrip />
+        <AudienceStrip />
         <VideoShowcase />
         <HowItWorks />
+        <ViewShowcase />
         <Capabilities />
         <McpFeature />
         <ComparisonStrip />

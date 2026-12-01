@@ -1,158 +1,81 @@
 "use client";
 
 import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { ChevronDown, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { isWaitlistMode } from "@/lib/flags";
 
-const CLAY = {
-  surface: "var(--landing-paper)",
-  surfaceChip: "var(--landing-inset)",
-  textPrimary: "#1A1A1A",
-  textMuted: "var(--landing-muted)",
-  lightShadow: "rgba(255,255,255,0.75)",
-  darkShadow: "rgba(0,0,0,0.08)",
+const menus = {
+  Product: [
+    { title: "How it works", description: "From your first sketch to a finished space", href: "#how-it-works" },
+    { title: "Agents", description: "Build and edit with AI over MCP", href: "#mcp" },
+    { title: "Editor", description: "Your floor plan, brought to life in 3D", href: "/projects/new" },
+    { title: "Editor demo", description: "Take a look around, right here", href: "#walk-mode" },
+    { title: "Every perspective", description: "Explore six ways to see a home", href: "#views" },
+    { title: "MCP guide", description: "Connect your favourite AI assistant", href: "/docs/mcp" },
+  ],
+  "Use cases": [
+    { title: "Home design", description: "Make room for your next idea", href: "#use-cases", image: "/landing/home.webp" },
+    { title: "Commercial", description: "Plan spaces for the way you work", href: "#capabilities", image: "/landing/commercial.webp" },
+  ],
+  Company: [
+    { title: "Community", description: "See what others are creating", href: "/community" },
+    { title: "Questions & answers", description: "A little more about RoomSketch", href: "#faq" },
+    { title: "Contact", description: "We’d love to hear from you", href: "mailto:hello@roomsketch.com" },
+  ],
 };
-
-const clayRaised = (pressed = false) =>
-  pressed
-    ? `inset 3px 3px 8px ${CLAY.darkShadow}, inset -3px -3px 8px ${CLAY.lightShadow}`
-    : `-6px -6px 12px ${CLAY.lightShadow}, 6px 6px 14px ${CLAY.darkShadow}`;
-
-const LINKS = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#capabilities", label: "Capabilities" },
-  { href: "/docs/mcp", label: "MCP guide" },
-  ...(!isWaitlistMode ? [{ href: "#pricing", label: "Pricing" }] : []),
-  ...(!isWaitlistMode ? [{ href: "/community", label: "Community" }] : []),
-];
+type MenuName = keyof typeof menus;
 
 export default function Nav() {
-  const [open, setOpen] = useState(false);
-  const [ctaHovered, setCtaHovered] = useState(false);
-  const [mobileCtaHovered, setMobileCtaHovered] = useState(false);
+  const [active, setActive] = useState<MenuName | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      if (!navRef.current?.contains(event.target as Node)) { setActive(null); setMobileOpen(false); }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, []);
+
+  function close() { setActive(null); setMobileOpen(false); }
 
   return (
-    <>
-      <nav
-        className="fixed z-[200] top-4 left-4 right-4 md:left-1/2 md:right-auto md:w-max md:-translate-x-1/2 h-16 px-4 md:px-3 md:pl-6 flex items-center justify-between md:justify-start md:gap-6 lg:gap-10 rounded-full"
-        style={{
-          background: CLAY.surface,
-          border: "1px solid var(--landing-line)",
-          boxShadow: clayRaised(false),
-        }}
-      >
-        <Link href="/" className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4">
-          <RoomSketchLogo width={136} />
-        </Link>
-
-        <div className="hidden md:flex items-center gap-5 whitespace-nowrap lg:gap-7">
-          {LINKS.map((link) => (
-            <NavLink key={link.href} href={link.href}>{link.label}</NavLink>
-          ))}
-        </div>
-
-        <a
-          href="/dashboard"
-          onMouseEnter={() => setCtaHovered(true)}
-          onMouseLeave={() => setCtaHovered(false)}
-          className="hidden md:inline-flex items-center whitespace-nowrap ml-auto"
-          style={{
-            fontSize: 13, fontWeight: 500, letterSpacing: "0.02em",
-            color: '#ffffff',
-            background: '#000000',
-            borderRadius: 999, padding: "10px 22px",
-            boxShadow: ctaHovered ? clayRaised(true) : clayRaised(false),
-            transition: "box-shadow 180ms ease",
-          }}
-        >
-          Get started
-        </a>
-
-        {/* Burger toggle — mobile only */}
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          className="md:hidden relative w-10 h-10 flex items-center justify-center shrink-0 ml-2 rounded-full"
-          style={{ background: open ? CLAY.surfaceChip : "transparent", boxShadow: open ? clayRaised(true) : "none", transition: "box-shadow 180ms ease, background 180ms ease" }}
-        >
-          <span
-            className="absolute h-[2px] w-5 rounded-full transition-all duration-300"
-            style={{ background: CLAY.textPrimary, transform: open ? "rotate(45deg)" : "translateY(-6px)" }}
-          />
-          <span
-            className="absolute h-[2px] w-5 rounded-full transition-all duration-300"
-            style={{ background: CLAY.textPrimary, opacity: open ? 0 : 1 }}
-          />
-          <span
-            className="absolute h-[2px] w-5 rounded-full transition-all duration-300"
-            style={{ background: CLAY.textPrimary, transform: open ? "rotate(-45deg)" : "translateY(6px)" }}
-          />
-        </button>
-      </nav>
-
-      {/* Mobile menu panel */}
-      <div
-        className={`md:hidden fixed z-[190] left-4 right-4 top-[80px] rounded-[24px] transition-all duration-200 origin-top ${open ? "opacity-100 scale-y-100 pointer-events-auto" : "opacity-0 scale-y-95 pointer-events-none"
-          }`}
-        style={{
-          background: CLAY.surface,
-          boxShadow: clayRaised(false),
-        }}
-      >
-        <div className="flex flex-col py-3">
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={() => setOpen(false)}
-              className="px-6 py-3 transition-colors"
-              style={{ fontSize: 14, fontWeight: 400, color: CLAY.textMuted }}
-              onMouseEnter={e => (e.currentTarget.style.color = CLAY.textPrimary)}
-              onMouseLeave={e => (e.currentTarget.style.color = CLAY.textMuted)}
-            >
-              {link.label}
-            </a>
-          ))}
-          <a
-            href="#get-started"
-            onClick={() => setOpen(false)}
-            onMouseEnter={() => setMobileCtaHovered(true)}
-            onMouseLeave={() => setMobileCtaHovered(false)}
-            className="mx-4 mt-2 text-center"
-            style={{
-              fontSize: 13, fontWeight: 500, letterSpacing: "0.02em",
-              color: CLAY.textPrimary,
-              background: CLAY.surfaceChip,
-              borderRadius: 999, padding: "12px 20px",
-              boxShadow: mobileCtaHovered ? clayRaised(true) : clayRaised(false),
-              transition: "box-shadow 180ms ease",
-            }}
-          >
-            Get started
-          </a>
-        </div>
+    <nav ref={navRef} className="landing-nav" aria-label="Main navigation"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          if (active) navRef.current?.querySelector<HTMLButtonElement>(`[aria-controls="nav-${active.replaceAll(" ", "-")}"]`)?.focus();
+          else navRef.current?.querySelector<HTMLButtonElement>(".nav-mobile-toggle")?.focus();
+          close();
+        }
+      }}>
+      <Link href="/" className="nav-brand" onClick={close}><RoomSketchLogo width={136} /></Link>
+      <button className="nav-mobile-toggle" type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileOpen} aria-controls="nav-links" onClick={() => { setMobileOpen(!mobileOpen); setActive(null); }}>
+        {mobileOpen ? <X size={21} /> : <Menu size={21} />}
+      </button>
+      <div id="nav-links" className="nav-links" data-open={mobileOpen}>
+        {(Object.keys(menus) as MenuName[]).map((name) => (
+          <div className="nav-group" key={name}>
+            <button className="nav-trigger" type="button" aria-expanded={active === name} aria-controls={`nav-${name.replaceAll(" ", "-")}`} onClick={() => setActive(active === name ? null : name)}>
+              {name}<ChevronDown size={13} aria-hidden="true" />
+            </button>
+            <div id={`nav-${name.replaceAll(" ", "-")}`} className={`nav-dropdown ${name === "Use cases" ? "nav-use-cases" : ""}`} hidden={active !== name}>
+              {menus[name].map((item) => (
+                <Link className="nav-dropdown-item" href={item.href} key={item.title} onClick={close}>
+                  {"image" in item && <Image src={item.image} alt="" width={358} height={178} sizes="(max-width: 767px) 80vw, 340px" />}
+                  <span className="nav-item-copy"><strong>{item.title}</strong><span>{item.description}</span></span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+        {!isWaitlistMode && <a className="nav-pricing" href="#pricing" onClick={close}>Pricing</a>}
+        <Link className="nav-cta" href={isWaitlistMode ? "#waitlist" : "/dashboard"} onClick={close}>{isWaitlistMode ? "Join waitlist" : "Get started"}</Link>
       </div>
-    </>
-  );
-}
-
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <a
-      href={href}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        fontSize: 14, fontWeight: 400, letterSpacing: "normal",
-        color: hovered ? CLAY.textPrimary : CLAY.textMuted,
-        transition: "color 160ms ease",
-      }}
-    >
-      {children}
-    </a>
+    </nav>
   );
 }

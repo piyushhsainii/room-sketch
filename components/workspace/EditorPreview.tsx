@@ -2,29 +2,48 @@
 
 import { ACESFilmicToneMapping } from 'three';
 
-import { useRef, type ComponentProps, type Ref } from "react";
+import { Suspense, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
+import { useFrame } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
+import { WorkspaceLoading } from './WorkspaceLoading';
 import Scene3D, { type Scene3DHandle } from "./3DScene";
 import ResilientCanvas from "./ResilientCanvas";
 import { useSceneQuality } from './hooks/useSceneQuality';
+import { renderResolution } from './lib/render-resolution';
+import { SceneRenderOptimizations } from './lib/render-policy';
 
 type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal"> & {
     sceneRef: Ref<Scene3DHandle>;
 };
 
+function FirstSceneFrame({ onReady }: { onReady: () => void }) {
+    const scheduled = useRef(false);
+    const frame = useRef<number | null>(null);
+    useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current) }, []);
+    useFrame(() => {
+        if (scheduled.current) return;
+        scheduled.current = true;
+        frame.current = requestAnimationFrame(onReady);
+    });
+    return null;
+}
+
 export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
     const panelPortal = useRef<HTMLDivElement>(null);
-    const [quality] = useSceneQuality();
-    // Keep continuous rendering available while validating the demand path.
-    const demandEnabled = process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === "1" ||
-        (process.env.NODE_ENV === "development" &&
-            new URLSearchParams(globalThis.location?.search).get("render") === "demand");
-    const frameLoop = demandEnabled && !sceneProps.walkMode && !sceneProps.interactiveMode
-        ? "demand"
-        : "always";
+    const [rendered, setRendered] = useState(false);
+    const [requestedQuality] = useSceneQuality();
+    const optimize = useContext(SceneRenderOptimizations);
+    const [degraded, setDegraded] = useState(false);
+    const quality = degraded ? 'performance' : requestedQuality;
+    const onContextLoss = useCallback(() => setDegraded(true), []);
+    const loadingAssets = useProgress(state => state.active);
+    const frameLoop = sceneProps.walkMode || sceneProps.interactiveMode ? "always" : "demand";
     const height = sceneProps.activeFp.roomHeight;
+    const multipleFloors = sceneProps.viewMode !== 'single' && sceneProps.floors.filter(f => f.visible).length > 1;
     return (
         <div className="relative size-full">
             <ResilientCanvas
+                onContextLoss={onContextLoss}
                 frameloop={frameLoop}
                 shadows={quality === 'performance' ? false : 'percentage'}
                 gl={{
@@ -32,12 +51,12 @@ export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
                     toneMapping: ACESFilmicToneMapping,
                     toneMappingExposure: sceneProps.designed ? 1.04 : 0.84,
                     alpha: false,
-                    powerPreference: 'low-power',
+                    powerPreference: 'high-performance',
                     stencil: true,
                     depth: true,
-                    preserveDrawingBuffer: true
+                    preserveDrawingBuffer: false
                 }}
-                dpr={quality === 'performance' ? 1 : quality === 'high' ? [1, 2] : [1, 1.5]}
+                dpr={renderResolution(quality, optimize && multipleFloors)}
                 camera={{
                     position: [
                         height * 3,
@@ -50,8 +69,12 @@ export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
                 onWheel={e => e.stopPropagation()}
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
             >
-                <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} />
+                <Suspense fallback={null}>
+                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} />
+                    <FirstSceneFrame onReady={() => setRendered(true)} />
+                </Suspense>
             </ResilientCanvas>
+            {(!rendered || loadingAssets) && <WorkspaceLoading label={loadingAssets ? 'Loading scene assets…' : 'Preparing 3D preview…'} />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>

@@ -1,0 +1,28 @@
+/* eslint-disable react-hooks/immutability -- R3F's Three renderer is an imperative engine; these flags are renderer-owned, not React state. */
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useProgress } from '@react-three/drei'
+
+/** Camera movement does not change static shadow maps. Refresh after edits,
+ * asset loads and short door transitions; interactive editing stays dynamic. */
+export function SceneShadowCache({ revision, transforming }: { revision: unknown; transforming: RefObject<boolean> }) {
+    const { gl, invalidate } = useThree()
+    const loaded = useProgress(state => state.loaded)
+    const warmUntil = useRef(0)
+    useLayoutEffect(() => {
+        warmUntil.current = performance.now() + 1200
+        gl.shadowMap.needsUpdate = true
+        invalidate()
+    }, [revision, loaded, gl, invalidate])
+    useLayoutEffect(() => {
+        const previous = gl.shadowMap.autoUpdate
+        return () => { gl.shadowMap.autoUpdate = previous }
+    }, [gl])
+    useFrame(state => {
+        const updating = transforming.current || performance.now() < warmUntil.current
+        if (gl.shadowMap.autoUpdate && !updating) gl.shadowMap.needsUpdate = true
+        gl.shadowMap.autoUpdate = updating
+        if (updating && state.frameloop === 'demand') invalidate()
+    })
+    return null
+}

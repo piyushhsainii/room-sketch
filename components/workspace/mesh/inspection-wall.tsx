@@ -28,10 +28,10 @@ export function InspectionWall({ mode, x, z, length, height, depth, rotation = 0
 }) {
     const holo = mode === 'xray'
     const h = holo ? height : Math.min(height, 0.56)
-    return <mesh position={[x, h / 2 + 0.008, z]} rotation={[0, rotation, 0]} raycast={() => {}}>
+    return <mesh userData={{ inspectionWall: true }} position={[x, h / 2 + 0.008, z]} rotation={[0, rotation, 0]} raycast={() => {}}>
         <boxGeometry args={[length, h, depth]} />
-        <meshBasicMaterial color={holo ? '#48A6BB' : '#B0A395'} transparent={holo} opacity={holo ? 0.11 : 1}
+        <meshBasicMaterial key={mode} color={holo ? '#48A6BB' : '#B0A395'} transparent={holo} opacity={holo ? 0.11 : 1}
             depthWrite={!holo} polygonOffset polygonOffsetFactor={1} toneMapped={false} />
-        <Edges color={holo ? '#32788A' : '#726658'} transparent={holo} opacity={0.72} depthWrite={!holo} />
+        <Edges key={mode} color={holo ? '#32788A' : '#726658'} transparent={holo} opacity={0.72} depthWrite={!holo} />
     </mesh>
 }

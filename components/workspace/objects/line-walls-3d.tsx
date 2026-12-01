@@ -1,4 +1,5 @@
 import React from 'react'
+import { projectedOpenings } from '../lib/physical-walls'
 import { ClosedShape, FloorMaterial, FloorPlanState, LineNode, WallMaterial } from '../lib/constants';
 import { deriveClosedPolygons } from '@/lib/helpers';
 import * as THREE from 'three'
@@ -81,7 +82,7 @@ function LineWalls3DImpl({
     opacity = 1,
     transparent = false,
     cutoutDrawInProgress = false,
-    inspection = 'solid',
+    inspection = 'solid', xrayOpacity = 0.3,
 }: {
     fp: FloorPlanState; wallRoughness?: number; floorMaterial?: string; doorStyle?: string; closedShapes?: ClosedShape[]; wallColor?: string;
     wallMaterial?: WallMaterial;
@@ -92,7 +93,10 @@ function LineWalls3DImpl({
     transparent?: boolean
     cutoutDrawInProgress?: boolean
     inspection?: InspectionMode
+    xrayOpacity?: number
 }) {
+    const wallOpacity = inspection === 'xray' ? opacity * xrayOpacity : opacity
+    const wallTransparent = transparent || wallOpacity < 1
     const H = fp.roomHeight
     const T = 0.15
     const FACE_EPS = 0.003
@@ -154,11 +158,7 @@ function LineWalls3DImpl({
                     const mcz = (a.z + b.z) / 2
                     const angle = Math.atan2(dz, dx)
 
-                    const segOpenings = fp.openings.filter(op =>
-                        op.roomId === seg.id &&
-                        op.segmentNodeIds?.[0] === a.id &&
-                        op.segmentNodeIds?.[1] === b.id
-                    )
+                    const segOpenings = projectedOpenings(fp, a, b, op => op.roomId === seg.id)
                     const matchingShapes = shapesForSegment(
                         [a.id, b.id],
                         closedShapes ?? fp.closedShapes ?? []
@@ -214,8 +214,8 @@ function LineWalls3DImpl({
                     }
 
                     const pieceKey = `${seg.id}_${i}`
-                    if (inspection !== 'solid' && (seg.wallType ?? 'solid') === 'solid') {
-                        if (inspection === 'xray' || (shapeFacingA && shapeFacingB)) {
+                    if (inspection === 'cutaway' && (seg.wallType ?? 'solid') === 'solid') {
+                        if (shapeFacingA && shapeFacingB) {
                             panels.push(<InspectionWall key={pieceKey} mode={inspection} x={mcx} z={mcz}
                                 length={len} height={seg.height ?? H} depth={seg.thickness ?? T} rotation={-angle} />)
                         }
@@ -476,7 +476,7 @@ function LineWalls3DImpl({
                                             -angle,
                                             0,
                                         ]}
-                                        castShadow
+                                        castShadow={inspection !== 'xray'}
                                         receiveShadow
                                         userData={{ workspaceId: seg.id }} {...handlers}
                                     >
@@ -495,8 +495,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
 
                                         <WallMat
@@ -507,8 +507,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
 
                                         <WallMat
@@ -519,8 +519,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
 
                                         <WallMat
@@ -531,8 +531,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
 
                                         <WallMat
@@ -543,8 +543,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
 
                                         <WallMat
@@ -555,8 +555,8 @@ function LineWalls3DImpl({
                                             width={len}
                                             height={effH}
                                             depth={segT}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
                                     </mesh>
 
@@ -618,7 +618,7 @@ function LineWalls3DImpl({
                                                 -angle,
                                                 0,
                                             ]}
-                                            castShadow
+                                            castShadow={inspection !== 'xray'}
                                             receiveShadow
                                             userData={{ workspaceId: seg.id }} {...handlers}
                                         >
@@ -638,8 +638,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
 
                                             <WallMat
@@ -650,8 +650,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
 
                                             <WallMat
@@ -662,8 +662,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
 
                                             <WallMat
@@ -674,8 +674,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
 
                                             <WallMat
@@ -686,8 +686,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
 
                                             <WallMat
@@ -698,8 +698,8 @@ function LineWalls3DImpl({
                                                 width={segLen}
                                                 height={effH}
                                                 depth={segT}
-                                                opacity={opacity}
-                                                transparent={transparent}
+                                                opacity={wallOpacity}
+                                                transparent={wallTransparent}
                                             />
                                         </mesh>
                                         {showOutline && (
@@ -776,6 +776,7 @@ function LineWalls3DImpl({
                                                     mat={interior.mat}
                                                     color={interior.color}
                                                     roughness={wallRoughness}
+                                                    opacity={wallOpacity} transparent={wallTransparent}
                                                 />
                                             </group>
                                         )
@@ -785,17 +786,17 @@ function LineWalls3DImpl({
                                                 key={`${seg.id}_${i}_h${si}`}
                                                 position={[hx, effOpeningTop + effHeaderH / 2, hz]}
                                                 rotation={[0, -angle, 0]}
-                                                castShadow
+                                                castShadow={inspection !== 'xray'}
                                                 receiveShadow
                                                 userData={{ workspaceId: seg.id }} {...handlers}
                                             >
                                                 <boxGeometry args={[op.width, effHeaderH, segT]} />
-                                                <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
-                                                <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
-                                                <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
-                                                <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
-                                                <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
-                                                <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={opacity} transparent={transparent} />
+                                                <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                             </mesh>
                                         )
                                     }
@@ -810,17 +811,17 @@ function LineWalls3DImpl({
                                             key={`${seg.id}_${i}_s${si}`}
                                             position={[sx, openingBottom / 2, sz]}
                                             rotation={[0, -angle, 0]}
-                                            castShadow
+                                            castShadow={inspection !== 'xray'}
                                             receiveShadow
                                             userData={{ workspaceId: seg.id }} {...handlers}
                                         >
                                             <boxGeometry args={[op.width, openingBottom, segT]} />
-                                            <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
-                                            <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
-                                            <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
-                                            <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
-                                            <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
-                                            <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={opacity} transparent={transparent} />
+                                            <WallMat attach="material-0" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                         </mesh>
                                     )
                                 }
@@ -828,7 +829,7 @@ function LineWalls3DImpl({
                                 const ox = a.x + (dx / len) * opPos2
                                 const oz = a.z + (dz / len) * opPos2
 
-                                if (op.type === 'window') {
+                                if (op.type === 'window' && !op.sharedProjection) {
                                     const glazingCenterY =
                                         op.sillHeight +
                                         op.height / 2
@@ -858,7 +859,7 @@ function LineWalls3DImpl({
                                         </group>
                                     )
                                 } else if (
-                                    op.type === 'door'
+                                    op.type === 'door' && !op.sharedProjection
                                 ) {
                                     panels.push(
                                         <group key={`${seg.id}_${i}_d${si}`} userData={{ workspaceId: op.id }}>
@@ -1035,9 +1036,11 @@ function LineWalls3DImpl({
                             transparent={transparent}
                             holes={holePointArrays}
                         />
-                        <Text userData={{ workspaceIgnorePicking: true }} position={[centroidX, 0.05, centroidZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.35} color="#6B5B4E" anchorX="center" anchorY="middle" outlineWidth={0.01} outlineColor="#FFFFFF" fillOpacity={opacity}>
+                        <React.Suspense fallback={<group userData={{ reviewAsset: { asset: 'room-label-font', kind: 'loading' } }} />}>
+                        <Text font="/fonts/room-label.ttf" userData={{ workspaceIgnorePicking: true }} position={[centroidX, 0.05, centroidZ]} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.35} color="#6B5B4E" anchorX="center" anchorY="middle" outlineWidth={0.01} outlineColor="#FFFFFF" fillOpacity={opacity}>
                             {shapeLabel}
                         </Text>
+                        </React.Suspense>
                     </React.Fragment>
                 )
             })}

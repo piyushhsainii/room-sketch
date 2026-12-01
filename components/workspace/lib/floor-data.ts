@@ -16,10 +16,25 @@ export type RoofConfig = {
   type: RoofType;
   visible: boolean;
   pitch?: number;
+  floorVisibility?: Record<string, boolean>;
   overhang?: number;
   color?: string;
   material?: WallMaterial;
   parapet?: number;
+  ridgeAxis?: 'x' | 'z';
+  thickness?: number;
+  sections?: RoofSection[];
+};
+
+/** Explicit roof volumes, anchored to the top of their host storey. */
+export type RoofSection = Omit<RoofConfig, 'visible' | 'sections' | 'floorVisibility'> & {
+  id: string;
+  floorId: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  heightOffset?: number;
 };
 
 export type ProjectFloorPlan = {
@@ -29,6 +44,7 @@ export type ProjectFloorPlan = {
   showUnderlay: boolean;
   roof: RoofConfig;
   styleProfile?: DesignProfile;
+  referencePlan?: { manifest: unknown; manifestHash: string };
 };
 
 export const DEFAULT_ROOF: RoofConfig = {

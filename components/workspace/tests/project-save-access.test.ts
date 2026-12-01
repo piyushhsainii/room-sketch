@@ -12,7 +12,12 @@ const request = () => new NextRequest('https://example.test/api/projects', {
     method: 'POST', body: JSON.stringify({ name: 'Guest design', state }),
 })
 
-beforeEach(() => jest.clearAllMocks())
+const originalPaymentGate = process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED
+beforeEach(() => { jest.clearAllMocks(); process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = 'true' })
+afterAll(() => {
+    if (originalPaymentGate === undefined) delete process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED
+    else process.env.NEXT_PUBLIC_PAYMENT_GATE_ENABLED = originalPaymentGate
+})
 
 test('guest save requires authentication before any account query or insert', async () => {
     const from = jest.fn()
@@ -29,7 +34,7 @@ test.each([
     const insert = jest.fn((payload: Record<string, unknown>) => ({
         select: () => ({ single: async () => ({ data: { id: 'saved', ...payload } }) }),
     }))
-    const projectQuery = { select: () => ({ eq: async () => ({ count }) }), insert }
+    const projectQuery = { select: () => ({ eq: () => ({ or: async () => ({ count }) }) }), insert }
     ;(createServerSupabaseClient as jest.Mock).mockResolvedValue({
         auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) },
         from: (table: string) => table === 'subscriptions'

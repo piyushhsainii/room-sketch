@@ -1,3 +1,5 @@
+import type { Point } from './lib/stairs-constants'
+import { roomOpenings } from './lib/shared-openings'
 import { Line } from '@react-three/drei'
 import { RoomTrim } from './mesh/building-shell'
 import type { InspectionMode } from './mesh/inspection-wall'
@@ -21,16 +23,19 @@ type FloorGeometryProps = {
     opacity: number
     overlappingIds?: Set<string>
     shadowEligibleIds?: Set<string>
+    realLightIds?: Set<string>
     stripRealLightIds?: Set<string>
     cutoutDrawInProgress: boolean
     inspection?: InspectionMode
+    xrayOpacity?: number
     selectedId?: string | null
+    stairCeilingCutouts?: Point[][]
     outdoorGuide?: ReturnType<typeof previewOutdoorAnchor>
 }
 
 function FloorGeometryImpl({
     fp, cfg, exportRootRef,
-    opacity, overlappingIds, shadowEligibleIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', selectedId, outdoorGuide
+    opacity, overlappingIds, shadowEligibleIds, realLightIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, selectedId, outdoorGuide, stairCeilingCutouts
 }: FloorGeometryProps) {
     const transparent = opacity < 1
     const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
@@ -44,15 +49,15 @@ function FloorGeometryImpl({
                     const roomCutouts = (fp.closedShapes ?? [])
                         .filter(sh => sh.cutout?.enabled)
                         .map(sh => sh.nodeIds.map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as { x: number; z: number }[])
-                        .filter(poly => poly.some(p => p.x >= room.x && p.x <= room.x + room.width && p.z >= room.z && p.z <= room.z + room.depth))
+                        .filter(poly => poly.length >= 3)
 
-                    const openings = fp.openings.filter(o => o.roomId === room.id)
+                    const openings = roomOpenings(room, fp.rooms, fp.openings, fp)
                     return (
                         <group key={room.id}>
                         <Room3D
                             room={room}
                             openings={openings}
-                            inspection={inspection}
+                            inspection={inspection} xrayOpacity={xrayOpacity}
                             neighbors={fp.rooms}
                             roomHeight={fp.roomHeight}
                             wallColor={roomCfg?.wallColor ?? '#FFFFFF'}
@@ -69,26 +74,27 @@ function FloorGeometryImpl({
                             cutouts={roomCutouts}
                         />
                         {inspection === 'solid' && <RoomTrim room={room} height={fp.roomHeight} openings={openings}
-                            baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms} />}
+                            baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms} ceilingCutouts={stairCeilingCutouts} />}
                         </group>
                     )
                 })}
                 <LightsLayer
                     fp={fp}
                     shadowEligibleIds={shadowEligibleIds}
+                    realLightIds={realLightIds}
                     stripRealLightIds={stripRealLightIds}
                     opacity={opacity}
                     transparent={transparent}
                 />
-                {positionedOutdoorObjects(fp).map(o => (
+                {positionedOutdoorObjects(fp).map((o, index) => (
                     <group key={o.id} userData={{ workspaceId: o.id }}>
                         <OutdoorObjectMesh obj={o} opacity={opacity} transparent={transparent}
-                            elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} />
+                            elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} stackIndex={index} />
                     </group>
                 ))}
                 <LineWalls3D
                     fp={fp}
-                    inspection={inspection}
+                    inspection={inspection} xrayOpacity={xrayOpacity}
                     wallRoughness={cfg.wallRoughness}
                     wallColor="#FFFFFF"
                     wallMaterial={cfg.globalWallMaterial ?? 'paint'}

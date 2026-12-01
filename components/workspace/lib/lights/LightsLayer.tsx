@@ -13,6 +13,7 @@ type LightsLayerProps = {
     opacity: number
     transparent: boolean
     shadowEligibleIds?: Set<string>
+    realLightIds?: Set<string>
     stripRealLightIds?: Set<string>
 }
 
@@ -22,6 +23,7 @@ export function LightsLayer({
     transparent,
     shadowEligibleIds: sceneShadowIds,
     stripRealLightIds,
+    realLightIds,
 }: LightsLayerProps) {
     const shadowEligibleIds = useMemo(
         () => sceneShadowIds ?? resolveShadowEligibleLightIds(fp),
@@ -50,6 +52,7 @@ export function LightsLayer({
                     <StringLightsMesh
                         light={light}
                         fp={fp}
+                        realLight={realLightIds?.has(light.id) ?? true}
                     />
                 </group>
             ))}
@@ -63,6 +66,7 @@ export function LightsLayer({
                     <group key={light.id} userData={{ workspaceId: light.id }}>
                         <LightFixtureMesh
                             light={light}
+                            realLight={realLightIds?.has(light.id) ?? true}
                             position={t.pos}
                             rotation={t.rot}
                             opacity={opacity}

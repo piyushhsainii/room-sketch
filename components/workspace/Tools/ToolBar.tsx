@@ -1,21 +1,11 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { EditorTool, ToolGroup } from "../lib/constants"
 import { OUTDOOR_OBJECT_TYPES } from '../lib/outdoor-constants'
 import { GroupButton } from "./GroupComponent"
 
-const CLAY = {
-    canvas: "#E5E5E5",
-    surface: "#EAEAEA",
-    surfaceChip: "#F5F5F5",
-    textPrimary: "#1A1A1A",
-    textMuted: "#5A5A5A",
-    textPlaceholder: "#999999",
-    lightShadow: "rgba(255,255,255,0.75)",
-    darkShadow: "rgba(0,0,0,0.14)",
-    font: "var(--font-clay, 'General Sans'), system-ui, -apple-system, sans-serif",
-}
+import { editorMenuTheme as CLAY } from '@/components/ui/editor-menu-theme'
 
 export function Toolbar({
     tool,
@@ -31,38 +21,13 @@ export function Toolbar({
     toolGroups: ToolGroup[]
 }) {
     const [lastUsed, setLastUsed] = useState<Record<string, EditorTool>>({})
-    const containerRef = useRef<HTMLDivElement>(null)
-    const buttonRefs = useRef<Record<string, HTMLDivElement | null>>({})
-    const [indicatorStyle, setIndicatorStyle] = useState<{ top: number; left: number; size: number } | null>(null)
-
-    const activeGroup = toolGroups.find(g => g.leaves.some(l => l.id === tool))
-
     const handleSelect = (groupId: string, leafId: EditorTool) => {
         setLastUsed(prev => ({ ...prev, [groupId]: leafId }))
         setTool(leafId)
     }
 
-    const setButtonNode = (groupId: string) => (el: HTMLDivElement | null) => {
-        buttonRefs.current[groupId] = el
-        registerAnchor?.(groupId, el)
-    }
-
-    useLayoutEffect(() => {
-        if (!activeGroup || !containerRef.current) { setIndicatorStyle(null); return }
-        const btnEl = buttonRefs.current[activeGroup.id]
-        if (!btnEl) return
-        const containerRect = containerRef.current.getBoundingClientRect()
-        const btnRect = btnEl.getBoundingClientRect()
-        setIndicatorStyle({
-            top: btnRect.top - containerRect.top,
-            left: btnRect.left - containerRect.left,
-            size: btnRect.width, // buttons are square (48px)
-        })
-    }, [tool, activeGroup, orientation])
-
     return (
         <div
-            ref={containerRef}
             className="ra-toolbar"
             style={{
                 position: 'relative',
@@ -70,14 +35,12 @@ export function Toolbar({
                 flexDirection: orientation === 'vertical' ? 'column' : 'row',
                 gap: 4,
                 padding: 6,
-                borderRadius: 20,
-                background: CLAY.surface,
-                boxShadow: `-6px -6px 12px ${CLAY.lightShadow}, 6px 6px 14px ${CLAY.darkShadow}`,
+                width: orientation === 'vertical' ? 64 : undefined, minHeight: 0, flexShrink: 1,
+                borderRadius: 0,
+                background: 'transparent',
+                boxShadow: 'none',
                 fontFamily: CLAY.font,
-                // Scroll when the tool list is taller than the viewport, but
-                // never show a visible scrollbar track/thumb — the clay
-                // panel should read as a fixed physical object, not a
-                // scrollable list.
+                // Keep scrolling inside the rail without clipping an outer shadow.
                 maxHeight: orientation === 'vertical' ? 'calc(100vh - 140px)' : undefined,
                 maxWidth: orientation === 'horizontal' ? 'calc(100vw - 140px)' : undefined,
                 overflowY: orientation === 'vertical' ? 'auto' : 'visible',
@@ -86,44 +49,8 @@ export function Toolbar({
                 msOverflowStyle: 'none', // old Edge/IE
             }}
         >
-            {/* Hide the scrollbar in WebKit browsers (Chrome/Safari) and make
-                every icon read as crisp, high-contrast, "popping out" clay —
-                dark stroke + a soft drop shadow instead of whatever faint
-                color the icon library defaults to. */}
-            <style>{`
-                .ra-toolbar::-webkit-scrollbar { display: none; }
-                .ra-toolbar svg {
-                    stroke: ${CLAY.textPrimary} !important;
-                    filter: drop-shadow(0 1px 0.5px rgba(255,255,255,0.6));
-                }
-                .ra-toolbar svg[fill]:not([fill="none"]) {
-                    fill: ${CLAY.textPrimary} !important;
-                }
-            `}</style>
-
-            {/* Sliding active-tool indicator — recessed clay "pressed" square
-                instead of an indigo-outlined highlight */}
-            {indicatorStyle && (
-                <div
-                    style={{
-                        position: 'absolute',
-                        top: indicatorStyle.top,
-                        left: indicatorStyle.left,
-                        width: indicatorStyle.size,
-                        height: indicatorStyle.size,
-                        borderRadius: 14,
-                        background: CLAY.surface,
-                        border: 'none',
-                        boxShadow: `inset 3px 3px 8px ${CLAY.darkShadow}, inset -3px -3px 8px ${CLAY.lightShadow}`,
-                        transition: 'top 220ms cubic-bezier(0.34,1.56,0.64,1), left 220ms cubic-bezier(0.34,1.56,0.64,1)',
-                        pointerEvents: 'none',
-                        zIndex: 0,
-                    }}
-                />
-            )}
-
             {toolGroups.map(group => (
-                <div key={group.id} style={{ position: 'relative', zIndex: 1 }} ref={setButtonNode(group.id)}>
+                <div key={group.id} style={{ position: 'relative', zIndex: 1 }} ref={el => registerAnchor?.(group.id, el)}>
                     <GroupButton
                         group={group}
                         activeTool={tool}

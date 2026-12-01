@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { useEffect, useMemo } from 'react'
+import { PreviewGlassMaterial } from '../PreviewGlassMaterial'
 import { RailingStyle } from '../lib/stairs-constants'
 
 export interface RailingStyleConfig {
@@ -40,69 +42,83 @@ export function Railing3D({
     const dy = to[1] - from[1]
     const dz = to[2] - from[2]
     const horizLen = Math.hypot(dx, dz)
-    const railLen = Math.hypot(horizLen, dy)
-    if (railLen < 0.01) return null
+    const railHeight = height ?? 0.9
+    const slope = horizLen < 0.01 ? 0 : dy / horizLen
+    const panel = useMemo(() => {
+        if (horizLen < 0.01 || (style !== 'solid-panel' && style !== 'glass')) return null
+        const glass = style === 'glass'
+        return new THREE.BoxGeometry(glass ? 0.012 : 0.03, railHeight * (glass ? 0.88 : 0.92), horizLen * 0.98)
+            .applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, slope))
+    }, [horizLen, railHeight, slope, style])
+    useEffect(() => () => panel?.dispose(), [panel])
+    if (horizLen < 0.01) return null
 
     const yaw = Math.atan2(dx, dz)
     const pitch = -Math.atan2(dy, horizLen)
-    const postLocalZ = horizLen / 2
-    const postLocalY = dy / 2
-
-    // FIX: removed the hardcoded Math.min(0.9, ...) cap — it silently
-    // ignored any Height (m) value above 0.9 typed in the panel.
-    const railHeight = height ?? 0.9
-    const postThickness = railingWidth * 0.8
+    const railLen = Math.hypot(horizLen, dy)
     const railThickness = railingWidth
     const mid: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2]
 
+    // Tilt the rails along the flight and keep their height offsets vertical.
+    // Pitching the whole assembly moves its endpoints past the landing.
     const infill: React.ReactNode[] = []
-    if (style === 'solid-panel') {
+    if (style === 'solid-panel' && panel) {
         infill.push(
-            <mesh key="panel" position={[0, railHeight / 2, 0]} castShadow>
-                <boxGeometry args={[0.03, railHeight * 0.92, railLen * 0.98]} />
+            <mesh key="panel" geometry={panel} position={[0, railHeight / 2, 0]} castShadow>
                 <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.1} />
             </mesh>
         )
-    } else if (style === 'glass') {
+    } else if (style === 'glass' && panel) {
         infill.push(
-            <mesh key="glass" position={[0, railHeight / 2, 0]} castShadow>
-                <boxGeometry args={[0.012, railHeight * 0.88, railLen * 0.98]} />
-                <meshPhysicalMaterial color={color} roughness={0.05} metalness={0} transmission={0.85} transparent opacity={0.35} />
+            <mesh key="glass" geometry={panel} position={[0, railHeight / 2, 0]} castShadow>
+                <PreviewGlassMaterial color={color} roughness={0.05} metalness={0} transmission={0.85} transparent opacity={0.35} />
             </mesh>
         )
     } else if (style === 'criss-cross') {
         const segLen = Math.max(postSpacing, 0.15)
         const count = Math.max(2, Math.round(railLen / segLen))
         for (let i = 0; i < count; i++) {
-            const z0 = -railLen / 2 + i * (railLen / count)
-            const z1 = z0 + railLen / count
-            const mid = (z0 + z1) / 2
-            const dz = z1 - z0
-            const diagLen = Math.hypot(dz, railHeight)
-            const diagAngle = Math.atan2(railHeight, dz)
+            const run = horizLen / count
+            const z = -horizLen / 2 + (i + 0.5) * run
+            const y = slope * z + railHeight / 2
+            const up = slope * run + railHeight
+            const down = slope * run - railHeight
             infill.push(
-                <mesh key={`x1_${i}`} position={[0, railHeight / 2, mid]} rotation={[diagAngle, 0, 0]} castShadow>
-                    <boxGeometry args={[0.016, 0.016, diagLen]} />
+                <mesh key={`x1_${i}`} position={[0, y, z]} rotation={[-Math.atan2(up, run), 0, 0]} castShadow>
+                    <boxGeometry args={[0.016, 0.016, Math.hypot(run, up)]} />
                     <meshStandardMaterial color={color} roughness={0.4} metalness={0.5} />
                 </mesh>
             )
             infill.push(
-                <mesh key={`x2_${i}`} position={[0, railHeight / 2, mid]} rotation={[-diagAngle, 0, 0]} castShadow>
-                    <boxGeometry args={[0.016, 0.016, diagLen]} />
+                <mesh key={`x2_${i}`} position={[0, y, z]} rotation={[-Math.atan2(down, run), 0, 0]} castShadow>
+                    <boxGeometry args={[0.016, 0.016, Math.hypot(run, down)]} />
                     <meshStandardMaterial color={color} roughness={0.4} metalness={0.5} />
                 </mesh>
             )
         }
+    } else if (style === 'cable') {
+        const count = Math.max(1, Math.ceil(horizLen / Math.max(postSpacing, .05)))
+        for (let i = 0; i <= count; i++) {
+            const z = (i / count - .5) * horizLen
+            infill.push(<mesh key={`post_${i}`} position={[0, slope * z + railHeight / 2, z]} castShadow>
+                <boxGeometry args={[railThickness, railHeight, railThickness]} />
+                <meshStandardMaterial color={color} roughness={wallRoughness} metalness={.6} />
+            </mesh>)
+        }
+        for (let i = 1; i <= 5; i++) infill.push(<mesh key={`cable_${i}`} position={[0, railHeight * i / 6, 0]} rotation={[pitch, 0, 0]}>
+            <boxGeometry args={[.008, .008, railLen]} />
+            <meshStandardMaterial color={color} roughness={.35} metalness={.8} />
+        </mesh>)
     } else {
-        const spacing = style === 'cable' ? Math.max(postSpacing, 0.08) : postSpacing
+        const spacing = postSpacing
         const count = Math.max(2, Math.round(railLen / spacing))
         for (let i = 0; i <= count; i++) {
             const t = i / count
-            const localZ = -railLen / 2 + t * railLen
+            const localZ = (t - 0.5) * horizLen
             infill.push(
-                <mesh key={`inf_${i}`} position={[0, railHeight / 2, localZ]} castShadow>
-                    <boxGeometry args={[0.02, railHeight, style === 'cable' ? railThickness * 0.4 : 0.02]} />
-                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={style === 'cable' ? 0.6 : 0.2} />
+                <mesh key={`inf_${i}`} position={[0, slope * localZ + railHeight / 2, localZ]} castShadow>
+                    <boxGeometry args={[0.02, railHeight, 0.02]} />
+                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
                 </mesh>
             )
         }
@@ -110,18 +126,15 @@ export function Railing3D({
 
     return (
         <group position={mid} rotation={[0, yaw, 0]}>
-            <group rotation={[pitch, 0, 0]}>
-                <mesh position={[0, railHeight, 0]} castShadow>
-                    <boxGeometry args={[railThickness, railThickness, railLen]} />
-                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
-                </mesh>
-                <mesh position={[0, 0.04, 0]} castShadow>
-                    <boxGeometry args={[railThickness, 0.03, railLen]} />
-                    <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
-                </mesh>
-                {infill}
-            </group>
-
+            <mesh position={[0, railHeight, 0]} rotation={[pitch, 0, 0]} castShadow>
+                <boxGeometry args={[railThickness, railThickness, railLen]} />
+                <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.04, 0]} rotation={[pitch, 0, 0]} castShadow>
+                <boxGeometry args={[railThickness, 0.03, railLen]} />
+                <meshStandardMaterial color={color} roughness={wallRoughness} metalness={0.2} />
+            </mesh>
+            {infill}
         </group>
     )
 }

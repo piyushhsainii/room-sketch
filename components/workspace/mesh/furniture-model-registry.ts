@@ -18,6 +18,7 @@ export interface FurnitureModelDef {
   textureRepeatOverride?: number;
   defaultTargetWidth?: number;
   defaultTargetDepth?: number;
+  defaultTargetHeight?: number;
 }
 
 export function getPreviewUrl(type: string): string | undefined {
@@ -26,6 +27,7 @@ export function getPreviewUrl(type: string): string | undefined {
 
 const P = (name: string) => `/previews/${name}.png`;
 const M = (name: string) => `/models/${name}.glb`;
+export const LOUNGE_SEAT_HEIGHT = .85;
 
 export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
   // ─── Seating (verified: sofa) ───
@@ -36,6 +38,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     textureRepeatOverride: 1,
     defaultTargetWidth: 2.0,
     defaultTargetDepth: 0.9,
+    defaultTargetHeight: LOUNGE_SEAT_HEIGHT,
     previewUrl: P("loungeDesignSofa"),
   },
   sofa_l: {
@@ -44,6 +47,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     materialSlots: [], // TODO verify
     defaultTargetWidth: 2.6,
     defaultTargetDepth: 1.6,
+    defaultTargetHeight: LOUNGE_SEAT_HEIGHT,
     previewUrl: P("loungeDesignSofaCorner"),
   },
   single_sofa: {
@@ -52,6 +56,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     materialSlots: [],
     defaultTargetWidth: 0.9,
     defaultTargetDepth: 0.9,
+    defaultTargetHeight: LOUNGE_SEAT_HEIGHT,
     previewUrl: P("loungeChair"),
   },
   chair: {

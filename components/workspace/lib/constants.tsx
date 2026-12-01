@@ -165,6 +165,13 @@ export const MATERIAL_REGISTRY: Record<string, MaterialDef> = {
     'marble-veined-tight': { color: '#E8E4DC', roughness: 0.1, metalness: 0.06, repeatScale: 3, category: 'marble-stone', domains: ['wall'], textureUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Roughness.jpg' },
     'marble-veined-panel': { color: '#E8E4DC', roughness: 0.1, metalness: 0.06, repeatScale: 0.4, category: 'marble-stone', domains: ['wall'], textureUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Roughness.jpg' },
     // NEW: Added missing folders found in file system
+    'stone-weathered-masonry': {
+        label: 'Weathered Stone Masonry', color: '#A39B8D', roughness: .94, metalness: 0, repeatScale: .5,
+        category: 'marble-stone', domains: ['wall'],
+        textureUrl: '/textures/stone/Bricks100_1K-JPG_Color.jpg',
+        normalMapUrl: '/textures/stone/Bricks100_1K-JPG_NormalGL.jpg',
+        roughnessMapUrl: '/textures/stone/Bricks100_1K-JPG_Roughness.jpg',
+    },
     'marble-014': { color: '#D4CFC7', roughness: 0.1, metalness: 0.05, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'wall', 'door'], textureUrl: '/textures/marble/Marble014_1K-JPG/Marble014_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Marble014_1K-JPG/Marble014_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Marble014_1K-JPG/Marble014_1K-JPG_Roughness.jpg' },
     'marble-onyx-015': { color: '#2A302E', roughness: 0.06, metalness: 0.12, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'wall', 'door'], textureUrl: '/textures/marble/Onyx015_1K-JPG/Onyx015_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Onyx015_1K-JPG/Onyx015_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Onyx015_1K-JPG/Onyx015_1K-JPG_Roughness.jpg' },
     'marble-travertine-010': { color: '#CDBFA6', roughness: 0.38, metalness: 0.02, repeatScale: 3, category: 'marble-stone', domains: ['floor', 'stairs', 'door', 'wall'], textureUrl: '/textures/marble/Travertine010_1K-JPG/Travertine010_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Travertine010_1K-JPG/Travertine010_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Travertine010_1K-JPG/Travertine010_1K-JPG_Roughness.jpg' },
@@ -328,6 +335,7 @@ export function getMaterialsByCategory(domain: MaterialDomain): Record<MaterialC
 
 
 export interface EditorOpening {
+    archRise?: number;
     id: string
     roomId: string
     wall: 'north' | 'south' | 'east' | 'west'

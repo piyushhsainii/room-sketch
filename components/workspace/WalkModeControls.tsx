@@ -53,7 +53,7 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
     const spawn = useMemo(() => walkSpawn(fp), [fp])
     const keys = useRef(new Set<string>())
     const foot = useRef(0)
-    const surfaceCache = useRef<THREE.Object3D[] | null>(null)
+    const surfaceCache = useRef<{ object: THREE.Object3D; bounds: THREE.Box3 }[] | null>(null)
     const scratch = useMemo(() => ({
         direction: new THREE.Vector3(),
         forward: new THREE.Vector3(),
@@ -63,6 +63,7 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
         origin: new THREE.Vector3(),
         ray: new THREE.Raycaster(undefined, undefined, 0, 0.95),
         hits: [] as THREE.Intersection[],
+        candidates: [] as THREE.Object3D[],
         look: new THREE.Euler(0, 0, 0, "YXZ"),
     }), [])
 
@@ -189,11 +190,14 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
 
     useFrame((_, delta) => {
         if (!keys.current.size) return
-        const { direction, forward, right, up, down, origin, ray, hits } = scratch
+        const { direction, forward, right, up, down, origin, ray, hits, candidates } = scratch
         if (!surfaceCache.current) {
-            const surfaces: THREE.Object3D[] = []
-            scene.traverseVisible(object => { if (object.userData.walkSurface) surfaces.push(object) })
-            surfaceCache.current = surfaces.length ? surfaces : null
+            const surfaces: { object: THREE.Object3D; bounds: THREE.Box3 }[] = []
+            scene.updateMatrixWorld(true)
+            scene.traverseVisible(object => {
+                if (object.userData.walkSurface) surfaces.push({ object, bounds: new THREE.Box3().setFromObject(object) })
+            })
+            surfaceCache.current = surfaces
         }
         const pressed = keys.current
         camera.getWorldDirection(forward)
@@ -212,7 +216,12 @@ export function WalkModeControls({ fp, surfacesKey, pose, onExit, speed = 3.5 }:
             origin.set(camera.position.x, foot.current + STEP_UP, camera.position.z)
             ray.set(origin, down)
             hits.length = 0
-            ray.intersectObjects(surfaceCache.current, false, hits)
+            candidates.length = 0
+            for (const { object, bounds } of surfaceCache.current) {
+                if (origin.x >= bounds.min.x && origin.x <= bounds.max.x &&
+                    origin.z >= bounds.min.z && origin.z <= bounds.max.z) candidates.push(object)
+            }
+            ray.intersectObjects(candidates, false, hits)
             if (hits.length) foot.current = hits[0].point.y
         }
         camera.position.y = THREE.MathUtils.damp(camera.position.y, foot.current + EYE_HEIGHT, 16, delta)

@@ -13,12 +13,12 @@
 //   3. Every wall piece gets a thickness label (in cm) in addition to
 //      the existing length label. Non-default height keeps its existing
 //      "H: x.xxm" tag.
-//   4. Bottom-right watermark: app monogram + name. Swap-in point for a
-//      real logo image is marked below (`WATERMARK_LOGO_HREF`).
+//   4. Bottom-right RoomSketch watermark.
 //
 // Still reads from the single shared `deriveFlatPlan2D()` (Step 6), so
 // this stays in sync with draw2D and the DXF exporter automatically.
 
+import { ROOMSKETCH_LOGO_DATA_URL } from "./roomsketch-logo-data";
 import { ExportProgress, triggerDownload } from "./exportgltfobj";
 import {
   deriveFlatPlan2D,
@@ -29,13 +29,6 @@ import { FloorPlanState } from "@/components/workspace/lib/constants";
 
 const PX_PER_M = 60; // export-time scale; independent of the live canvas's zoom/pan
 const MARGIN = 40; // extra canvas padding so the watermark never overlaps geometry
-
-// ── Watermark config ──────────────────────────────────────────────────
-// If/when you have a real logo file, base64-encode it and set this to
-// `data:image/png;base64,...` (or `.svg+xml`) — buildWatermark() will
-// switch to an <image> tag automatically instead of the monogram.
-const WATERMARK_LOGO_HREF: string | null = null;
-const WATERMARK_APP_NAME = "FloorPlan Studio"; // TODO: replace with actual app name
 
 export function wallDashArray(
   wallType: FlatWallSegmentPiece["wallType"],
@@ -291,45 +284,12 @@ function buildLegend(canvasHeight: number): string {
 }
 
 function buildWatermark(canvasWidth: number, canvasHeight: number): string {
+  const width = 102;
+  const height = 24;
   const padding = 12;
-  const boxW = 150;
-  const boxH = 28;
-  const x = canvasWidth - boxW - padding;
-  const y = canvasHeight - boxH - padding;
-
-  const parts: string[] = [];
-  parts.push(`<g opacity="0.55">`);
-
-  if (WATERMARK_LOGO_HREF) {
-    // Real logo image path — swap WATERMARK_LOGO_HREF above to activate.
-    parts.push(
-      `<image x="${x}" y="${y}" width="20" height="20" href="${WATERMARK_LOGO_HREF}" />`,
-    );
-    parts.push(
-      `<text x="${x + 26}" y="${y + 14}" font-size="12" font-weight="600" fill="#334155">${escapeXml(
-        WATERMARK_APP_NAME,
-      )}</text>`,
-    );
-  } else {
-    // Monogram fallback: circle + first letter, until a real logo is supplied.
-    const initial = WATERMARK_APP_NAME.trim().charAt(0).toUpperCase();
-    parts.push(
-      `<circle cx="${x + 10}" cy="${y + 10}" r="10" fill="#1E293B" />`,
-    );
-    parts.push(
-      `<text x="${x + 10}" y="${y + 14}" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">${escapeXml(
-        initial,
-      )}</text>`,
-    );
-    parts.push(
-      `<text x="${x + 26}" y="${y + 14}" font-size="12" font-weight="600" fill="#334155">${escapeXml(
-        WATERMARK_APP_NAME,
-      )}</text>`,
-    );
-  }
-
-  parts.push(`</g>`);
-  return parts.join("\n");
+  const x = canvasWidth - width - padding;
+  const y = canvasHeight - height - padding;
+  return `<image x="${x}" y="${y}" width="${width}" height="${height}" href="${ROOMSKETCH_LOGO_DATA_URL}" opacity="0.7" aria-label="RoomSketch" />`;
 }
 
 function escapeXml(s: string): string {

@@ -134,7 +134,7 @@ export function stairCutoutFootprint(s: PlacedStairs): Point[] {
   const cos = Math.cos(s.rotation),
     sin = Math.sin(s.rotation);
   return corners.map((p) => ({
-    x: cx + p.x * cos - p.z * sin,
-    z: cz + p.x * sin + p.z * cos,
+    x: cx + p.x * cos + p.z * sin,
+    z: cz - p.x * sin + p.z * cos,
   }));
 }

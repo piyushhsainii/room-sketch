@@ -4,6 +4,7 @@ import { EditorOpening } from '../lib/constants';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AluminumMat, GlassConfig, PanoramaGlassFace } from './doors/door-glass';
+import { PreviewGlassMaterial } from '../PreviewGlassMaterial';
 
 export const T = 0.045
 
@@ -136,7 +137,7 @@ function GlassGrid({ width, height, cols = 3, rows = 5, bottomRail = 0.12, itemO
             {[1, -1].map(z => (
                 <mesh key={`pane${z}`} position={[0, glassCenterY, z * (T / 2 + 0.001)]}>
                     <boxGeometry args={[glassW, glassH, 0.006]} />
-                    <meshPhysicalMaterial color="#dfeaf0" transparent opacity={0.3 * itemOpacity} roughness={0.04} transmission={0.65} />
+                    <PreviewGlassMaterial color="#dfeaf0" transparent opacity={0.3 * itemOpacity} roughness={0.04} transmission={0.65} />
                 </mesh>
             ))}
             {[1, -1].map(zSide => {
@@ -306,7 +307,7 @@ function SlidingSideJambs({ width, height, basePos, angle, itemOpacity, itemTran
 }) {
     const jambW = 0.05
     const jambD = T + 0.02
-    const floorPos: [number, number, number] = [basePos[0], 0, basePos[2]]
+    const floorPos: [number, number, number] = [basePos[0], basePos[1] - height / 2, basePos[2]]
     return (
         <group position={floorPos} rotation={[0, -angle, 0]}>
             <mesh position={[-width / 2 - jambW / 2, height / 2, 0]} castShadow>
@@ -485,11 +486,11 @@ export function DoorVariant3D({
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
 
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.025, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.025, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.05, 0.09]} />
                             <AluminumMat itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                         </mesh>
-                        <mesh position={[0, 0.015, 0]}>
+                        <mesh position={[0, -op.height / 2 + 0.015, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.03, 0.09]} />
                             <AluminumMat itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                         </mesh>
@@ -513,7 +514,7 @@ export function DoorVariant3D({
                         }
 
                         const slideDir = i === 0 ? -1 : 1
-                        const openOffset = centerOffset + slideDir * panelW * 0.92
+                        const openOffset = slideDir * panelW * 0.92
                         return (
                             <SlidingLeaf key={`slide${i}`} basePos={basePos} dirX={dirX} dirZ={dirZ} angle={angle}
                                 centerOffset={centerOffset} panelWidth={panelW} openOffset={openOffset}
@@ -595,25 +596,21 @@ export function DoorVariant3D({
                 </group>
             )
         }
+        case 'door-sliding':
         case 'door-pocket': {
-            const slideFrac = variant === 'door-pocket' ? 0.88 : 0.5
-            const offset = op.width * slideFrac
-            const visibleWidth = variant === 'door-pocket' ? op.width * (1 - slideFrac) + 0.06 : op.width
-            const pos: [number, number, number] = [
-                basePos[0] + dirX * offset,
-                basePos[1],
-                basePos[2] + dirZ * offset,
-            ]
+            const visibleWidth = op.width
             return (
                 <group>
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.03, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.03, 0]}>
                             <boxGeometry args={[op.width + 0.1, 0.04, 0.08]} />
                             {m('#9a9a94', { metalness: 0.55, roughness: 0.4 }, itemOpacity, itemTransparent)}
                         </mesh>
                     </group>
-                    <group position={pos} rotation={[0, -angle, 0]}>
+                    <SlidingLeaf basePos={basePos} dirX={dirX} dirZ={dirZ} angle={angle}
+                        centerOffset={0} panelWidth={op.width} openOffset={op.width * .94}
+                        isOpen={isOpen} interactive={interactive} onToggleOpen={onToggleOpen ? () => onToggleOpen(op.id) : undefined}>
                         <mesh castShadow>
                             <boxGeometry args={[visibleWidth, op.height, T]} />
                             <DoorMat style={resolvedStyle} />
@@ -628,7 +625,7 @@ export function DoorVariant3D({
                             <boxGeometry args={[0.02, 0.16, 0.012]} />
                             {m('#B9B9B4', { metalness: 0.6, roughness: 0.3 }, itemOpacity, itemTransparent)}
                         </mesh>
-                    </group>
+                    </SlidingLeaf>
                 </group>
             )
         }
@@ -638,7 +635,7 @@ export function DoorVariant3D({
                 <group>
                     <SlidingSideJambs width={op.width} height={op.height} basePos={basePos} angle={angle} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     <group position={basePos} rotation={[0, -angle, 0]}>
-                        <mesh position={[0, op.height + 0.03, 0]}>
+                        <mesh position={[0, op.height / 2 + 0.03, 0]}>
                             <boxGeometry args={[op.width + 0.14, 0.04, 0.1]} />
                             {m('#9a9a94', { metalness: 0.55, roughness: 0.4 }, itemOpacity, itemTransparent)}
                         </mesh>
@@ -891,7 +888,8 @@ function AnimatedGarageDoor({
     const groupRef = useRef<THREE.Group>(null)
     const frac = useRef(0)
     const slats = 5
-    const slatH = Math.min(0.5, height * 0.4) / slats
+    const slatH = height / slats
+    const top = basePos[1] + height / 2
 
     useFrame(({ frameloop, invalidate }, delta) => {
         const target = isOpen ? 1 : 0
@@ -900,27 +898,27 @@ function AnimatedGarageDoor({
         if (frameloop === "demand" && Math.abs(diff) >= 0.001) invalidate()
         frac.current = Math.abs(diff) < 0.001 ? target : frac.current + diff * Math.min(1, delta * speed)
         if (groupRef.current) {
-            groupRef.current.position.y = frac.current * height * 0.92
+            groupRef.current.scale.y = 1 - frac.current * .97
         }
     })
 
     return (
         <group
             ref={groupRef}
+            position={[0, top, 0]}
             onClick={interactive && onToggleOpen ? (e: any) => { e.stopPropagation(); onToggleOpen() } : undefined}
             onPointerOver={interactive && onToggleOpen ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
             {Array.from({ length: slats }).map((_, i) => {
-                const sillY = basePos[1] - height / 2
-                const y = sillY + height - slatH * (i + 0.5) - 0.02
+                const y = -slatH * (i + .5)
                 return (
                     <group key={`slat${i}`} position={[basePos[0], y, basePos[2]]} rotation={[0, -angle, 0]}>
-                        <mesh castShadow>
-                            <boxGeometry args={[width * 0.98, slatH * 0.85, T]} />
+                        <mesh castShadow receiveShadow>
+                            <boxGeometry args={[width * .99, Math.max(.01, slatH - .003), T]} />
                             <DoorMat style={resolvedStyle} />
                         </mesh>
-                        <mesh position={[0, -slatH * 0.85 / 2 - 0.004, T / 2 + 0.001]}>
+                        <mesh position={[0, -slatH / 2 + .005, T / 2 + .001]}>
                             <boxGeometry args={[width * 0.98, 0.006, 0.002]} />
                             <meshStandardMaterial color="#00000040" transparent opacity={0.45 * itemOpacity} />
                         </mesh>
@@ -943,7 +941,7 @@ function SlidingGlassFace({ width, height, hingeSign, resolvedStyle, itemOpacity
             {[1, -1].map(z => (
                 <mesh key={z} position={[0, 0, z * (T / 2 + 0.001)]}>
                     <boxGeometry args={[glassW, glassH, 0.006]} />
-                    <meshPhysicalMaterial color="#dfeaf0" transparent opacity={0.28 * itemOpacity} roughness={0.03} transmission={0.7} />
+                    <PreviewGlassMaterial color="#dfeaf0" transparent opacity={0.28 * itemOpacity} roughness={0.03} transmission={0.7} />
                 </mesh>
             ))}
             {[1, -1].map(z => (

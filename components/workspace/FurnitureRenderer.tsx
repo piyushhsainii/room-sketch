@@ -1,5 +1,5 @@
 // FurnitureRenderer.tsx
-import { Suspense } from 'react'
+import { Suspense, useContext } from 'react'
 import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
 import { customFurnitureSize, PlacedFurniture } from './lib/furniture-constants'
 import { FURNITURE_MODELS } from './mesh/furniture-model-registry'
@@ -10,6 +10,7 @@ import { Billboard, useTexture } from '@react-three/drei'
 import { MATERIAL_REGISTRY } from './lib/constants'
 import { isRug, RUG_FINISHES, RUG_TOP_OFFSET, type RugFinish } from './lib/gaming-catalog'
 import { DoubleSide } from 'three'
+import { SceneTextures } from './texture/scene-textures'
 
 
 export function FurnitureRenderer(props: {
@@ -30,8 +31,8 @@ export function FurnitureRenderer(props: {
     return (
         <>
         {(!def || f.forceProcedural) ? fallback :
-        <GLTFErrorBoundary key={f.type} fallback={fallback}>
-            <Suspense fallback={fallback}>
+        <GLTFErrorBoundary key={f.type} fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'model_fallback' } }}>{fallback}</group>}>
+            <Suspense fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'loading' } }}>{fallback}</group>}>
                 <GLTFFurnitureMesh {...props} def={def} />
             </Suspense>
         </GLTFErrorBoundary>
@@ -62,6 +63,7 @@ function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactiv
 }
 
 function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<typeof FurnitureRenderer>[0]) {
+    const showTextures = useContext(SceneTextures)
     const [width, , depth] = customFurnitureSize(f, f.type as 'gaming_rug_rect' | 'gaming_rug_round')
     const finish = RUG_FINISHES[f.materialId as RugFinish] ?? RUG_FINISHES['rug-fabric']
     const material = MATERIAL_REGISTRY[finish.material]
@@ -70,11 +72,12 @@ function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<type
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[width, depth, 1]} receiveShadow>
             {geometry}
-            <GLTFErrorBoundary fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
+            {showTextures ? <GLTFErrorBoundary fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
                 <Suspense fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
                     <RugMaterial material={material} opacity={opacity} />
                 </Suspense>
-            </GLTFErrorBoundary>
+            </GLTFErrorBoundary> : <meshStandardMaterial color={finish.color} roughness={material.roughness}
+                side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />}
         </mesh>
     </group>
 }

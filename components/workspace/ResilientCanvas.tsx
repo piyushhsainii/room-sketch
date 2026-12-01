@@ -1,20 +1,23 @@
 'use client'
 
 import { Canvas, type CanvasProps } from '@react-three/fiber'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-const MAX_REMOUNTS = 5
+const MAX_REMOUNTS = 2
 
 /**
  * R3F Canvas wrapper that remounts when the WebGL context is lost and not
  * automatically restored (common on page reload and React Strict Mode).
  */
-export default function ResilientCanvas({ onCreated, ...props }: CanvasProps) {
+export default function ResilientCanvas({ onCreated, onContextLoss, ...props }: CanvasProps & { onContextLoss?: () => void }) {
     const [canvasKey, setCanvasKey] = useState(0)
     const remountCountRef = useRef(0)
     const remountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const cleanup = useRef<(() => void) | null>(null)
+    useEffect(() => () => cleanup.current?.(), [])
 
     const handleCreated = useCallback<NonNullable<CanvasProps['onCreated']>>((state) => {
+        cleanup.current?.()
         const el = state.gl.domElement
 
         const scheduleRemount = () => {
@@ -26,11 +29,12 @@ export default function ResilientCanvas({ onCreated, ...props }: CanvasProps) {
                 if (!gl?.isContextLost()) return
                 remountCountRef.current += 1
                 setCanvasKey((k) => k + 1)
-            }, 50)
+            }, 250 * 2 ** remountCountRef.current)
         }
 
         const onLost = (e: Event) => {
             e.preventDefault()
+            onContextLoss?.()
             scheduleRemount()
         }
 
@@ -39,12 +43,19 @@ export default function ResilientCanvas({ onCreated, ...props }: CanvasProps) {
                 clearTimeout(remountTimerRef.current)
                 remountTimerRef.current = null
             }
+            state.invalidate()
         }
 
         el.addEventListener('webglcontextlost', onLost)
         el.addEventListener('webglcontextrestored', onRestored)
+        cleanup.current = () => {
+            el.removeEventListener('webglcontextlost', onLost)
+            el.removeEventListener('webglcontextrestored', onRestored)
+            if (remountTimerRef.current) clearTimeout(remountTimerRef.current)
+            remountTimerRef.current = null
+        }
         onCreated?.(state)
-    }, [onCreated])
+    }, [onCreated, onContextLoss])
 
     return <Canvas
         gl={{ toneMappingExposure: 1.3 }}

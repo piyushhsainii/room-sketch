@@ -54,7 +54,7 @@ function resolveTreadMaterialDef(materialId?: string): TreadMaterialDef | undefi
 type RiserAxis = 'x' | 'z' // which local axis is the "run" (forward-travel) direction
 
 function renderTread({
-    key, position, width, run, riser, treadConfig, treadMaterial, riserAxis, prevRiser,
+    key, position, width, run, riser, treadConfig, treadMaterial, riserAxis, prevRiser, riserDirection = 1,
 }: {
     key: string
     position: [number, number, number]
@@ -66,16 +66,18 @@ function renderTread({
     riserAxis: RiserAxis
     /** Riser height of the PREVIOUS step, for closed-mode riser panel sizing (usually === riser). */
     prevRiser?: number
+    riserDirection?: 1 | -1
 }) {
     const gap = treadConfig.mode === 'floating' ? (treadConfig.gap ?? 0.03) : 0
-    const treadDepth = treadConfig.depth ?? run * 0.95
-    const treadThickness = treadConfig.thickness ?? riser * 0.9
+    const treadDepth = treadConfig.depth ?? run * (treadConfig.mode === 'closed' ? 1 : .95)
+    const treadThickness = treadConfig.thickness ?? Math.max(.01, riser - gap)
+    const top = position[1] + riser / 2
 
     const sizeX = riserAxis === 'x' ? treadDepth : width
     const sizeZ = riserAxis === 'z' ? treadDepth : width
 
     const nodes: React.ReactNode[] = [
-        <mesh key={key} position={position} userData={{ walkSurface: true }} castShadow receiveShadow>
+        <mesh key={key} position={[position[0], top - treadThickness / 2, position[2]]} userData={{ walkSurface: true }} castShadow receiveShadow>
             <boxGeometry args={[sizeX, Math.max(0.005, treadThickness), sizeZ]} />
             <TreadMaterial def={treadMaterial} />
         </mesh>,
@@ -88,11 +90,11 @@ function renderTread({
         const rh = prevRiser ?? riser
         const riserThickness = 0.02
         const riserPos: [number, number, number] = [...position] as [number, number, number]
-        riserPos[1] -= riser / 2 - treadThickness / 4
+        riserPos[1] = top - rh / 2
         if (riserAxis === 'z') {
-            riserPos[2] -= run / 2 * Math.sign(run) // shift to the step's back edge
+            riserPos[2] -= run / 2 * riserDirection
         } else {
-            riserPos[0] -= run / 2 * Math.sign(run)
+            riserPos[0] -= run / 2 * riserDirection
         }
         const rSizeX = riserAxis === 'x' ? riserThickness : width
         const rSizeZ = riserAxis === 'z' ? riserThickness : width
@@ -366,6 +368,7 @@ function StairsMeshImpl({
             {s.type === 'stairs-l' && (
                 <LStairs w={s.width} d={s.depth} h={H} railing={railing} skirt={skirt} tread={tread}
                     steps1={s.steps1} steps2={s.steps2}
+                    flightWidth={s.flightWidth} landingThickness={s.landingThickness}
                     treadMaterial={resolvedTreadMaterial} />
             )}
             {s.type === 'stairs-u' && (
@@ -733,7 +736,7 @@ function UStairs({
                     key: `r2_${i}`,
                     position: [w / 2 - runW / 2 - 0.05, halfH + treadH2 * (i + 0.5), d / 2 - landingD - treadD2 * (i + 0.5)],
                     width: runW * 0.9, run: treadD2, riser: treadH2,
-                    treadConfig: tread, treadMaterial, riserAxis: 'z',
+                    treadConfig: tread, treadMaterial, riserAxis: 'z', riserDirection: -1,
                 })
             )}
 
@@ -749,8 +752,8 @@ function UStairs({
             )}
 
             <FlightRailing from={f1From} to={f1To} side="left" railing={railing} flightIndex={0} />
-            <FlightRailing from={f1From} to={f1To} side="right" railing={railing} flightIndex={0} />
-            <FlightRailing from={f2From} to={f2To} side="left" railing={railing} flightIndex={1} />
+            <FlightRailing from={[-w / 2 + runW, 0, -d / 2]} to={[-w / 2 + runW, halfH, d / 2 - landingD]} side="right" railing={railing} flightIndex={0} />
+            <FlightRailing from={[w / 2 - runW, halfH, d / 2 - landingD]} to={[w / 2 - runW, h, -d / 2]} side="left" railing={railing} flightIndex={1} />
             <FlightRailing from={f2From} to={f2To} side="right" railing={railing} flightIndex={1} />
 
             {flightSideEnabled(skirt, 0, 'left') && (
@@ -817,17 +820,11 @@ function SpiralStairs({
         const pts: THREE.Vector3[] = []
         for (let i = 0; i < numTreads; i++) {
             const angle = i * angleStep
-            const y = treadH * i + railingHeight
+            const y = treadH * (i + 1) + railingHeight
             pts.push(new THREE.Vector3(postR * Math.cos(angle), y, postR * Math.sin(angle)))
         }
         return pts
     }, [numTreads, angleStep, treadH, railingHeight, postR])
-
-    const railGeo = useMemo(() => {
-        if (postTopPoints.length < 2) return null
-        const curve = new THREE.CatmullRomCurve3(postTopPoints, false, 'catmullrom', 0.5)
-        return new THREE.TubeGeometry(curve, Math.max(numTreads * 4, 48), 0.022, 8, false)
-    }, [postTopPoints, numTreads])
 
     // FIX: this geometry is now shared across ALL treads via the `geometry`
     // prop on <mesh>, instead of being `.clone()`d inside the render loop
@@ -880,7 +877,7 @@ function SpiralStairs({
 
             {Array.from({ length: numTreads }, (_, i) => {
                 const angle = i * angleStep
-                const y = treadH * i
+                const y = treadH * (i + 1)
                 return (
                     <mesh key={i} position={[0, y, 0]} rotation={[0, -angle, 0]} castShadow receiveShadow geometry={treadGeo} userData={{ walkSurface: true }}>
                         <TreadMaterial def={treadMaterial} />
@@ -892,7 +889,7 @@ function SpiralStairs({
                 spiral style matching the reference image. Driven by
                 `isClosed` (tread.mode === 'closed' OR legacy filledRisers),
                 using TreadMaterial (textured) so risers match the treads. */}
-            {isClosed && riserGeo && Array.from({ length: numTreads - 1 }, (_, i) => {
+            {isClosed && riserGeo && Array.from({ length: numTreads }, (_, i) => {
                 const angle = i * angleStep + angleStep / 2
                 const y = treadH * i
                 return (
@@ -902,25 +899,11 @@ function SpiralStairs({
                 )
             })}
 
-            {railingEnabled && (
-                <>
-                    {postTopPoints.map((pt, i) => {
-                        const angle = i * angleStep
-                        const y = treadH * i
-                        return (
-                            <mesh key={`post_${i}`} position={[pt.x, y + railingHeight / 2, pt.z]} rotation={[0, -angle, 0]} castShadow>
-                                <boxGeometry args={[0.025, railingHeight, 0.025]} />
-                                <meshStandardMaterial color={railingColor} roughness={0.5} metalness={0.2} />
-                            </mesh>
-                        )
-                    })}
-                    {railGeo && (
-                        <mesh geometry={railGeo} castShadow>
-                            <meshStandardMaterial color={railingColor} roughness={0.4} metalness={0.3} />
-                        </mesh>
-                    )}
-                </>
-            )}
+            {railingEnabled && postTopPoints.slice(0, -1).map((point, i) => {
+                const next = postTopPoints[i + 1]
+                return <FlightRailing key={`rail-${i}`} flightIndex={0} side={railing.side === 'left' ? 'left' : 'right'} railing={railing}
+                    from={[point.x, point.y - railingHeight, point.z]} to={[next.x, next.y - railingHeight, next.z]} />
+            })}
         </group>
     )
 }

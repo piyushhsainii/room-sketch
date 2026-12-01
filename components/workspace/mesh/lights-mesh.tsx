@@ -163,7 +163,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     onSelect,
     opacity = 1,
     transparent = false,
-    forceCastShadow, ceilingHeight, stripRealLight = true,
+    forceCastShadow, ceilingHeight, stripRealLight = true, realLight = true,
 }: {
     light: PlacedLight
     position: [number, number, number]
@@ -175,6 +175,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     forceCastShadow?: boolean
     ceilingHeight?: number
     stripRealLight?: boolean
+    realLight?: boolean
 }) {
     const bulbPos = bulbLocalPosition(light.type)
     const scale = light.scale ?? 1
@@ -324,7 +325,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     position={[0, -1.1, 2.8]}
                 />
 
-                {stripRealLight && stripIntensity > 0 && <spotLight
+                {realLight && stripRealLight && stripIntensity > 0 && <spotLight
                     ref={stripSpot}
                     position={[0, -0.025, 0.055]}
                     target={targetRef.current}
@@ -393,7 +394,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                         position={[0, -3, 0]}
                     />
 
-                    <spotLight
+                    {realLight && intensity > 0 && <spotLight
                         position={bulbPos}
                         target={targetRef.current}
                         color={light.color}
@@ -407,7 +408,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                         shadow-bias={-0.0005}
                         shadow-normalBias={0.05}
                         shadow-radius={2}
-                    />
+                    />}
                 </group>
 
                 {selected && (
@@ -468,7 +469,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                 />
             </mesh>
 
-            <pointLight
+            {realLight && intensity > 0 && <pointLight
                 position={bulbPos}
                 color={light.color}
                 intensity={
@@ -493,7 +494,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                                         ? 5
                                         : 10
                 }
-            />
+            />}
 
             {selected && (
                 <mesh position={bulbPos} renderOrder={999}>

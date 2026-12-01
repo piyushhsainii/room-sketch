@@ -1,3 +1,5 @@
+import { buildSlabGeometry } from './lib/slab-geometry'
+import type { RoomOpening } from './lib/shared-openings'
 import { ArchHeader3D } from "./objects/arch-header";
 import { InspectionWall, sharedWallRuns, type InspectionMode } from './mesh/inspection-wall';
 import { facadePoint } from './lib/outdoor-anchors';
@@ -42,18 +44,24 @@ function WallFaceMaterials({
 }) {
     const { interior, exterior, ends } = wallFaceAttach(wallName)
     const selColor = '#A5A6F5'
+    const alongX = wallName === 'north' || wallName === 'south'
+    const boxWidth = alongX ? runLength : runDepth
+    const boxDepth = alongX ? runDepth : runLength
     return (
         <>
             <WallMat attach={`material-${interior}`} mat={interiorMat} color={isSelected ? selColor : interiorColor}
-                roughness={roughness} textured={textured} width={runLength} height={runHeight} depth={runDepth}
+                roughness={roughness} textured={textured} width={boxWidth} height={runHeight} depth={boxDepth}
                 opacity={opacity} transparent={transparent} />
             <WallMat attach={`material-${exterior}`} mat={exteriorMat} color={isSelected ? selColor : exteriorColor}
-                roughness={roughness} textured={textured} width={runLength} height={runHeight} depth={runDepth}
+                roughness={roughness} textured={textured} width={boxWidth} height={runHeight} depth={boxDepth}
                 opacity={opacity} transparent={transparent} />
+            {/* Recess end caps behind perpendicular wall faces. North/south walls own the overlapping top and bottom corners. */}
             {ends.map(i => (
                 <WallMat key={i} attach={`material-${i}`} mat={interiorMat} color={isSelected ? selColor : interiorColor}
-                    roughness={roughness} textured={textured} width={runLength} height={runHeight} depth={runDepth}
-                    opacity={opacity} transparent={transparent} />
+                    roughness={roughness} textured={textured} width={boxWidth} height={runHeight} depth={boxDepth}
+                    opacity={opacity} transparent={transparent}
+                    polygonOffset={(i !== 2 && i !== 3) || wallName === 'east' || wallName === 'west'}
+                    polygonOffsetFactor={1} polygonOffsetUnits={1} />
             ))}
         </>
     )
@@ -78,13 +86,14 @@ function Room3D({
     roomWallOverrides,   // NEW
     opacity = 1,          // NEW
     transparent = false,  // NEW
-    cutouts, exteriorMaterial, inspection = 'solid', neighbors = []
+    cutouts, exteriorMaterial, inspection = 'solid', xrayOpacity = 0.3, neighbors = []
 }: {
     room: EditorRoom;
     exteriorMaterial?: WallMaterial;
     inspection?: InspectionMode;
+    xrayOpacity?: number;
     neighbors?: EditorRoom[];
-    openings?: EditorOpening[];
+    openings?: RoomOpening[];
     roomHeight: number
     wallColor?: string;
     wallRoughness?: number;
@@ -114,6 +123,8 @@ function Room3D({
     // NEW — whole-room wall type, mirrors LineSegment.wallType but applies
     // to all 4 walls at once since rooms have no per-segment identity.
     const wallType = room.wallType ?? 'solid'
+    const wallOpacity = inspection === 'xray' ? opacity * xrayOpacity : opacity
+    const wallTransparent = transparent || wallOpacity < 1
     const floorDownPos = useRef<{ x: number; y: number } | null>(null)
     const walls = [
         { name: 'north' as const, axis: 'x' as const },
@@ -179,36 +190,7 @@ function Room3D({
         }
     }
 
-    const floorShape = useMemo(() => {
-        const s = new THREE.Shape()
-        const hx = W / 2 - T, hz = D / 2 - T // half-extents matching the old plane's W-T*2 / D-T*2 size
-        s.moveTo(-hx, -hz)
-        s.lineTo(hx, -hz)
-        s.lineTo(hx, hz)
-        s.lineTo(-hx, hz)
-        s.closePath()
-
-        for (const poly of cutouts ?? []) {
-            if (poly.length < 3) continue
-            const hole = new THREE.Path()
-            // The mesh's -90° X rotation maps shape Y to negative world Z.
-            hole.moveTo(poly[0]!.x - cx, cz - poly[0]!.z)
-            for (let i = 1; i < poly.length; i++) hole.lineTo(poly[i]!.x - cx, cz - poly[i]!.z)
-            hole.closePath()
-            s.holes.push(hole)
-        }
-        return s
-    }, [W, D, T, cx, cz, cutouts])
-
-    const floorGeometry = useMemo(() => {
-        const geometry = new THREE.ShapeGeometry(floorShape)
-        const positions = geometry.getAttribute('position')
-        const uv = geometry.getAttribute('uv')
-        for (let i = 0; i < positions.count; i++) {
-            uv.setXY(i, (positions.getX(i) + W / 2) / W, (positions.getY(i) + D / 2) / D)
-        }
-        return geometry
-    }, [floorShape, W, D])
+    const floorGeometry = useMemo(() => buildSlabGeometry(room, cutouts, T), [room.x, room.z, W, D, T, cutouts])
     useEffect(() => () => floorGeometry.dispose(), [floorGeometry])
 
     return (
@@ -242,8 +224,8 @@ function Room3D({
                 const wPos = wallWorldPos(wall.name)
                 const wallLen = wall.axis === 'x' ? W : D
 
-                if (inspection !== 'solid' && wallType === 'solid') {
-                    const runs: [number, number][] = inspection === 'xray' ? [[0, wallLen]] : sharedWallRuns(room, wall.name, neighbors)
+                if (inspection === 'cutaway' && wallType === 'solid') {
+                    const runs: [number, number][] = sharedWallRuns(room, wall.name, neighbors)
                     return runs.map(([left, right]) => {
                         const { x, z, nx, nz, rotation } = facadePoint(room, wall.name, (left + right) / 2)
                         return <InspectionWall key={wall.name + left} mode={inspection} x={x - nx * T / 2} z={z - nz * T / 2}
@@ -299,7 +281,7 @@ function Room3D({
                 } : {}
                 if (wallOpenings.length === 0) {
                     return (
-                        <mesh key={wall.name} position={wPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                        <mesh key={wall.name} position={wPos} castShadow={inspection !== 'xray'} receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                             <boxGeometry args={wallSize(wall.axis)} />
                             <WallFaceMaterials
                                 wallName={wall.name}
@@ -312,9 +294,9 @@ function Room3D({
                                 textured={wallTextured}
                                 runLength={wallRunLength(wall.axis)}
                                 runHeight={wallSize(wall.axis)[1]}
-                                runDepth={wallSize(wall.axis)[2]}
-                                opacity={opacity}
-                                transparent={transparent}
+                                runDepth={T}
+                                opacity={wallOpacity}
+                                transparent={wallTransparent}
                             />
                         </mesh>
                     )
@@ -336,7 +318,7 @@ function Room3D({
                             : [wPos[0], H / 2, room.z + segMid]
 
                         panels.push(
-                            <mesh key={`l${i}`} position={pos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                            <mesh key={`l${i}`} position={pos} castShadow={inspection !== 'xray'} receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                 <boxGeometry args={size} />
                                 <WallFaceMaterials
                                     wallName={wall.name}
@@ -349,9 +331,9 @@ function Room3D({
                                     textured={wallTextured}
                                     runLength={segLen}
                                     runHeight={size[1]}
-                                    runDepth={size[2]}
-                                    opacity={opacity}
-                                    transparent={transparent}
+                                    runDepth={T}
+                                    opacity={wallOpacity}
+                                    transparent={wallTransparent}
                                 />
                             </mesh>
                         )
@@ -391,8 +373,8 @@ function Room3D({
                                             mat={resolvedWallMaterial}
                                             color={isWallSelected ? '#A5A6F5' : resolvedWallColor}
                                             roughness={wallRoughness}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
                                     </group>
                                 )
@@ -400,7 +382,7 @@ function Room3D({
                                 const hSize: [number, number, number] = wall.axis === 'x' ? [op.width, effHeaderH, T] : [T, effHeaderH, op.width]
 
                                 panels.push(
-                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                                    <mesh key={`h${i}`} position={[basePos[0], effOpeningTop + effHeaderH / 2, basePos[2]]} castShadow={inspection !== 'xray'} receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                         <boxGeometry args={hSize} />
                                         <WallFaceMaterials
                                             wallName={wall.name}
@@ -413,9 +395,9 @@ function Room3D({
                                             textured={wallTextured}
                                             runLength={op.width}
                                             runHeight={hSize[1]}
-                                            runDepth={hSize[2]}
-                                            opacity={opacity}
-                                            transparent={transparent}
+                                            runDepth={T}
+                                            opacity={wallOpacity}
+                                            transparent={wallTransparent}
                                         />
                                     </mesh>
                                 )
@@ -427,7 +409,7 @@ function Room3D({
                             const sPos: [number, number, number] = wall.axis === 'x' ? [room.x + opMid, op.sillHeight / 2, wPos[2]] : [wPos[0], op.sillHeight / 2, room.z + opMid]
                             const sSize: [number, number, number] = wall.axis === 'x' ? [op.width, op.sillHeight, T] : [T, op.sillHeight, op.width]
                             panels.push(
-                                <mesh key={`s${i}`} position={sPos} castShadow receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
+                                <mesh key={`s${i}`} position={sPos} castShadow={inspection !== 'xray'} receiveShadow userData={{ workspaceId: wallId }} {...wallClickHandlers}>
                                     <boxGeometry args={sSize} />
                                     <WallFaceMaterials
                                         wallName={wall.name}
@@ -438,17 +420,17 @@ function Room3D({
                                         isSelected={isWallSelected}
                                         roughness={wallRoughness}
                                         textured={wallTextured}
-                                        runLength={sSize[0]}
+                                        runLength={op.width}
                                         runHeight={sSize[1]}
-                                        runDepth={sSize[2]}
-                                        opacity={opacity}
-                                        transparent={transparent}
+                                        runDepth={T}
+                                        opacity={wallOpacity}
+                                        transparent={wallTransparent}
                                     />
                                 </mesh>
                             )
                         }
 
-                        if (op.type === 'window') {
+                        if (op.type === 'window' && !op.sharedProjection) {
                             const opMid = op.position
                             const angle = wall.axis === "x" ? 0 : Math.PI / 2
 
@@ -472,7 +454,7 @@ function Room3D({
                             )
                         }
 
-                        if (op.type === 'door') {
+                        if (op.type === 'door' && !op.sharedProjection) {
                             const opMid = op.position
                             const angle = wall.axis === 'x' ? 0 : Math.PI / 2
                             const doorBasePos: [number, number, number] = wall.axis === 'x'

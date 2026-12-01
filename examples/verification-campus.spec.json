@@ -1,0 +1,919 @@
+{
+  "name": "Atrium Works — Verification Campus",
+  "spaces": [
+    {
+      "floor": "ground",
+      "ref": "g-spine",
+      "label": "Circulation Spine",
+      "x": 7,
+      "z": 0,
+      "width": 4,
+      "depth": 12,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "ground",
+      "ref": "g-gallery",
+      "label": "Welcome Gallery",
+      "x": 7,
+      "z": 12,
+      "width": 4,
+      "depth": 4,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 16
+        },
+        {
+          "x": 7,
+          "z": 16
+        }
+      ]
+    },
+    {
+      "floor": "first",
+      "ref": "f-spine",
+      "label": "Circulation Spine",
+      "x": 7,
+      "z": 0,
+      "width": 4,
+      "depth": 12,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "first",
+      "ref": "f-gallery",
+      "label": "Open Gallery",
+      "x": 7,
+      "z": 12,
+      "width": 4,
+      "depth": 4,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 16
+        },
+        {
+          "x": 7,
+          "z": 16
+        }
+      ]
+    },
+    {
+      "floor": "second",
+      "ref": "s-spine",
+      "label": "Circulation Spine",
+      "x": 7,
+      "z": 0,
+      "width": 4,
+      "depth": 12,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "second",
+      "ref": "s-gallery",
+      "label": "Open Gallery",
+      "x": 7,
+      "z": 12,
+      "width": 4,
+      "depth": 4,
+      "vertices": [
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 16
+        },
+        {
+          "x": 7,
+          "z": 16
+        }
+      ]
+    },
+    {
+      "floor": "ground",
+      "ref": "g-studio",
+      "label": "Quiet Studio",
+      "vertices": [
+        {
+          "x": 0,
+          "z": 1
+        },
+        {
+          "x": 1,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 0,
+          "z": 6
+        }
+      ],
+      "x": 0,
+      "z": 0,
+      "width": 7,
+      "depth": 6
+    },
+    {
+      "floor": "ground",
+      "ref": "g-stairs",
+      "label": "U Stair Gallery",
+      "x": 0,
+      "z": 6,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 0,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 0,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "ground",
+      "ref": "g-library",
+      "label": "Library",
+      "x": 0,
+      "z": 12,
+      "width": 4,
+      "depth": 4,
+      "vertices": [
+        {
+          "x": 0,
+          "z": 12
+        },
+        {
+          "x": 4,
+          "z": 12
+        },
+        {
+          "x": 4,
+          "z": 16
+        },
+        {
+          "x": 0,
+          "z": 16
+        }
+      ]
+    },
+    {
+      "floor": "ground",
+      "ref": "g-wc",
+      "label": "Restroom",
+      "x": 4,
+      "z": 12,
+      "width": 3,
+      "depth": 4,
+      "vertices": [
+        {
+          "x": 4,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 16
+        },
+        {
+          "x": 4,
+          "z": 16
+        }
+      ]
+    },
+    {
+      "floor": "ground",
+      "ref": "g-boardroom",
+      "label": "Boardroom",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 17,
+          "z": 0
+        },
+        {
+          "x": 18,
+          "z": 1
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 11,
+          "z": 6
+        }
+      ],
+      "x": 11,
+      "z": 0,
+      "width": 7,
+      "depth": 6
+    },
+    {
+      "floor": "ground",
+      "ref": "g-cafe",
+      "label": "Cafe",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        }
+      ],
+      "x": 11,
+      "z": 6,
+      "width": 7,
+      "depth": 6
+    },
+    {
+      "floor": "ground",
+      "ref": "g-lounge",
+      "label": "Demo Lounge",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 15
+        },
+        {
+          "x": 17,
+          "z": 16
+        },
+        {
+          "x": 11,
+          "z": 16
+        }
+      ],
+      "x": 11,
+      "z": 12,
+      "width": 7,
+      "depth": 4
+    },
+    {
+      "floor": "first",
+      "ref": "f-research",
+      "label": "Research Studio",
+      "x": 0,
+      "z": 0,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 0,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 0,
+          "z": 6
+        }
+      ]
+    },
+    {
+      "floor": "first",
+      "ref": "f-stairs",
+      "label": "U Arrival Gallery",
+      "x": 0,
+      "z": 6,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 0,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 0,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "first",
+      "ref": "f-focus",
+      "label": "Focus Suite",
+      "vertices": [
+        {
+          "x": 0,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 16
+        },
+        {
+          "x": 3,
+          "z": 16
+        },
+        {
+          "x": 3,
+          "z": 14.5
+        },
+        {
+          "x": 0,
+          "z": 14.5
+        }
+      ],
+      "x": 0,
+      "z": 12,
+      "width": 7,
+      "depth": 4
+    },
+    {
+      "floor": "first",
+      "ref": "f-team",
+      "label": "Team Studio",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 17,
+          "z": 0
+        },
+        {
+          "x": 18,
+          "z": 1
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 11,
+          "z": 6
+        }
+      ],
+      "x": 11,
+      "z": 0,
+      "width": 7,
+      "depth": 6
+    },
+    {
+      "floor": "first",
+      "ref": "f-lstairs",
+      "label": "L Stair Gallery",
+      "x": 11,
+      "z": 6,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 11,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "first",
+      "ref": "f-lab",
+      "label": "Project Lab",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 15
+        },
+        {
+          "x": 17,
+          "z": 16
+        },
+        {
+          "x": 11,
+          "z": 16
+        }
+      ],
+      "x": 11,
+      "z": 12,
+      "width": 7,
+      "depth": 4
+    },
+    {
+      "floor": "second",
+      "ref": "s-strategy",
+      "label": "Strategy Room",
+      "x": 0,
+      "z": 0,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 0,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 0
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 0,
+          "z": 6
+        }
+      ]
+    },
+    {
+      "floor": "second",
+      "ref": "s-innovation",
+      "label": "Innovation Lounge",
+      "vertices": [
+        {
+          "x": 0,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 6
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 0,
+          "z": 12
+        }
+      ],
+      "x": 0,
+      "z": 6,
+      "width": 7,
+      "depth": 6
+    },
+    {
+      "floor": "second",
+      "ref": "s-reading",
+      "label": "Reading Nook",
+      "vertices": [
+        {
+          "x": 0,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 12
+        },
+        {
+          "x": 7,
+          "z": 16
+        },
+        {
+          "x": 3,
+          "z": 16
+        },
+        {
+          "x": 3,
+          "z": 14.5
+        },
+        {
+          "x": 0,
+          "z": 14.5
+        }
+      ],
+      "x": 0,
+      "z": 12,
+      "width": 7,
+      "depth": 4
+    },
+    {
+      "floor": "second",
+      "ref": "s-training",
+      "label": "Training Room",
+      "x": 11,
+      "z": 0,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 11,
+          "z": 0
+        },
+        {
+          "x": 18,
+          "z": 0
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 11,
+          "z": 6
+        }
+      ]
+    },
+    {
+      "floor": "second",
+      "ref": "s-landing",
+      "label": "L Arrival Gallery",
+      "x": 11,
+      "z": 6,
+      "width": 7,
+      "depth": 6,
+      "vertices": [
+        {
+          "x": 11,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 6
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 11,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "floor": "second",
+      "ref": "s-kitchen",
+      "label": "Sky Kitchen",
+      "vertices": [
+        {
+          "x": 11,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 12
+        },
+        {
+          "x": 18,
+          "z": 15
+        },
+        {
+          "x": 17,
+          "z": 16
+        },
+        {
+          "x": 11,
+          "z": 16
+        }
+      ],
+      "x": 11,
+      "z": 12,
+      "width": 7,
+      "depth": 4
+    }
+  ],
+  "routes": [
+    {
+      "label": "Entry to quiet studio",
+      "floor_id": "ground",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 3.5,
+        "z": 3
+      },
+      "clearance": 0.9
+    },
+    {
+      "label": "Entry to U stair approach",
+      "floor_id": "ground",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 2.5,
+        "z": 6.6
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "U arrival to project lab",
+      "floor_id": "first",
+      "from": {
+        "x": 3.9,
+        "z": 6.7
+      },
+      "to": {
+        "x": 14.5,
+        "z": 14.5
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "Research spine to L stair",
+      "floor_id": "first",
+      "from": {
+        "x": 9,
+        "z": 9
+      },
+      "to": {
+        "x": 12.9,
+        "z": 6.65
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "L arrival to training room",
+      "floor_id": "second",
+      "from": {
+        "x": 16.75,
+        "z": 10.5
+      },
+      "to": {
+        "x": 12.2,
+        "z": 3
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "Sky gallery to kitchen",
+      "floor_id": "second",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 12,
+        "z": 13.1
+      },
+      "clearance": 0.9
+    }
+  ],
+  "requirements": [
+    {
+      "id": "g-studio-desks",
+      "kind": "catalog",
+      "item": "desk",
+      "room_id": "g-studio",
+      "floor_id": "ground",
+      "quantity": 4,
+      "exact": true
+    },
+    {
+      "id": "f-research-desks",
+      "kind": "catalog",
+      "item": "desk",
+      "room_id": "f-research",
+      "floor_id": "first",
+      "quantity": 4,
+      "exact": true
+    },
+    {
+      "id": "f-team-desks",
+      "kind": "catalog",
+      "item": "desk",
+      "room_id": "f-team",
+      "floor_id": "first",
+      "quantity": 4,
+      "exact": true
+    },
+    {
+      "id": "ground-room-count",
+      "kind": "room_count",
+      "item": "ground space count",
+      "floor_id": "ground",
+      "quantity": 9,
+      "exact": true
+    },
+    {
+      "id": "first-room-count",
+      "kind": "room_count",
+      "item": "first space count",
+      "floor_id": "first",
+      "quantity": 8,
+      "exact": true
+    },
+    {
+      "id": "second-room-count",
+      "kind": "room_count",
+      "item": "second space count",
+      "floor_id": "second",
+      "quantity": 8,
+      "exact": true
+    },
+    {
+      "id": "g-spine-to-g-studio",
+      "kind": "connection",
+      "item": "Direct connection g-spine to g-studio",
+      "floor_id": "ground",
+      "room_id": "g-spine",
+      "target_room_id": "g-studio"
+    },
+    {
+      "id": "g-gallery-to-g-lounge",
+      "kind": "connection",
+      "item": "Direct connection g-gallery to g-lounge",
+      "floor_id": "ground",
+      "room_id": "g-gallery",
+      "target_room_id": "g-lounge"
+    },
+    {
+      "id": "f-spine-to-f-team",
+      "kind": "connection",
+      "item": "Direct connection f-spine to f-team",
+      "floor_id": "first",
+      "room_id": "f-spine",
+      "target_room_id": "f-team"
+    },
+    {
+      "id": "f-gallery-to-f-focus",
+      "kind": "connection",
+      "item": "Direct connection f-gallery to f-focus",
+      "floor_id": "first",
+      "room_id": "f-gallery",
+      "target_room_id": "f-focus"
+    },
+    {
+      "id": "s-spine-to-s-training",
+      "kind": "connection",
+      "item": "Direct connection s-spine to s-training",
+      "floor_id": "second",
+      "room_id": "s-spine",
+      "target_room_id": "s-training"
+    },
+    {
+      "id": "s-gallery-to-s-kitchen",
+      "kind": "connection",
+      "item": "Direct connection s-gallery to s-kitchen",
+      "floor_id": "second",
+      "room_id": "s-gallery",
+      "target_room_id": "s-kitchen"
+    },
+    {
+      "id": "u-heading",
+      "kind": "stair_direction",
+      "item": "U stair uphill heading",
+      "floor_id": "ground",
+      "room_id": "g-stairs",
+      "rotation": 0,
+      "quantity": 1
+    },
+    {
+      "id": "l-heading",
+      "kind": "stair_direction",
+      "item": "L stair uphill heading",
+      "floor_id": "first",
+      "room_id": "f-lstairs",
+      "rotation": 0,
+      "quantity": 1
+    }
+  ]
+}

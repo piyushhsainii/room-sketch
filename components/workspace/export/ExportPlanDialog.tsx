@@ -1,4 +1,5 @@
 // components/workspace/export/ExportPlanDialog.tsx
+import { paymentGateEnabled } from '@/lib/payment-gate'
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
@@ -148,22 +149,11 @@ export function ExportPlanDialog({
     const [captureFurniture, setCaptureFurniture] = useState(true)
     const [captureLights, setCaptureLights] = useState(true)
 
-    // ── Plan gating: 3D snapshot export is Pro-only. `isDev` bypasses the
-    // gate entirely in local development so it's not necessary to keep
-    // flipping your own plan row in Supabase just to test this panel — the
-    // server-side /api/export3d/authorize check still enforces for real in
-    // every environment (including dev, against whatever's in your dev DB),
-    // this only short-circuits the CLIENT-side lock. See discussion above:
-    // this is a UX gate, not a hard security boundary, since the actual
-    // capture pipeline (captureSnapshot/toBlob/downloadBlob) runs entirely
-    // client-side and never leaves the browser.
-    const isDev = process.env.NODE_ENV !== 'production'
     const { plan } = usePlan()
-    const hasExport3D = isDev || (plan?.features?.includes('export3d') ?? false)
+    const hasExport3D = !paymentGateEnabled() || (plan?.features?.includes('export3d') ?? false)
     const [authorizing3D, setAuthorizing3D] = useState(false)
 
     const authorize3DExport = async (): Promise<boolean> => {
-        if (isDev) return true
         if (!hasExport3D) {
             setError('3D snapshot export is a Pro feature. Upgrade to unlock it.')
             return false

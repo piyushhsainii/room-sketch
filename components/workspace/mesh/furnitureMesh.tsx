@@ -5,6 +5,7 @@ import { getFurnitureFootprint, PlacedFurniture } from '../lib/furniture-constan
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
+import { SceneTextures } from '../texture/scene-textures'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -75,10 +76,11 @@ function loadTextureSafe(url: string): THREE.Texture | null {
     return null
 }
 export function useTextureMaterialProps(
-    urls: Record<string, string> | null,
+    requestedUrls: Record<string, string> | null,
     repeatX = 2,
     repeatY = 2
 ) {
+    const urls = React.useContext(SceneTextures) ? requestedUrls : null
     const [tick, forceTick] = React.useState(0)
 
     const key = React.useMemo(
@@ -198,7 +200,7 @@ const _furnitureMatById = new Map(
     ])
 )
 
-console.log(
+if (process.env.NODE_ENV === 'development') console.log(
     '[FurnitureMesh] furniture materials:',
     [..._furnitureMatById.entries()]
 )

@@ -1,0 +1,3666 @@
+{
+  "design_brief": {
+    "brief": "Atrium Works is a three-storey private demonstration of shared rectangular/polygon passages, partial and reversed edges, open gallery zones, U and L stairs, generous circulation, furnished studios, meeting rooms, cafe, restroom, balconies, and roof sections. This is a synthetic measured regression plan, not a reconstruction of the earlier photo. Every occupied room must be reachable. Stair treads, arrows and landing access must agree. Live older-server copy uses explicit compatibility openings; local master exercises one-source opening projection.",
+    "building_type": "office",
+    "style": "Warm modern workplace",
+    "outdoor": true
+  },
+  "batches": [
+    [
+      {
+        "op": "add_floor",
+        "ref": "first",
+        "label": "01 Research and Collaboration",
+        "height": 3.2
+      },
+      {
+        "op": "add_floor",
+        "ref": "second",
+        "label": "02 Learning and Sky Club",
+        "height": 3
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "g-terrace",
+        "type": "terrace",
+        "x": 9,
+        "z": 17.5,
+        "width": 4,
+        "depth": 3,
+        "color": "#C8C5B8"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "g-railing-front",
+        "type": "outdoor_railing",
+        "x": 9,
+        "z": 19,
+        "width": 4,
+        "depth": 0.1,
+        "rotation": 0,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "g-railing-left",
+        "type": "outdoor_railing",
+        "x": 7,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "g-railing-right",
+        "type": "outdoor_railing",
+        "x": 11,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "ground",
+        "ref": "g-planter",
+        "type": "planter",
+        "x": 10.4,
+        "z": 18.2,
+        "width": 0.6,
+        "depth": 0.6,
+        "color": "#7F8C79"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "f-terrace",
+        "type": "terrace",
+        "x": 9,
+        "z": 17.5,
+        "width": 4,
+        "depth": 3,
+        "color": "#C8C5B8"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "f-railing-front",
+        "type": "outdoor_railing",
+        "x": 9,
+        "z": 19,
+        "width": 4,
+        "depth": 0.1,
+        "rotation": 0,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "f-railing-left",
+        "type": "outdoor_railing",
+        "x": 7,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "f-railing-right",
+        "type": "outdoor_railing",
+        "x": 11,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "first",
+        "ref": "f-planter",
+        "type": "planter",
+        "x": 10.4,
+        "z": 18.2,
+        "width": 0.6,
+        "depth": 0.6,
+        "color": "#7F8C79"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "second",
+        "ref": "s-terrace",
+        "type": "terrace",
+        "x": 9,
+        "z": 17.5,
+        "width": 4,
+        "depth": 3,
+        "color": "#C8C5B8"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "second",
+        "ref": "s-railing-front",
+        "type": "outdoor_railing",
+        "x": 9,
+        "z": 19,
+        "width": 4,
+        "depth": 0.1,
+        "rotation": 0,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "second",
+        "ref": "s-railing-left",
+        "type": "outdoor_railing",
+        "x": 7,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "second",
+        "ref": "s-railing-right",
+        "type": "outdoor_railing",
+        "x": 11,
+        "z": 17.5,
+        "width": 3,
+        "depth": 0.1,
+        "rotation": 90,
+        "color": "#71877B"
+      },
+      {
+        "op": "place_outdoor",
+        "floor_id": "second",
+        "ref": "s-planter",
+        "type": "planter",
+        "x": 10.4,
+        "z": 18.2,
+        "width": 0.6,
+        "depth": 0.6,
+        "color": "#7F8C79"
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "g-spine",
+        "label": "Circulation Spine",
+        "x": 7,
+        "z": 0,
+        "width": 4,
+        "depth": 12,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "g-gallery",
+        "label": "Welcome Gallery",
+        "x": 7,
+        "z": 12,
+        "width": 4,
+        "depth": 4,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "ground",
+        "ref": "g-front",
+        "start": {
+          "x": 7,
+          "z": 16
+        },
+        "end": {
+          "x": 11,
+          "z": 16
+        },
+        "wall_thickness": 0.18,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-entrance",
+        "wall_id": "g-front",
+        "edge_index": 0,
+        "type": "door",
+        "variant": "door-sliding-double",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-gallery-link",
+        "room_id": "g-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 2,
+        "width": 3.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "f-spine",
+        "label": "Circulation Spine",
+        "x": 7,
+        "z": 0,
+        "width": 4,
+        "depth": 12,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "f-gallery",
+        "label": "Open Gallery",
+        "x": 7,
+        "z": 12,
+        "width": 4,
+        "depth": 4,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "first",
+        "ref": "f-front",
+        "start": {
+          "x": 7,
+          "z": 16
+        },
+        "end": {
+          "x": 11,
+          "z": 16
+        },
+        "wall_thickness": 0.18,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "f-entrance",
+        "wall_id": "f-front",
+        "edge_index": 0,
+        "type": "door",
+        "variant": "door-sliding-panorama",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-gallery-link",
+        "room_id": "f-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 2,
+        "width": 3.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_room",
+        "floor_id": "second",
+        "ref": "s-spine",
+        "label": "Circulation Spine",
+        "x": 7,
+        "z": 0,
+        "width": 4,
+        "depth": 12,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "second",
+        "ref": "s-gallery",
+        "label": "Open Gallery",
+        "x": 7,
+        "z": 12,
+        "width": 4,
+        "depth": 4,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_wall",
+        "floor_id": "second",
+        "ref": "s-front",
+        "start": {
+          "x": 7,
+          "z": 16
+        },
+        "end": {
+          "x": 11,
+          "z": 16
+        },
+        "wall_thickness": 0.18,
+        "material_id": "paint"
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "second",
+        "ref": "s-entrance",
+        "wall_id": "s-front",
+        "edge_index": 0,
+        "type": "door",
+        "variant": "door-sliding-panorama",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-gallery-link",
+        "room_id": "s-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "south",
+        "position": 2,
+        "width": 3.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "ground",
+        "ref": "g-studio",
+        "label": "Quiet Studio",
+        "vertices": [
+          {
+            "x": 0,
+            "z": 1
+          },
+          {
+            "x": 1,
+            "z": 0
+          },
+          {
+            "x": 7,
+            "z": 0
+          },
+          {
+            "x": 7,
+            "z": 6
+          },
+          {
+            "x": 0,
+            "z": 6
+          }
+        ],
+        "edge_refs": [
+          "g-studio-edge-0",
+          "g-studio-edge-1",
+          "g-studio-edge-2",
+          "g-studio-edge-3",
+          "g-studio-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "g-stairs",
+        "label": "U Stair Gallery",
+        "x": 0,
+        "z": 6,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "g-library",
+        "label": "Library",
+        "x": 0,
+        "z": 12,
+        "width": 4,
+        "depth": 4,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "ground",
+        "ref": "g-wc",
+        "label": "Restroom",
+        "x": 4,
+        "z": 12,
+        "width": 3,
+        "depth": 4,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "ground",
+        "ref": "g-boardroom",
+        "label": "Boardroom",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 0
+          },
+          {
+            "x": 17,
+            "z": 0
+          },
+          {
+            "x": 18,
+            "z": 1
+          },
+          {
+            "x": 18,
+            "z": 6
+          },
+          {
+            "x": 11,
+            "z": 6
+          }
+        ],
+        "edge_refs": [
+          "g-boardroom-edge-0",
+          "g-boardroom-edge-1",
+          "g-boardroom-edge-2",
+          "g-boardroom-edge-3",
+          "g-boardroom-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "ground",
+        "ref": "g-cafe",
+        "label": "Cafe",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 6
+          },
+          {
+            "x": 18,
+            "z": 6
+          },
+          {
+            "x": 18,
+            "z": 12
+          },
+          {
+            "x": 11,
+            "z": 12
+          }
+        ],
+        "edge_refs": [
+          "g-cafe-edge-0",
+          "g-cafe-edge-1",
+          "g-cafe-edge-2",
+          "g-cafe-edge-3"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "ground",
+        "ref": "g-lounge",
+        "label": "Demo Lounge",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 15
+          },
+          {
+            "x": 17,
+            "z": 16
+          },
+          {
+            "x": 11,
+            "z": 16
+          }
+        ],
+        "edge_refs": [
+          "g-lounge-edge-0",
+          "g-lounge-edge-1",
+          "g-lounge-edge-2",
+          "g-lounge-edge-3",
+          "g-lounge-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-studio-link",
+        "room_id": "g-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-stair-link",
+        "room_id": "g-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 9,
+        "width": 2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-meeting-link",
+        "room_id": "g-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-cafe-link",
+        "room_id": "g-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 9,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-library-link",
+        "room_id": "g-library",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "north",
+        "position": 2,
+        "width": 1.6,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-wc-link",
+        "room_id": "g-wc",
+        "type": "door",
+        "variant": "door-pocket",
+        "wall": "east",
+        "position": 2,
+        "width": 1.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-lounge-link",
+        "wall_id": "g-lounge-edge-4",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "f-research",
+        "label": "Research Studio",
+        "x": 0,
+        "z": 0,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "f-stairs",
+        "label": "U Arrival Gallery",
+        "x": 0,
+        "z": 6,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "first",
+        "ref": "f-focus",
+        "label": "Focus Suite",
+        "vertices": [
+          {
+            "x": 0,
+            "z": 12
+          },
+          {
+            "x": 7,
+            "z": 12
+          },
+          {
+            "x": 7,
+            "z": 16
+          },
+          {
+            "x": 3,
+            "z": 16
+          },
+          {
+            "x": 3,
+            "z": 14.5
+          },
+          {
+            "x": 0,
+            "z": 14.5
+          }
+        ],
+        "edge_refs": [
+          "f-focus-edge-0",
+          "f-focus-edge-1",
+          "f-focus-edge-2",
+          "f-focus-edge-3",
+          "f-focus-edge-4",
+          "f-focus-edge-5"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "first",
+        "ref": "f-team",
+        "label": "Team Studio",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 0
+          },
+          {
+            "x": 17,
+            "z": 0
+          },
+          {
+            "x": 18,
+            "z": 1
+          },
+          {
+            "x": 18,
+            "z": 6
+          },
+          {
+            "x": 11,
+            "z": 6
+          }
+        ],
+        "edge_refs": [
+          "f-team-edge-0",
+          "f-team-edge-1",
+          "f-team-edge-2",
+          "f-team-edge-3",
+          "f-team-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "first",
+        "ref": "f-lstairs",
+        "label": "L Stair Gallery",
+        "x": 11,
+        "z": 6,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "first",
+        "ref": "f-lab",
+        "label": "Project Lab",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 15
+          },
+          {
+            "x": 17,
+            "z": 16
+          },
+          {
+            "x": 11,
+            "z": 16
+          }
+        ],
+        "edge_refs": [
+          "f-lab-edge-0",
+          "f-lab-edge-1",
+          "f-lab-edge-2",
+          "f-lab-edge-3",
+          "f-lab-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "second",
+        "ref": "s-strategy",
+        "label": "Strategy Room",
+        "x": 0,
+        "z": 0,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "second",
+        "ref": "s-innovation",
+        "label": "Innovation Lounge",
+        "vertices": [
+          {
+            "x": 0,
+            "z": 6
+          },
+          {
+            "x": 7,
+            "z": 6
+          },
+          {
+            "x": 7,
+            "z": 12
+          },
+          {
+            "x": 0,
+            "z": 12
+          }
+        ],
+        "edge_refs": [
+          "s-innovation-edge-0",
+          "s-innovation-edge-1",
+          "s-innovation-edge-2",
+          "s-innovation-edge-3"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "second",
+        "ref": "s-reading",
+        "label": "Reading Nook",
+        "vertices": [
+          {
+            "x": 0,
+            "z": 12
+          },
+          {
+            "x": 7,
+            "z": 12
+          },
+          {
+            "x": 7,
+            "z": 16
+          },
+          {
+            "x": 3,
+            "z": 16
+          },
+          {
+            "x": 3,
+            "z": 14.5
+          },
+          {
+            "x": 0,
+            "z": 14.5
+          }
+        ],
+        "edge_refs": [
+          "s-reading-edge-0",
+          "s-reading-edge-1",
+          "s-reading-edge-2",
+          "s-reading-edge-3",
+          "s-reading-edge-4",
+          "s-reading-edge-5"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "second",
+        "ref": "s-training",
+        "label": "Training Room",
+        "x": 11,
+        "z": 0,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_room",
+        "floor_id": "second",
+        "ref": "s-landing",
+        "label": "L Arrival Gallery",
+        "x": 11,
+        "z": 6,
+        "width": 7,
+        "depth": 6,
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_polygon_room",
+        "floor_id": "second",
+        "ref": "s-kitchen",
+        "label": "Sky Kitchen",
+        "vertices": [
+          {
+            "x": 11,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 12
+          },
+          {
+            "x": 18,
+            "z": 15
+          },
+          {
+            "x": 17,
+            "z": 16
+          },
+          {
+            "x": 11,
+            "z": 16
+          }
+        ],
+        "edge_refs": [
+          "s-kitchen-edge-0",
+          "s-kitchen-edge-1",
+          "s-kitchen-edge-2",
+          "s-kitchen-edge-3",
+          "s-kitchen-edge-4"
+        ],
+        "wall_thickness": 0.18
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-northwest-link",
+        "room_id": "f-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-west-gallery-link",
+        "room_id": "f-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 9,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-northeast-link",
+        "room_id": "f-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-east-gallery-link",
+        "room_id": "f-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 9,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "f-southwest-link",
+        "wall_id": "f-focus-edge-1",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "f-southeast-link",
+        "wall_id": "f-lab-edge-4",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-northwest-link",
+        "room_id": "s-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-west-gallery-link",
+        "room_id": "s-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "west",
+        "position": 9,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-northeast-link",
+        "room_id": "s-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-east-gallery-link",
+        "room_id": "s-spine",
+        "type": "opening",
+        "variant": "opening-passage",
+        "wall": "east",
+        "position": 9,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "second",
+        "ref": "s-southwest-link",
+        "wall_id": "s-reading-edge-1",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "second",
+        "ref": "s-southeast-link",
+        "wall_id": "s-kitchen-edge-4",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_stair",
+        "floor_id": "ground",
+        "destination_floor_id": "first",
+        "ref": "main-u-stair",
+        "type": "stairs-u",
+        "x": 1.8,
+        "z": 7.2,
+        "width": 2.8,
+        "depth": 4,
+        "rotation": 0,
+        "steps_1": 9,
+        "steps_2": 9,
+        "flight_width": 1.2,
+        "material_id": "wood-oak",
+        "tread": {
+          "mode": "closed"
+        },
+        "railing": {
+          "enabled": true,
+          "style": "glass",
+          "height": 1,
+          "side": "both",
+          "color": "#46554D"
+        }
+      },
+      {
+        "op": "add_stair",
+        "floor_id": "first",
+        "destination_floor_id": "second",
+        "ref": "upper-l-stair",
+        "type": "stairs-l",
+        "x": 12.3,
+        "z": 7.1,
+        "width": 4,
+        "depth": 4,
+        "rotation": 0,
+        "steps_1": 9,
+        "steps_2": 9,
+        "flight_width": 1.2,
+        "material_id": "wood-oak",
+        "tread": {
+          "mode": "closed"
+        },
+        "railing": {
+          "enabled": true,
+          "style": "cable",
+          "height": 1,
+          "side": "both",
+          "color": "#46554D"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-desk-0",
+        "asset_id": "desk",
+        "x": 1.1,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-chair-0",
+        "asset_id": "desk_chair",
+        "x": 2.9,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-desk-1",
+        "asset_id": "desk",
+        "x": 1.1,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-chair-1",
+        "asset_id": "desk_chair",
+        "x": 2.9,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-desk-2",
+        "asset_id": "desk",
+        "x": 5.9,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-chair-2",
+        "asset_id": "desk_chair",
+        "x": 4.1,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-desk-3",
+        "asset_id": "desk",
+        "x": 5.9,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-chair-3",
+        "asset_id": "desk_chair",
+        "x": 4.1,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-studio-shelf",
+        "asset_id": "bookcase",
+        "x": 3.5,
+        "z": 5.4,
+        "width": 1.7,
+        "depth": 0.35,
+        "rotation": 0,
+        "height": 1.7,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-desk-0",
+        "asset_id": "desk",
+        "x": 1.1,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-chair-0",
+        "asset_id": "desk_chair",
+        "x": 2.9,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-desk-1",
+        "asset_id": "desk",
+        "x": 1.1,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-chair-1",
+        "asset_id": "desk_chair",
+        "x": 2.9,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-desk-2",
+        "asset_id": "desk",
+        "x": 5.9,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-chair-2",
+        "asset_id": "desk_chair",
+        "x": 4.1,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-desk-3",
+        "asset_id": "desk",
+        "x": 5.9,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-chair-3",
+        "asset_id": "desk_chair",
+        "x": 4.1,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-research-shelf",
+        "asset_id": "bookcase",
+        "x": 3.5,
+        "z": 5.4,
+        "width": 1.7,
+        "depth": 0.35,
+        "rotation": 0,
+        "height": 1.7,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-desk-0",
+        "asset_id": "desk",
+        "x": 12.1,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-chair-0",
+        "asset_id": "desk_chair",
+        "x": 13.9,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-desk-1",
+        "asset_id": "desk",
+        "x": 12.1,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-chair-1",
+        "asset_id": "desk_chair",
+        "x": 13.9,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-desk-2",
+        "asset_id": "desk",
+        "x": 16.9,
+        "z": 1.8,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      }
+    ],
+    [
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-chair-2",
+        "asset_id": "desk_chair",
+        "x": 15.1,
+        "z": 1.8,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-desk-3",
+        "asset_id": "desk",
+        "x": 16.9,
+        "z": 4.4,
+        "width": 1.5,
+        "depth": 0.7,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-chair-3",
+        "asset_id": "desk_chair",
+        "x": 15.1,
+        "z": 4.4,
+        "width": 0.5,
+        "depth": 0.5,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-team-shelf",
+        "asset_id": "bookcase",
+        "x": 14.5,
+        "z": 5.4,
+        "width": 1.7,
+        "depth": 0.35,
+        "rotation": 0,
+        "height": 1.7,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-boardroom-table",
+        "asset_id": "dining_table",
+        "x": 14.5,
+        "z": 3,
+        "width": 2.4,
+        "depth": 0.9,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-boardroom-chair-0",
+        "asset_id": "chair",
+        "x": 13.8,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-boardroom-chair-1",
+        "asset_id": "chair",
+        "x": 15.2,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-boardroom-chair-2",
+        "asset_id": "chair",
+        "x": 13.8,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-boardroom-chair-3",
+        "asset_id": "chair",
+        "x": 15.2,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-strategy-table",
+        "asset_id": "dining_table",
+        "x": 3.5,
+        "z": 3,
+        "width": 2.4,
+        "depth": 0.9,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-strategy-chair-0",
+        "asset_id": "chair",
+        "x": 2.8,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-strategy-chair-1",
+        "asset_id": "chair",
+        "x": 4.2,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-strategy-chair-2",
+        "asset_id": "chair",
+        "x": 2.8,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-strategy-chair-3",
+        "asset_id": "chair",
+        "x": 4.2,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-training-table",
+        "asset_id": "dining_table",
+        "x": 14.5,
+        "z": 3,
+        "width": 2.4,
+        "depth": 0.9,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-training-chair-0",
+        "asset_id": "chair",
+        "x": 13.8,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-training-chair-1",
+        "asset_id": "chair",
+        "x": 15.2,
+        "z": 1.4,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-training-chair-2",
+        "asset_id": "chair",
+        "x": 13.8,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-training-chair-3",
+        "asset_id": "chair",
+        "x": 15.2,
+        "z": 4.6,
+        "width": 0.48,
+        "depth": 0.48,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-lounge-sofa",
+        "asset_id": "sofa",
+        "x": 14.4,
+        "z": 14.9,
+        "width": 2.3,
+        "depth": 0.9,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-lounge-coffee",
+        "asset_id": "coffee_table",
+        "x": 14.4,
+        "z": 13.1,
+        "width": 1.2,
+        "depth": 0.55,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-lounge-armchair",
+        "asset_id": "single_sofa",
+        "x": 16.5,
+        "z": 13.2,
+        "width": 0.8,
+        "depth": 0.8,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-innovation-sofa",
+        "asset_id": "sofa",
+        "x": 3.4,
+        "z": 8.9,
+        "width": 2.3,
+        "depth": 0.9,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-innovation-coffee",
+        "asset_id": "coffee_table",
+        "x": 3.4,
+        "z": 7.1,
+        "width": 1.2,
+        "depth": 0.55,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-innovation-armchair",
+        "asset_id": "single_sofa",
+        "x": 5.5,
+        "z": 7.2,
+        "width": 0.8,
+        "depth": 0.8,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-counter",
+        "asset_id": "kitchen_cabinet_base",
+        "x": 14.5,
+        "z": 6.7,
+        "width": 3,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-sink",
+        "asset_id": "kitchen_sink",
+        "x": 16.6,
+        "z": 6.7,
+        "width": 0.8,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-fridge",
+        "asset_id": "kitchen_fridge",
+        "x": 17.2,
+        "z": 8.1,
+        "width": 0.7,
+        "depth": 0.7,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-table",
+        "asset_id": "dining_table",
+        "x": 14,
+        "z": 8.65,
+        "width": 1.6,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-seat-a",
+        "asset_id": "chair",
+        "x": 12.3,
+        "z": 8.65,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-cafe-seat-b",
+        "asset_id": "chair",
+        "x": 15.7,
+        "z": 8.65,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-counter",
+        "asset_id": "kitchen_cabinet_base",
+        "x": 14.5,
+        "z": 12.7,
+        "width": 3,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-sink",
+        "asset_id": "kitchen_sink",
+        "x": 16.6,
+        "z": 12.7,
+        "width": 0.8,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-fridge",
+        "asset_id": "kitchen_fridge",
+        "x": 17.2,
+        "z": 14.1,
+        "width": 0.7,
+        "depth": 0.7,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-table",
+        "asset_id": "dining_table",
+        "x": 14,
+        "z": 14.65,
+        "width": 1.6,
+        "depth": 0.75,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-seat-a",
+        "asset_id": "chair",
+        "x": 12.3,
+        "z": 14.65,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": -90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-kitchen-seat-b",
+        "asset_id": "chair",
+        "x": 15.7,
+        "z": 14.65,
+        "width": 0.45,
+        "depth": 0.45,
+        "rotation": 90,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-library-bookcase",
+        "asset_id": "bookcase",
+        "x": 0.7,
+        "z": 14,
+        "width": 2.5,
+        "depth": 0.35,
+        "rotation": 90,
+        "height": 1.8,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-library-bench",
+        "asset_id": "bench",
+        "x": 2.5,
+        "z": 15.2,
+        "width": 1.4,
+        "depth": 0.45,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-wc-toilet",
+        "asset_id": "toilet",
+        "x": 5,
+        "z": 12.75,
+        "width": 0.45,
+        "depth": 0.6,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "ground",
+        "ref": "g-wc-basin",
+        "asset_id": "kitchen_sink",
+        "x": 5.2,
+        "z": 15.25,
+        "width": 0.7,
+        "depth": 0.5,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-focus-shelf",
+        "asset_id": "bookcase",
+        "x": 1.2,
+        "z": 12.7,
+        "width": 1.6,
+        "depth": 0.35,
+        "rotation": 0,
+        "height": 1.6,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-focus-bench",
+        "asset_id": "bench",
+        "x": 4.6,
+        "z": 15.1,
+        "width": 1.6,
+        "depth": 0.5,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-reading-shelf",
+        "asset_id": "bookcase",
+        "x": 1.2,
+        "z": 12.7,
+        "width": 1.6,
+        "depth": 0.35,
+        "rotation": 0,
+        "height": 1.6,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "second",
+        "ref": "s-reading-bench",
+        "asset_id": "bench",
+        "x": 4.6,
+        "z": 15.1,
+        "width": 1.6,
+        "depth": 0.5,
+        "rotation": 180,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-lab-workbench",
+        "asset_id": "work_surface",
+        "x": 14.5,
+        "z": 13,
+        "width": 2.7,
+        "depth": 0.8,
+        "rotation": 0,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "place_furniture",
+        "floor_id": "first",
+        "ref": "f-lab-shelving",
+        "asset_id": "open_shelving",
+        "x": 16.9,
+        "z": 14.4,
+        "width": 1.4,
+        "depth": 0.4,
+        "rotation": 90,
+        "height": 1.8,
+        "finish_palette": {
+          "wood": "#A88C67",
+          "upholstery": "#CAD3CC",
+          "metal": "#354943"
+        }
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-spine",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-spine",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-spine",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-spine-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 6
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-gallery",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-gallery",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-gallery",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-gallery-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 14
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-spine",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-spine",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-spine",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-spine-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 6
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-gallery",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-gallery",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-gallery",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-gallery-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-spine",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-spine",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-spine",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-spine-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 6
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-gallery",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-gallery",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-gallery",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-gallery-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 9,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-studio",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-studio",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-studio",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-studio-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 3
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-stairs",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-stairs",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-stairs",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-stairs-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 9
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-library",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-library",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-library",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-library-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 2,
+          "z": 14
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-wc",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-wc",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-wc",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-wc-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 5.5,
+          "z": 14
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-boardroom",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-boardroom",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-boardroom",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-boardroom-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 3
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-cafe",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-cafe",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-cafe",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-cafe-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 9
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      }
+    ],
+    [
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-lounge",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-lounge",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "ground",
+        "room_id": "g-lounge",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "ground",
+        "ref": "g-lounge-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 14
+        },
+        "height": 2.55,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-research",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-research",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-research",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-research-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 3
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-stairs",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-stairs",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-stairs",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-stairs-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 9
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-focus",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-focus",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-focus",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-focus-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-team",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-team",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-team",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-team-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 3
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lstairs",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lstairs",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lstairs",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-lstairs-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 9
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lab",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lab",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "first",
+        "room_id": "f-lab",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "first",
+        "ref": "f-lab-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-strategy",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-strategy",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-strategy",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-strategy-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 3
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-innovation",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-innovation",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-innovation",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-innovation-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 9
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-reading",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-reading",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-reading",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-reading-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 3.5,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-training",
+        "domain": "floor",
+        "material_id": "wood-oak"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-training",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-training",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-training-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 3
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-landing",
+        "domain": "floor",
+        "material_id": "concrete-polished"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-landing",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-landing",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-landing-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 9
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-kitchen",
+        "domain": "floor",
+        "material_id": "tile-ceramic"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-kitchen",
+        "domain": "wall",
+        "material_id": "paint"
+      },
+      {
+        "op": "set_room_material",
+        "floor_id": "second",
+        "room_id": "s-kitchen",
+        "domain": "exterior",
+        "material_id": "concrete-smooth"
+      },
+      {
+        "op": "add_light",
+        "floor_id": "second",
+        "ref": "s-kitchen-ambient",
+        "type": "ceiling_recessed",
+        "anchor": {
+          "kind": "point",
+          "x": 14.5,
+          "z": 14
+        },
+        "height": 2.9,
+        "color": "#FFF1D8",
+        "intensity": 1.2
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-window-g-spine-north",
+        "room_id": "g-spine",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 2,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-window-g-stairs-west",
+        "room_id": "g-stairs",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "west",
+        "position": 3,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-west-glazing",
+        "wall_id": "g-studio-edge-4",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-picture",
+        "position": 2.5,
+        "width": 2.4,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-east-glazing",
+        "wall_id": "g-boardroom-edge-2",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-picture",
+        "position": 2.5,
+        "width": 2.3,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "set_scene_lighting",
+        "floor_id": "ground",
+        "ambient_intensity": 0.65,
+        "sun_enabled": true,
+        "sun_hour": 15
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-window-f-spine-north",
+        "room_id": "f-spine",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 2,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-window-f-research-north",
+        "room_id": "f-research",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 3.5,
+        "width": 3,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-window-f-lstairs-east",
+        "room_id": "f-lstairs",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "east",
+        "position": 3,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "f-east-glazing",
+        "wall_id": "f-team-edge-2",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-picture",
+        "position": 2.5,
+        "width": 2.3,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "set_scene_lighting",
+        "floor_id": "first",
+        "ambient_intensity": 0.65,
+        "sun_enabled": true,
+        "sun_hour": 15
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-window-s-spine-north",
+        "room_id": "s-spine",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 2,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-window-s-strategy-north",
+        "room_id": "s-strategy",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 3.5,
+        "width": 3,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-window-s-training-north",
+        "room_id": "s-training",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "north",
+        "position": 3.5,
+        "width": 3,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-window-s-landing-east",
+        "room_id": "s-landing",
+        "type": "window",
+        "variant": "window-picture",
+        "wall": "east",
+        "position": 3,
+        "width": 2,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "second",
+        "ref": "s-west-glazing",
+        "wall_id": "s-innovation-edge-3",
+        "edge_index": 0,
+        "type": "window",
+        "variant": "window-picture",
+        "position": 2.5,
+        "width": 2.4,
+        "height": 1.3,
+        "sill_height": 1.1
+      },
+      {
+        "op": "set_scene_lighting",
+        "floor_id": "second",
+        "ambient_intensity": 0.65,
+        "sun_enabled": true,
+        "sun_hour": 15
+      },
+      {
+        "op": "set_roof",
+        "floor_id": "second",
+        "roof": {
+          "type": "flat",
+          "visible": true,
+          "material": "concrete-smooth",
+          "color": "#D9D8CC",
+          "thickness": 0.2,
+          "parapet": 0.25,
+          "sections": [
+            {
+              "id": "north-roof",
+              "floorId": "second",
+              "type": "flat",
+              "x": 0,
+              "z": 0,
+              "width": 18,
+              "depth": 12,
+              "thickness": 0.2,
+              "parapet": 0.25
+            },
+            {
+              "id": "west-roof",
+              "floorId": "second",
+              "type": "flat",
+              "x": 0,
+              "z": 12,
+              "width": 7,
+              "depth": 4,
+              "thickness": 0.2
+            },
+            {
+              "id": "east-roof",
+              "floorId": "second",
+              "type": "flat",
+              "x": 11,
+              "z": 12,
+              "width": 7,
+              "depth": 4,
+              "thickness": 0.2
+            },
+            {
+              "id": "gallery-canopy",
+              "floorId": "second",
+              "type": "flat",
+              "x": 7,
+              "z": 12,
+              "width": 4,
+              "depth": 4,
+              "thickness": 0.15
+            }
+          ]
+        }
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-entrance-legacy-g-gallery",
+        "room_id": "g-gallery",
+        "wall": "south",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-entrance-legacy-f-gallery",
+        "room_id": "f-gallery",
+        "wall": "south",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-entrance-legacy-s-gallery",
+        "room_id": "s-gallery",
+        "wall": "south",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-studio-link-legacy-g-studio-edge-2",
+        "wall_id": "g-studio-edge-2",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-meeting-link-legacy-g-boardroom-edge-4",
+        "wall_id": "g-boardroom-edge-4",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "ground",
+        "ref": "g-cafe-link-legacy-g-cafe-edge-3",
+        "wall_id": "g-cafe-edge-3",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 3,
+        "width": 2.4,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "ground",
+        "ref": "g-lounge-link-legacy-g-gallery",
+        "room_id": "g-gallery",
+        "wall": "east",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "first",
+        "ref": "f-northeast-link-legacy-f-team-edge-4",
+        "wall_id": "f-team-edge-4",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-southwest-link-legacy-f-gallery",
+        "room_id": "f-gallery",
+        "wall": "west",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "first",
+        "ref": "f-southeast-link-legacy-f-gallery",
+        "room_id": "f-gallery",
+        "wall": "east",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_wall_opening",
+        "floor_id": "second",
+        "ref": "s-west-gallery-link-legacy-s-innovation-edge-1",
+        "wall_id": "s-innovation-edge-1",
+        "edge_index": 0,
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 3,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-southwest-link-legacy-s-gallery",
+        "room_id": "s-gallery",
+        "wall": "west",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 1.8,
+        "height": 2.5,
+        "sill_height": 0
+      },
+      {
+        "op": "add_opening",
+        "floor_id": "second",
+        "ref": "s-southeast-link-legacy-s-gallery",
+        "room_id": "s-gallery",
+        "wall": "east",
+        "type": "opening",
+        "variant": "opening-passage",
+        "position": 2,
+        "width": 2.2,
+        "height": 2.5,
+        "sill_height": 0
+      }
+    ]
+  ],
+  "requested_requirements": [
+    {
+      "item": "desk",
+      "room_id": "g-studio",
+      "floor_id": "ground",
+      "quantity": 4
+    },
+    {
+      "item": "desk",
+      "room_id": "f-research",
+      "floor_id": "first",
+      "quantity": 4
+    },
+    {
+      "item": "desk",
+      "room_id": "f-team",
+      "floor_id": "first",
+      "quantity": 4
+    }
+  ],
+  "requested_routes": [
+    {
+      "label": "Entry to quiet studio",
+      "floor_id": "ground",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 3.5,
+        "z": 3
+      },
+      "clearance": 0.9
+    },
+    {
+      "label": "Entry to U stair approach",
+      "floor_id": "ground",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 2.5,
+        "z": 6.6
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "U arrival to project lab",
+      "floor_id": "first",
+      "from": {
+        "x": 3.9,
+        "z": 6.7
+      },
+      "to": {
+        "x": 14.5,
+        "z": 14.5
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "Research spine to L stair",
+      "floor_id": "first",
+      "from": {
+        "x": 9,
+        "z": 9
+      },
+      "to": {
+        "x": 12.9,
+        "z": 6.65
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "L arrival to training room",
+      "floor_id": "second",
+      "from": {
+        "x": 16.75,
+        "z": 10.5
+      },
+      "to": {
+        "x": 12.2,
+        "z": 3
+      },
+      "clearance": 0.8
+    },
+    {
+      "label": "Sky gallery to kitchen",
+      "floor_id": "second",
+      "from": {
+        "x": 9,
+        "z": 14
+      },
+      "to": {
+        "x": 12,
+        "z": 13.1
+      },
+      "clearance": 0.9
+    }
+  ],
+  "auto_repair": true
+}

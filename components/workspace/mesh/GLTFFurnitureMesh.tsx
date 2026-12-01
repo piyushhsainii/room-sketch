@@ -2,7 +2,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PlacedFurniture } from '../lib/furniture-constants'
 import type { FurnitureModelDef } from './furniture-model-registry'
@@ -11,6 +11,11 @@ import { getMaterialsFor } from '../texture/universalMaterials'
 import { useTextureMaterialProps } from './furnitureMesh'
 import { useClickVsDrag } from '@/lib/helpers'
 import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib/custom-furniture'
+import { removeSurfaceMaps, SceneTextures } from '../texture/scene-textures'
+import { staticFurnitureTemplate } from '../lib/static-furniture-template'
+import { SceneRenderOptimizations } from '../lib/render-policy'
+import { CheapPreviewGlass } from '../PreviewGlassMaterial'
+import { previewGlassParameters } from '../lib/preview-glass'
 
 const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
@@ -36,6 +41,9 @@ export function GLTFFurnitureMesh({
     transparent?: boolean
 }) {
     const itemTransparent = transparent || opacity < 1
+    const showTextures = useContext(SceneTextures)
+    const optimize = useContext(SceneRenderOptimizations)
+    const cheapGlass = useContext(CheapPreviewGlass)
 
     const groupRef = useRef<THREE.Group>(null)
 
@@ -54,8 +62,8 @@ export function GLTFFurnitureMesh({
      * instance does not modify the original cached GLTF scene.
      */
     const cloned = useMemo(() => {
-        return scene.clone(true)
-    }, [scene])
+        return (optimize ? staticFurnitureTemplate(scene) : scene).clone(true)
+    }, [scene, optimize])
 
     // -------------------------------------------------------------------------
     // MEASURE MODEL
@@ -74,6 +82,7 @@ export function GLTFFurnitureMesh({
     }, [cloned])
 
     useEffect(() => {
+        if (process.env.NODE_ENV !== 'development') return
         console.log('[REAL SIZE]', def.url, {
             x: measuredSize[0],
             y: measuredSize[1],
@@ -205,6 +214,7 @@ export function GLTFFurnitureMesh({
     // -------------------------------------------------------------------------
 
     useEffect(() => {
+        if (process.env.NODE_ENV !== 'development') return
         const found: string[] = []
 
         cloned.traverse((obj) => {
@@ -283,6 +293,9 @@ export function GLTFFurnitureMesh({
                  * material.
                  */
                 const mat = srcMaterial.clone() as THREE.Material
+                if (mat instanceof THREE.MeshPhysicalMaterial)
+                    Object.assign(mat, previewGlassParameters(mat.transmission, mat.opacity, cheapGlass))
+                if (!showTextures) removeSurfaceMaps(mat)
 
                 // -------------------------------------------------------------
                 // MATERIAL SLOT CHECK
@@ -556,6 +569,8 @@ export function GLTFFurnitureMesh({
         def,
         opacity,
         itemTransparent,
+        showTextures,
+        cheapGlass,
         textures,
         status,
         textureScale,
@@ -610,7 +625,7 @@ export function GLTFFurnitureMesh({
     // -------------------------------------------------------------------------
     const clickHandlers = useClickVsDrag(handleClick)
 
-    console.log('[GLTFFurnitureMesh]', {
+    if (process.env.NODE_ENV === 'development') console.log('[GLTFFurnitureMesh]', {
         type: f.type,
         materialId: f.materialId,
         material: overrideMat,

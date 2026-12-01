@@ -167,7 +167,7 @@
 .landing .capability-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  min-height: clamp(480px, 49vw, 628px);
+  height: clamp(240px, 24.5vw, 314px);
   border-bottom: 1px solid #e8e8e8;
 }
 .landing .capability-copy {
@@ -175,21 +175,21 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  padding: 64px clamp(32px, 5.8vw, 74px);
+  padding: 16px clamp(24px, 4vw, 52px);
 }
 .landing .capability-eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   font-size: 13px;
   font-weight: 400;
   line-height: 20px;
 }
 .landing .capability-copy h3 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   max-width: 460px;
-  font-size: clamp(30px, 3.17vw, 40px);
+  font-size: clamp(24px, 2.3vw, 30px);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.025em;
@@ -198,7 +198,7 @@
   margin: 0;
   max-width: 470px;
   color: #525252;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -206,7 +206,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-top: 22px;
+  margin-top: 14px;
   color: #427fc7;
   font-size: 15px;
   font-weight: 500;
@@ -221,17 +221,17 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 70px 30px 110px;
+  padding: 18px 24px 54px;
   border-left: 1px solid #e8e8e8;
   background: repeating-linear-gradient(135deg, #fafafa 0 2px, #f2f2f2 2px 3px);
   overflow: hidden;
 }
-.landing .capability-image { width: 100%; }
-.landing .capability-image img { display: block; width: 100%; height: auto; }
+.landing .capability-image { width: 100%; height: 100%; min-height: 0; }
+.landing .capability-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .landing .capability-tags {
   position: absolute;
   right: 28px;
-  bottom: 30px;
+  bottom: 12px;
   left: 28px;
   display: flex;
   flex-wrap: wrap;
@@ -254,7 +254,7 @@
 .landing .capability-row[data-reversed="true"] .capability-copy {
   grid-column: 2;
   grid-row: 1;
-  padding-left: clamp(32px, 4.9vw, 63px);
+  padding-left: clamp(24px, 4vw, 52px);
 }
 .landing .capability-row[data-reversed="true"] .capability-visual {
   grid-column: 1;
@@ -265,23 +265,24 @@
 @media (max-width: 767px) {
   .landing .capabilities { padding-top: 64px; }
   .landing .capabilities-heading { padding: 0 24px 36px; }
-  .landing .capability-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .landing .capability-row { grid-template-columns: minmax(0, 1fr); height: auto; }
   .landing .capability-copy,
   .landing .capability-row[data-reversed="true"] .capability-copy {
     grid-column: 1;
     grid-row: 1;
-    padding: 52px 28px 40px;
+    padding: 24px 28px 20px;
   }
   .landing .capability-visual,
   .landing .capability-row[data-reversed="true"] .capability-visual {
     grid-column: 1;
     grid-row: 2;
-    min-height: 330px;
-    padding: 40px 24px 94px;
+    height: 165px;
+    padding: 12px 20px 48px;
     border: 0;
     border-top: 1px solid #e8e8e8;
   }
-  .landing .capability-tags { right: 18px; bottom: 24px; left: 18px; font-size: 12px; }
+  .landing .capability-tags { right: 18px; bottom: 10px; left: 18px; font-size: 11px; }
+  .landing .capability-tags li { padding: 3px 7px; }
 }
 
 .landing-mcp { scroll-margin-top: 110px; margin: 48px 32px 80px; padding: clamp(28px,4vw,56px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 48px; align-items: center; border: 1px solid var(--landing-line); border-radius: 24px; background: var(--landing-canvas); }

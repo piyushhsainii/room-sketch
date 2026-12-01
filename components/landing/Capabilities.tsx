@@ -13,44 +13,44 @@ const ITEMS: Item[] = [
   {
     code: "A-101",
     title: "Floor plan → live 3D",
-    desc: "Draw rooms, walls, doors, windows, and stairs to scale in metres. The live 3D view follows each edit, so you can refine the layout and check the result without rebuilding the model.",
+    desc: "Draw rooms, walls, doors, and stairs to scale. See every edit take shape instantly in the live 3D model.",
     tags: ["Node editor", "Real units", "Real-time 3D sync"],
-    image: "/preview-assets/floor2d-live-model.png",
+    image: "/preview-assets/workspace-plan-model.webp",
   },
   {
     code: "A-150",
     title: "Snapshot exports",
-    desc: "Capture any floor or room as a 2D or 3D image. Use a top-down view to review the layout, an angled view to show how rooms connect, or an eye-level shot to present the space.",
+    desc: "Capture top-down, isometric, front, and side views. Export individual snapshots or a complete presentation set.",
     tags: ["2D + 3D export", "Any angle", "Per floor/room"],
-    image: "/preview-assets/floor2d-live-model2.png",
+    image: "/preview-assets/workspace-exports.webp",
   },
   {
     code: "A-401",
     title: "Materials",
-    desc: "Choose from more than 50 materials for walls, floors, doors, and furniture. Swap a finish for an individual room or wall face, then see how it looks next to the surrounding materials in 3D.",
+    desc: "Choose from 50+ finishes for walls, floors, and furniture. Compare materials together in the live 3D view.",
     tags: ["50+ materials", "Per-room control", "Pro"],
-    image: "/preview-assets/floor2d-live-model3.png",
+    image: "/preview-assets/workspace-materials.webp",
   },
   {
     code: "A-301",
     title: "Walkthrough",
-    desc: "Walk through your model at eye level and see the space as a visitor would. Check sightlines from a doorway, how furniture fits, and what you see as you move between rooms.",
+    desc: "Step inside at eye level. Check sightlines, furniture placement, and the feel of moving from room to room.",
     tags: ["Walk Mode", "Pro"],
-    image: "/preview-assets/floor2d-live-model4.png",
+    image: "/preview-assets/workspace-walkthrough.webp",
   },
   {
     code: "A-501",
     title: "Live shareable link",
-    desc: "Send a link to the active floor so clients or collaborators can open it straight in their browser. They can orbit, zoom, or walk through the model at their own pace without setting up an account.",
+    desc: "Let clients explore your design in their browser. Orbit, zoom, or walk through the model without an account.",
     tags: ["Interactive 3D", "No sign-up", "Active floor"],
-    image: "/preview-assets/floor2d-live-model5.png",
+    image: "/preview-assets/workspace-sharing.webp",
   },
   {
     code: "A-601",
     title: "Community spotlight",
-    desc: "Explore floor plans in the community showcase to see how others approach layouts and finishes. Standout projects can be featured so others can explore the design and its 3D model.",
+    desc: "Discover layouts and finishes from other creators. Open a public project and explore the design in 3D.",
     tags: ["Featured designs", "Community showcase"],
-    image: "/preview-assets/floor2d-live-model6.png",
+    image: "/preview-assets/workspace-community.webp",
   },
 ];
 
@@ -101,7 +101,7 @@ function Row({ item, index }: { item: Item; index: number }) {
       </div>
       <div className="capability-visual">
         <div className="capability-image">
-          <img src={item.image} alt={item.title} loading="lazy" decoding="async" width={2555} height={1113} />
+          <img src={item.image} alt={item.title} loading="lazy" decoding="async" width={2048} height={927} />
         </div>
         <ul className="capability-tags" aria-label={`${item.title} features`}>
           {item.tags.map((t) => (

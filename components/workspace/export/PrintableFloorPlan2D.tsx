@@ -6,6 +6,7 @@ import { deriveClosedPolygons, getSegmentOpeningWorldPos, polygonAreaM2 } from '
 import { outdoorBounds, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '../lib/outdoor-constants'
 import { STAIRS_LABELS } from '../lib/stairs-constants'
 import { FURNITURE_LABELS, getFurnitureFootprintFor } from '../lib/furniture-constants'
+import { bboxForEntity } from '@/lib/helpers'
 
 
 // Standard architectural print scales — denominator is "1 unit on paper = N
@@ -29,6 +30,8 @@ interface Props {
     floorLabel?: string
     showFurniture?: boolean
     showLabels?: boolean
+    highlightedEntityIds?: readonly string[]
+    viewportBounds?: ReturnType<typeof computeBoundsM>
 }
 
 // Picks the smallest of the standard scales that fits the plan's bounding
@@ -45,7 +48,7 @@ export function pickAutoScale(fp: FloorPlanState, paperSize: 'A4' | 'A3' | 'Lett
     return PRINT_SCALES[PRINT_SCALES.length - 1]!
 }
 
-function computeBoundsM(fp: FloorPlanState) {
+export function computeBoundsM(fp: FloorPlanState) {
     const xs: number[] = [], zs: number[] = []
     for (const r of fp.rooms) { xs.push(r.x, r.x + r.width); zs.push(r.z, r.z + r.depth) }
     for (const n of fp.lineNodes ?? []) { xs.push(n.x); zs.push(n.z) }
@@ -70,8 +73,8 @@ function mmPerM(scale: PrintScale) { return 1000 / scale }
  * from `fp` and the chosen scale, per the plan's requirement that this be a
  * separate rendering target rather than a stripped-down draw2D.
  */
-export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, projectName, showFurniture = true, showLabels = true }: Props) {
-    const bounds = computeBoundsM(fp)
+export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, projectName, showFurniture = true, showLabels = true, highlightedEntityIds = [], viewportBounds }: Props) {
+    const bounds = viewportBounds ?? computeBoundsM(fp)
     const mmPerMeter = mmPerM(scale)
     const margin = 20 // mm
     const titleBlockH = 24 // mm, reserved at bottom
@@ -94,6 +97,12 @@ export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, project
             style={{ background: '#FFFFFF' }}
         >
             {/* ── Room walls + area labels ─────────────────────────────── */}
+            {highlightedEntityIds.map(id => {
+                const bounds = bboxForEntity(fp, id)
+                return bounds ? <rect key={id} x={px(bounds.minX) - 1} y={py(bounds.minZ) - 1}
+                    width={(bounds.maxX - bounds.minX) * mmPerMeter + 2} height={(bounds.maxZ - bounds.minZ) * mmPerMeter + 2}
+                    fill="#dceba5" fillOpacity={0.4} stroke="#7d9a35" strokeWidth={0.7} /> : null
+            })}
             {fp.rooms.map(room => {
                 const x = px(room.x), y = py(room.z)
                 const w = room.width * mmPerMeter, d = room.depth * mmPerMeter

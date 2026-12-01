@@ -83,6 +83,8 @@ type Scene3DProps = {
     quality?: SceneQuality
     outdoorGuide?: ReturnType<typeof previewOutdoorAnchor>
     onInteriorOrbit?: () => void
+    preserveCamera?: boolean
+    onCameraInteraction?: () => void
 }
 
 const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
@@ -107,7 +109,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         revisionHighlights,
         activeFp: liveFp,
         cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, inspectionFloors, floorSpacing = 0, roof,
-        designed = false, quality = 'balanced', onInteriorOrbit, outdoorGuide
+        designed = false, quality = 'balanced', onInteriorOrbit, outdoorGuide,
+        preserveCamera = false, onCameraInteraction
     },
     ref
 ) {
@@ -311,6 +314,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             invalidate()
             return
         }
+        if (preserveCamera) return
         const startPos = controls.object.position.clone()
         const startLookAt = controls.target.clone()
 
@@ -509,6 +513,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 <WalkModeControls key={activeFloorId} fp={activeFp} surfacesKey={floorsToRender} pose={walkPoseRef} onExit={onExitWalk} />
             ) : (
                 <OrbitControls
+                    onStart={onCameraInteraction}
                     ref={controlsRef}
                     makeDefault
                     onEnd={() => {

@@ -14,6 +14,7 @@ import { SceneRenderOptimizations } from './lib/render-policy';
 
 type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal"> & {
     sceneRef: Ref<Scene3DHandle>;
+    suspended?: boolean;
 };
 
 function FirstSceneFrame({ onReady }: { onReady: () => void }) {
@@ -28,7 +29,7 @@ function FirstSceneFrame({ onReady }: { onReady: () => void }) {
     return null;
 }
 
-export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
+export default function EditorPreview({ sceneRef, suspended = false, ...sceneProps }: Props) {
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
     const [requestedQuality] = useSceneQuality();
@@ -44,7 +45,7 @@ export default function EditorPreview({ sceneRef, ...sceneProps }: Props) {
         <div className="relative size-full">
             <ResilientCanvas
                 onContextLoss={onContextLoss}
-                frameloop={frameLoop}
+                frameloop={suspended ? 'never' : frameLoop}
                 shadows={quality === 'performance' ? false : 'percentage'}
                 gl={{
                     antialias: quality !== 'performance',

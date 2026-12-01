@@ -3,6 +3,7 @@ import { adminClient, authorize, type McpPrincipal } from '@/mcp/auth';
 import type { DesignDocument } from '@/mcp/document';
 import { payloadHash } from '@/mcp/payload-hash';
 import type { RunPhase } from './types';
+import { createCheckpointBatchHook } from './checkpoints.server';
 export const liveAgentEnabled = () => process.env.LIVE_AGENT_SYNC === 'true';
 export type CompletedBatch = { runId: string; ownerId: string; projectId?: string; baseRevision?: string | null;
  document: DesignDocument; batchIndex: number; final?: boolean };
@@ -15,6 +16,7 @@ async function optionalHook(task: () => Promise<void>) {
  finally { clearTimeout(timer); }
 }
 export function registerCompletedBatchHook(hook: CompletedBatchHook) { batchHooks.add(hook); return () => batchHooks.delete(hook); }
+registerCompletedBatchHook(createCheckpointBatchHook());
 export type RunDetail = { key?: string; checkpointVersion?: number; revision?: string; projectId?: string };
 export type BuildRunContext = { id: string; emit: (phase: RunPhase, detail?: RunDetail) => Promise<void>;
  bindSave: (hash: string) => Promise<void>; completedBatch: (batch: Pick<CompletedBatch,'document'|'batchIndex'|'final'>) => Promise<void> };

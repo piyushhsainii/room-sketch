@@ -5,6 +5,7 @@ import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { ShareDialog } from "../ui/ExportShareable";
 import { CheckIcon, XIcon } from "lucide-react";
+import { isWorkspaceDraft, projectPreviewUrl } from "@/lib/workspace/project-preview";
 
 type SortMode = "newest" | "oldest" | "name";
 
@@ -241,10 +242,11 @@ export function ProjectCard({
         }
     }
 
-    const thumbnail = project.thumbnail_url || project.render_url || project.floorplan_url;
+    const draft = isWorkspaceDraft(project);
+    const thumbnail = draft ? null : projectPreviewUrl(project);
     const renderCount = Array.isArray(project.renders) ? project.renders.length : 1;
-    const subtitle = project.subtitle || (project.status ? formatStatusLabel(project.status) : "Layout project");
-    const description = project.description || "A floorplan project ready to explore, refine, and share.";
+    const subtitle = draft ? "Workspace in progress" : project.subtitle || (project.status ? formatStatusLabel(project.status) : "Layout project");
+    const description = draft ? "Your workspace is ready for you or your agent. The preview will appear when a layout is saved." : project.description || "A floorplan project ready to explore, refine, and share.";
 
     return (
         <div
@@ -280,24 +282,30 @@ export function ProjectCard({
                 {thumbnail ? (
                     <img
                         src={thumbnail}
+                        onError={event => {
+                            event.currentTarget.onerror = null;
+                            const fallback = `/api/projects/${project.id}/snapshot?v=${encodeURIComponent(project.updated_at ?? "")}`;
+                            if (event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
+                        }}
                         alt=""
                         style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "cover",
+                            objectFit: "contain",
                             display: "block",
                             transform: hovered ? "scale(1.03)" : "scale(1)",
                             transition: "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)",
                         }}
                     />
                 ) : (
-                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", gap: 12, alignItems: "center", justifyContent: "center" }}>
                         <FloorplanIcon />
+                        {draft && <span style={{ fontSize: 13, color: CLAY.textMuted }}>No layout saved yet</span>}
                     </div>
                 )}
 
                 {/* Top-left status badge — soft glassy gradient wash pill, like "Suggest for you" */}
-                {project.status && (
+                {(draft || project.status) && (
                     <div style={{
                         position: "absolute", top: 12, left: 12,
                         padding: "6px 14px", borderRadius: 999,
@@ -306,7 +314,7 @@ export function ProjectCard({
                         color: "#3f3f46", fontSize: 12, fontWeight: 500, letterSpacing: "normal",
                         boxShadow: "none",
                     }}>
-                        {formatStatusLabel(project.status)}
+                        {draft ? "Draft" : formatStatusLabel(project.status)}
                     </div>
                 )}
 
@@ -456,7 +464,12 @@ export function ProjectCard({
                 </p>
 
                 {/* Bottom row — star where the reference shows price, CTA where it shows "Buy Now" */}
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
+                {draft ? (
+                    <button type="button" onClick={event => { event.stopPropagation(); onOpen(); }}
+                        style={{ alignSelf: "flex-start", padding: "10px 16px", borderRadius: 12, border: `1px solid ${CLAY.border}`, background: CLAY.surfaceChip, color: CLAY.textPrimary, cursor: "pointer", marginTop: 10 }}>
+                        Open workspace
+                    </button>
+                ) : <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
                     <button
                         onClick={handleToggleStar}
                         onMouseEnter={e => { e.stopPropagation(); setStarHovered(true); }}
@@ -514,7 +527,7 @@ export function ProjectCard({
                             : "Post to Community"}
                         {!published && <ArrowIcon color="#333" />}
                     </button>
-                </div>
+                </div>}
             </div>
 
             {shareOpen && (

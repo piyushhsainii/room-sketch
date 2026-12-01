@@ -3428,9 +3428,9 @@ export default function FloorPlanEditor({
         if (onDraftChange) onDraftChange(getProjectFloorPlanForSave(), sceneConfig)
     }, [fp, sceneConfig, getProjectFloorPlanForSave, onDraftChange])
 
-    const updateThumbnail = useCallback(async (saved: { projectId: string; revision: string }) => {
+    const updateThumbnail = useCallback(async (saved: { projectId: string; revision: string }, capture: Promise<Blob | null | undefined>) => {
         try {
-            const blob = await scene3DRef.current?.captureSnapshot()
+            const blob = await capture
             if (!blob) return
 
             const formData = new FormData()
@@ -3452,9 +3452,12 @@ export default function FloorPlanEditor({
         const plan = { ...current, floors: current.floors.map(floor =>
             floor.id === current.activeFloorId ? { ...floor, state: fp } : floor
         ) }
+        // Capture before the network save: edits made while it is pending must
+        // never become the thumbnail for the revision being saved now.
+        const capture = Promise.resolve(scene3DRef.current?.captureSnapshot()).catch(() => null)
         const saved = await onSave(plan, sceneConfig)
         setLastSavedSnapshot({ plan, sceneConfig })
-        void updateThumbnail(saved)
+        void updateThumbnail(saved, capture)
     }, [onSave, getProjectFloorPlanForSave, updateThumbnail])
 
     const handleDividerMouseUp = useCallback(() => {

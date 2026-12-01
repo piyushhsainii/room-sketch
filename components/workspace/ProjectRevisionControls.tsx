@@ -1,5 +1,7 @@
 'use client';
 
+import { useAgentActivity } from '@/lib/live-agent/client';
+import { liveAgentClientEnabled } from '@/lib/live-agent/types';
 import { useEffect, useRef, useState } from 'react';
 import type { EditorDraft, EditorSnapshot } from '@/lib/workspace/editor-drafts';
 import { renderPreview } from '@/mcp/preview';
@@ -30,13 +32,17 @@ type Props = {
   onDismissDraft: (draft: EditorDraft) => void;
   onCancelConflict: () => void;
   onCopy: () => Promise<void>;
+  onAutoReload: (revision: string) => Promise<boolean>;
   onReload: (changes?: RevisionSummary) => Promise<void>;
   getSnapshot: () => EditorSnapshot | undefined;
   onRestore: (revision: string | null) => Promise<void>;
 };
 
 export function ProjectRevisionControls({ projectId, base, dirty, conflict, draft, onRecover, onDismissDraft,
-  onCancelConflict, onCopy, onReload, onRestore, getSnapshot }: Props) {
+  onCancelConflict, onCopy, onReload, onAutoReload, onRestore, getSnapshot }: Props) {
+  const {runs} = useAgentActivity();
+  const savedRun = runs.find(run => run.project_id === projectId && run.phase === 'saved');
+  const attempted = useRef<string | undefined>(undefined);
   const [head, setHead] = useState<Head>();
   const [dismissed, setDismissed] = useState<string | null>();
   const [panel, setPanel] = useState<'history' | 'differences'>();
@@ -65,14 +71,26 @@ export function ProjectRevisionControls({ projectId, base, dirty, conflict, draf
     void poll();
     const timer = window.setInterval(poll, 10_000);
     const onVisible = () => { void poll(); };
+    window.addEventListener('focus',onVisible);
+    window.addEventListener('roomsketch:projects-changed',onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus',onVisible);
+      window.removeEventListener('roomsketch:projects-changed',onVisible);
     };
-  }, [projectId, base]);
+  }, [projectId, base, savedRun?.committed_revision]);
+
+  useEffect(() => {
+    const revision=head?.revision;
+    if (!liveAgentClientEnabled || !revision || revision===base || savedRun?.committed_revision!==revision ||
+        dirty || draft || conflict || panel || busy || attempted.current===revision) return;
+    attempted.current=revision;
+    void onAutoReload(revision).catch(()=>{});
+  },[head?.revision,base,savedRun?.committed_revision,dirty,draft,conflict,panel,busy,onAutoReload]);
 
   useEffect(() => {
     const node = dialog.current;
@@ -143,7 +161,7 @@ export function ProjectRevisionControls({ projectId, base, dirty, conflict, draf
         {showBanner && <div className="rounded-lg border border-slate-300 bg-white p-3 shadow">
           <p role="status">{head.source === 'mcp' ? 'An agent updated this project' : 'This project was updated in another session'}{head.revision ? ` (rev ${head.revision.slice(0, 8)})` : ''}. {dirty && 'Loading the saved design keeps your unsaved edits as a recoverable draft.'}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className={button} onClick={review}>Review changes</button>
+            <button type="button" className={button} onClick={review}>{head.source === 'mcp' || savedRun?.committed_revision===head.revision ? 'Review AI changes' : 'Review changes'}</button>
             <button type="button" className={button} onClick={loadLatest}>Load latest</button>
             <button type="button" className={button} onClick={() => setDismissed(head.revision)}>Dismiss</button>
           </div>

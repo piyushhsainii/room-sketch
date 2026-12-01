@@ -1,0 +1,17 @@
+# Phase 1 integration contract
+
+Baseline: remote origin/master verified 2026-12-01 at c247f40 (includes 12ecf47).
+
+Storage: public.agent_runs: id UUID, owner_id UUID, project_id UUID nullable, base_revision text nullable, request_key text, phase text, sequence bigint, checkpoint_version integer, committed_revision text nullable, created_at/updated_at/expires_at timestamptz. public.agent_run_events: run_id, sequence, phase, checkpoint_version, committed_revision, created_at. Owner SELECT RLS; service-only writes. No project creation for preview.
+
+Read: GET /api/live-agent/runs returns {runs}; ?run_id=UUID&after=N returns {run,events,has_more}. Owner comes from cookie auth; no arbitrary owner parameters. Private Broadcast topic agent-activity:<owner UUID>, event activity, payload only {run_id,sequence,phase,checkpoint_version?,committed_revision?}. One shared browser subscription per tab; GET is truth.
+
+MCP hooks owned by Phase 1: lib/live-agent/server.ts exports beginBuildRun(principal,{requestId,projectId?,baseRevision?,identityHash}) => Promise<BuildRunContext | undefined>. BuildRunContext {id, emit(phase,detail?), completedBatch({document,batchIndex,final?})}. It also exports registerCompletedBatchHook(callback) returning unregister; callback receives {runId,ownerId,projectId,baseRevision,document,batchIndex,final}. Hooks are best effort, awaited with a two-second upper bound, and isolated from build success. Writers must bound their own work and support late completion. Phase 2 may register a writer or pass it through registerWorkspaceBuildTools(..., {completedBatch}); never broadcast geometry. Hook receives fully completed stage only. stageWorkspaceBuild retains sync API; async entry-point staging drains batches through async stageWorkspaceBuildObserved.
+
+Phase 3: bind optional opaque run ref before beginBuildRun; validate owner, target, saved base, scope on each call. No merge by name/time. Existing workspace-build default identity is owner + token_id + request_id + build identity hash (excludes preview controls/token), so preview/save/retry share a run without changing signed-preview input. Phase 3 adapter can supply explicit context through registerWorkspaceBuildTools(..., {beginRun}); do not include optional metadata in preview signature/hash.
+
+Watch route reserved: /agent/runs/[runId]. Phase 2 viewer import: components/live-agent/LiveAgentWatchViewer. Phase 1 initially shows owner-only timeline and saved project link. Phases independently gated: LIVE_AGENT_SYNC=true server and NEXT_PUBLIC_LIVE_AGENT_SYNC=true client, default off. Phase 2/3 add own flags.
+
+Legacy preview_changes has no request_id: each accepted preview gets its own server-issued run. apply_changes gets an idempotent receipt-bound run. Phase 3 owns cross-call linking; no inference from project names or timestamps is used. Both paths emit completed batch and final validation hooks. Phase 2 must register hooks from server composition in every serving process, not from a separate API request.
+
+Dependencies for Phase 3: add atomic owner/scope/base admission and bounded summary persistence, preserve an immutable initial target (project_id changes on create commit), and bind the actual linked save token/request/hash for receipt reconciliation. Current Phase 1 binds the original token/request and save hash because legacy workspace preview/save share request_id. Do not use the Phase 3 fixture store in production.

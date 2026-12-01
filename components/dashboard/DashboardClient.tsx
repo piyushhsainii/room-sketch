@@ -1,4 +1,5 @@
 "use client";
+import { AgentActivity } from '@/components/agent-activity/AgentActivity';
 
 import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
@@ -374,6 +375,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
             overflowY: "auto",
           }}
         >
+          <AgentActivity />
           {renderContent()}
         </div>
       </div>

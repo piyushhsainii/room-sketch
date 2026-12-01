@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { canApplyCommittedRevision } from '@/lib/live-agent/revision-refresh';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { FloorPlanState } from "@/components/workspace/lib/constants";
@@ -21,7 +22,7 @@ const WorkspaceContainer = dynamic(
 
 const FloorPlanEditor = dynamic(
     () => import("@/components/workspace/FloorPlanEditor"),
-    { ssr: false, loading: () => <ProjectLoading label="Opening floor plan editor…" /> }
+    { ssr: false, loading: () => <ProjectLoading label="Opening floor plan editorâ€¦" /> }
 );
 
 function ProjectLoading({ label }: { label: string }) {
@@ -32,6 +33,9 @@ export default function ProjectViewerPage() {
     const params = useParams<{ projectId: string }>();
     const router = useRouter();
     const revisionRef = useRef<string | null>(null);
+    const dirtyRef = useRef(false);
+    const editingVersion = useRef(0);
+    const savingRef = useRef(false);
     const [project, setProject] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -48,15 +52,41 @@ export default function ProjectViewerPage() {
     const recoveredSource = useRef<EditorDraft>(undefined);
     const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const projectId = params.projectId;
+    const currentProjectId = useRef(projectId);
+    useLayoutEffect(() => {
+        currentProjectId.current = projectId;
+        return () => { currentProjectId.current = ''; };
+    }, [projectId]);
     const loginHref = `/login?${new URLSearchParams({ redirectTo: `/projects/${params.projectId}` })}`;
 
     const trackDraft = useCallback((snapshot: EditorSnapshot, changed: boolean) => {
+        dirtyRef.current = changed;
+        editingVersion.current++;
         setDirty(changed);
         latestDraft.current = snapshot;
         clearTimeout(draftTimer.current);
         if (changed) draftTimer.current = setTimeout(() => {
             void saveEditorDraft(projectId, revisionRef.current, snapshot).catch(() => {});
         }, 700);
+    }, [projectId]);
+
+    const autoReload = useCallback(async (expected: string) => {
+        const guard = () => ({base:revisionRef.current,dirty:dirtyRef.current,editingVersion:editingVersion.current,saving:savingRef.current});
+        const before = guard();
+        if (before.dirty || before.saving) return false;
+        const response = await fetch(`/api/projects/${projectId}?view=editor`, {cache:'no-store'});
+        if (!response.ok) return false;
+        const body = await response.json();
+        const saved = body.project ?? body;
+        const revision = saved.floorplan_editor_state?.revision ?? null;
+        if (currentProjectId.current !== projectId || !canApplyCommittedRevision(before,guard(),revision,expected)) return false;
+        revisionRef.current = revision;
+        setBase(revision);
+        setProject(saved);
+        setRecovered(undefined);
+        setHighlights(undefined);
+        setEditorInstance(instance => instance+1);
+        return true;
     }, [projectId]);
 
     useEffect(() => () => clearTimeout(draftTimer.current), [projectId]);
@@ -96,6 +126,7 @@ export default function ProjectViewerPage() {
                 const loadedProject = body.project ?? body;
                 revisionRef.current = loadedProject.floorplan_editor_state?.revision ?? null;
                 setBase(revisionRef.current);
+                dirtyRef.current = false;
                 setDirty(false);
                 setConflict(false);
                 setRecovered(undefined);
@@ -124,7 +155,7 @@ export default function ProjectViewerPage() {
 
     if (loading) {
         return (
-            <ProjectLoading label="Loading floor plan…" />
+            <ProjectLoading label="Loading floor planâ€¦" />
         );
     }
 
@@ -140,6 +171,8 @@ export default function ProjectViewerPage() {
     }
 
     async function saveProject(projectFloorPlan: ProjectFloorPlan, cfg: SceneConfig) {
+        savingRef.current = true;
+        try {
         const prior = revisionRef.current;
         const started = Date.now();
         const res = await fetch("/api/workspace/floorplan-editor-state", {
@@ -172,6 +205,7 @@ export default function ProjectViewerPage() {
             recoveredSource.current = undefined;
         }
         return { projectId: project.id as string, revision: body.revision as string };
+        } finally { savingRef.current = false; }
     }
 
     async function reload(changes?: RevisionSummary) {
@@ -233,12 +267,14 @@ export default function ProjectViewerPage() {
                 onClose={() => router.push("/dashboard")}
             />
             {editorLiveSync && <ProjectRevisionControls projectId={projectId} base={base} dirty={dirty} draft={draft}
-                conflict={conflict} onCancelConflict={() => setConflict(false)} onCopy={saveCopy} onReload={reload}
+                conflict={conflict} onCancelConflict={() => setConflict(false)} onCopy={saveCopy} onReload={reload} onAutoReload={autoReload}
                 getSnapshot={() => latestDraft.current} onRestore={restoreRevision} onRecover={local => {
                     if (dirty && !window.confirm("Replace the current unsaved edits with the recovered draft?")) return;
                     revisionRef.current = local.base || null;
                     setBase(revisionRef.current);
                     recoveredSource.current = local;
+                    dirtyRef.current = true;
+                    editingVersion.current++;
                     setRecovered(local);
                     setDraft(undefined);
                     setEditorInstance(instance => instance + 1);
@@ -250,7 +286,7 @@ export default function ProjectViewerPage() {
         );
     }
 
-    // AI-extracted floor plan — original extraction flow, unchanged, out of
+    // AI-extracted floor plan â€” original extraction flow, unchanged, out of
     // multi-floor scope per Phase 3 discussion.
     return (
         <WorkspaceContainer

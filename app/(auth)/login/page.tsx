@@ -1,3 +1,4 @@
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import Link from "next/link";
 import { inter } from "../../fonts/inter";
 import GoogleSignIn from "./GoogleSignIn";
@@ -16,10 +17,9 @@ export default async function LoginPage({ searchParams }: {
                 <header>
                     <Link
                         href="/"
-                        className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white py-1.5 pr-4 pl-2 text-base font-semibold tracking-tight shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+                        className="inline-flex items-center rounded-full border border-neutral-200 bg-white px-3 py-2 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-4"
                     >
-                        <img src="/room-sketch-logo-removebg-preview.png" alt="" width={36} height={36} />
-                        roomsketch
+                        <RoomSketchLogo />
                     </Link>
                 </header>
 

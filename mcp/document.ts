@@ -127,7 +127,9 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
     if (Object.hasOwn(refs, ref)) throw new McpToolError('duplicate_reference', `Duplicate batch reference: ${ref}`);
     const id = existingId ?? entityId(); refs[ref] = id; return id;
   };
-  for (const operation of operations) {
+  let activeOperation: Operation | undefined;
+  try { for (const operation of operations) {
+    activeOperation = operation;
     if (operation.op === 'add_floor') {
       if (document.projectFloorPlan.floors.length >= 20) throw new McpToolError('document_limit', 'Maximum 20 floors.');
       const id = issueId(operation.ref);
@@ -182,6 +184,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'add_room': {
         const id = issueId(operation.ref);
         fp.rooms.push({ id, label: operation.label, x: operation.x, z: operation.z, width: operation.width, depth: operation.depth,
+          ...(operation.wall_type !== undefined && { wallType: operation.wall_type }),
           ...(operation.wall_thickness !== undefined && { wallThickness: operation.wall_thickness }) });
         changes.push(`Added room ${operation.label}`); break;
       }
@@ -266,6 +269,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'update_room': {
         const room = roomById(operation.id);
         guardEntity(room, operation.expected_hash);
+        if (operation.wall_type !== undefined) room.wallType = operation.wall_type;
         for (const key of ['width', 'depth'] as const) if (operation[key] !== undefined && room.dimensionLock?.[key] !== undefined &&
           operation[key] !== room.dimensionLock[key]) throw new McpToolError('dimension_locked', `${key} is locked for room ${room.id}`);
         const dx = (operation.x ?? room.x) - room.x, dz = (operation.z ?? room.z) - room.z;
@@ -524,6 +528,15 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
     }
     if ([fp.rooms, fp.furniture, fp.openings, fp.lights, fp.outdoorObjects, fp.wallDecor].reduce((total, items) => total + items.length, 0) > 2000)
       throw new McpToolError('document_limit', 'Maximum 2000 managed entities per floor.');
+  }
+  } catch (error) {
+    if (error instanceof McpToolError && activeOperation) throw new McpToolError(error.code, error.message, {
+      ...(error.details && typeof error.details === 'object' && !Array.isArray(error.details) ? error.details : { cause: error.details }),
+      operation_index: operations.indexOf(activeOperation), op: activeOperation.op,
+      ...('ref' in activeOperation && { ref: activeOperation.ref }),
+      ...('floor_id' in activeOperation && { floor_id: activeOperation.floor_id }),
+    });
+    throw error;
   }
   for (const floor of document.projectFloorPlan.floors) {
     const fp = floor.state;

@@ -2,6 +2,7 @@
 
 import { m, T } from "../door-variants";
 import * as THREE from "three"
+import { PreviewGlassMaterial } from '../../PreviewGlassMaterial'
 // instead of hardcoding one look for every sliding door.
 type GlassFinish = 'clear' | 'tinted' | 'frosted' | 'reflective'
 
@@ -28,7 +29,7 @@ function GlassMat({
     }
     const p = presets[finish]
     return (
-        <meshPhysicalMaterial
+        <PreviewGlassMaterial
             color={p.color}
             roughness={p.roughness}
             transmission={p.transmission}

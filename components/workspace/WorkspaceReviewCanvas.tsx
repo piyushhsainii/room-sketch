@@ -7,10 +7,11 @@ import type { DesignDocument } from '@/mcp/document'
 import { getFloorContentBounds } from '@/lib/helpers'
 import type { CameraView } from './lib/camera'
 import type { ReviewView } from './lib/workspace-review-views'
+import { SceneRenderOptimizations } from './lib/render-policy'
 
-type Input = { document: DesignDocument; floor: string; view: ReviewView }
+type Input = { document: DesignDocument; floor: string; view: ReviewView; benchmarkLegacy?: boolean }
 
-export function WorkspaceReviewCanvas() {
+export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchmark?: boolean }) {
     const [input, setInput] = useState<Input | null>(null)
     const scene = useRef<Scene3DHandle>(null)
     const root = useRef(null)
@@ -38,11 +39,13 @@ export function WorkspaceReviewCanvas() {
     const exterior = input.view === 'exterior'
     const interior = input.view === 'eye_level'
     return <main className="fixed inset-0 overflow-hidden bg-[#e5e5e5]">
+        <SceneRenderOptimizations.Provider value={!allowBenchmark || !input.benchmarkLegacy}>
         <EditorPreview key={input.floor + input.view} sceneRef={scene} exportRootRef={root} floors={plan.floors}
             activeFloorId={floor.id} activeFp={floor.state} sceneConfig={input.document.sceneConfig}
             viewMode={exterior ? 'stacked-full' : 'single'} showUnderlay={false}
             inspection={interior || exterior ? 'solid' : 'cutaway'} roof={exterior ? plan.roof : undefined}
             designed={!!plan.styleProfile} cutoutDrawInProgress={false} />
+        </SceneRenderOptimizations.Provider>
     </main>
 }
 
@@ -53,7 +56,11 @@ function reviewCamera(floor: DesignDocument['projectFloorPlan']['floors'][number
     const span = bounds ? Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ, 6) : 6
     const base = { id: view, label: view }
     if (view === 'eye_level') {
-        const room = [...floor.state.rooms].sort((a, b) => b.width * b.depth - a.width * a.depth)[0]
+        // Stair-room centres can put the camera inside a flight or its railing.
+        const room = floor.state.rooms.find(r => /foyer|entrance|welcome|lobby/i.test(r.label))
+            ?? floor.state.rooms.find(r => /spine|corridor|hallway/i.test(r.label))
+            ?? [...floor.state.rooms].filter(r => !/stair|landing/i.test(r.label)).sort((a, b) => b.width * b.depth - a.width * a.depth)[0]
+            ?? floor.state.rooms[0]
         if (room) return { ...base, position: [room.x + room.width * .24, 1.6, room.z + room.depth * .74],
             target: [room.x + room.width * .68, 1.4, room.z + room.depth * .28] }
         return { ...base, position: [cx, 1.6, cz + 1.5], target: [cx, 1.6, cz - 1.5] }

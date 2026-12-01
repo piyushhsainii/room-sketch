@@ -10,6 +10,7 @@ import { positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anc
 import { outdoorFootprint } from '@/components/workspace/lib/outdoor-constants';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
+import { physicalWallPanels } from '@/components/workspace/lib/physical-walls';
 import { furniture, lineWalls, openingFrames, roomFinishes, zones } from './scene-inspection';
 
 export const PREVIEW_VIEWS = ['plan_2d', 'iso_3d', 'top_down', 'front', 'cutaway', 'xray', 'named_camera', 'exterior'] as const;
@@ -126,7 +127,7 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
   for (const zone of zones(fp)) {
     const finishes = roomFinishes(document, zone);
     add(zone.polygon.map(point => [point.x, 0, point.z]), materialColor(finishes.floor, '#d7cfbf'), 1, -1);
-    if (!zone.rect || zone.rect.wallType === 'open') continue;
+    if (!zone.rect || zone.rect.wallType !== 'railing') continue;
     const height = zone.rect.wallType === 'railing' ? Math.min(fp.roomHeight, 1.1) : fp.roomHeight;
     const directions = [-normal.z, normal.x, normal.z, -normal.x];
     zone.polygon.forEach((point, i) => wall(point, zone.polygon[(i + 1) % zone.polygon.length], height, zone.rect!.wallThickness ?? .15,
@@ -135,7 +136,7 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
   }
   const segmentFinishes = new Map(document.sceneConfig.rooms.map(config => [config.roomId, config]));
   for (const segment of lineWalls(fp)) {
-    if (segment.type === 'open') continue;
+    if (segment.type !== 'railing') continue;
     const height = segment.type === 'railing' ? Math.min(segment.height ?? fp.roomHeight, 1.1) : segment.height ?? fp.roomHeight;
     const finish = segmentFinishes.get(segment.id);
     const visibleFace = (segment.b.z - segment.a.z) * normal.x - (segment.b.x - segment.a.x) * normal.z;
@@ -143,6 +144,16 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
       materialColor(visibleFace > 0 ? finish?.exteriorWallMaterial ?? finish?.wallMaterial : finish?.wallMaterial ?? finish?.exteriorWallMaterial, '#a8aeb1'),
       frames.filter(({ opening }) => opening.segmentNodeIds?.includes(segment.a.id) && opening.segmentNodeIds.includes(segment.b.id)),
       visibleFace > 0);
+  }
+  if (!showRoom) for (const panel of physicalWallPanels(fp)) {
+    const dx = panel.b.x - panel.a.x, dz = panel.b.z - panel.a.z;
+    const outward = dz * normal.x - dx * normal.z > 0;
+    const top = inspection === 'cutaway' && outward ? Math.min(.32, panel.top) : panel.top;
+    if (top <= panel.bottom) continue;
+    const config = panel.owners.map(id => document.sceneConfig.rooms.find(c => c.roomId === id)).find(Boolean);
+    box((panel.a.x + panel.b.x) / 2, panel.bottom, (panel.a.z + panel.b.z) / 2,
+      Math.hypot(dx, dz), top - panel.bottom, panel.thickness, Math.atan2(dz, dx),
+      materialColor(config?.wallMaterial ?? document.sceneConfig.globalWallMaterial ?? 'paint', '#a8aeb1'), inspection === 'xray' ? .2 : 1);
   }
   if (!showRoom) for (const { opening, point, rotation } of frames) {
     if (opening.type === 'railing' || opening.type === 'opening' || inspection === 'cutaway') continue;

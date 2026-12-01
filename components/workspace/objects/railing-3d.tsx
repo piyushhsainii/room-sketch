@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { useEffect, useMemo } from 'react'
+import { PreviewGlassMaterial } from '../PreviewGlassMaterial'
 import { RailingStyle } from '../lib/stairs-constants'
 
 export interface RailingStyleConfig {
@@ -70,7 +71,7 @@ export function Railing3D({
     } else if (style === 'glass' && panel) {
         infill.push(
             <mesh key="glass" geometry={panel} position={[0, railHeight / 2, 0]} castShadow>
-                <meshPhysicalMaterial color={color} roughness={0.05} metalness={0} transmission={0.85} transparent opacity={0.35} />
+                <PreviewGlassMaterial color={color} roughness={0.05} metalness={0} transmission={0.85} transparent opacity={0.35} />
             </mesh>
         )
     } else if (style === 'criss-cross') {

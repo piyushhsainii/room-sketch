@@ -44,6 +44,7 @@ export type ProjectFloorPlan = {
   showUnderlay: boolean;
   roof: RoofConfig;
   styleProfile?: DesignProfile;
+  referencePlan?: { manifest: unknown; manifestHash: string };
 };
 
 export const DEFAULT_ROOF: RoofConfig = {

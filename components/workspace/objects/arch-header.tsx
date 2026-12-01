@@ -38,7 +38,7 @@ export function ArchHeader3D({
     }, [width, headerH, archRise, thickness])
 
     return (
-        <mesh geometry={geometry} rotation={[0, angle, 0]} castShadow receiveShadow>
+        <mesh geometry={geometry} rotation={[0, angle, 0]} castShadow={opacity >= 1} receiveShadow>
             <WallMat mat={mat} color={color} roughness={roughness} width={width} height={headerH} depth={thickness}
                 opacity={opacity} transparent={transparent} />
         </mesh>

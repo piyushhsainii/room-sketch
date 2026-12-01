@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { useEffect, useState } from "react";
 
 // ---- Claymorphism theme tokens (shared across the app) ----
@@ -59,17 +60,7 @@ export default function Loading() {
 
       {/* Header / brand */}
       <header className="relative z-10 mt-16 flex w-full justify-center p-6">
-        <div className="flex items-center gap-3">
-          <img
-            src="/room-sketch-logo-removebg-preview.png"
-            alt=""
-            className="w-12"
-            style={{ filter: "drop-shadow(0 1px 1px rgba(255,255,255,0.5))" }}
-          />
-          <span style={{ fontFamily: CLAY.font, fontSize: 24, fontWeight: 500, letterSpacing: "normal", color: CLAY.textPrimary }}>
-            RoomSketch
-          </span>
-        </div>
+        <RoomSketchLogo width={176} />
       </header>
 
       {/* Main loading area */}

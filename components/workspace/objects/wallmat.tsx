@@ -5,6 +5,7 @@ import { WALL_MAT_DEFS, WallMaterial, } from '../lib/constants'
 import { useTextureMaterialProps } from '../texture/textureLoader'
 import { SceneTextures } from '../texture/scene-textures'
 import { MaterialDef, } from '../texture/materials-registry'
+import { wallTextureFaceSize } from '../lib/wall-texture'
 
 interface WallMatProps {
     color?: string
@@ -129,10 +130,11 @@ export function RealTextureWallMat({
         map: def.textureUrl,
         normalMap: def.normalMapUrl,
         roughnessMap: def.roughnessMapUrl,
-    }, Math.max(1, width * def.repeatScale), Math.max(1, height * def.repeatScale))
+    }, width * def.repeatScale, height * def.repeatScale)
 
     return (
         <meshStandardMaterial onUpdate={refreshMaterialTransparency}
+            userData={def.textureUrl && status !== 'loaded' ? { reviewAsset: { asset: def.textureUrl, kind: status === 'loading' ? 'loading' : 'texture_fallback' } } : {}}
             key={Object.keys(textures).join(",")}
             attach={attach}
             color={textures.map ? "#FFFFFF" : fallbackColor}
@@ -140,14 +142,13 @@ export function RealTextureWallMat({
             metalness={def.metalness}
             opacity={opacity}
             transparent={transparent}
+            depthWrite={opacity >= 1}
             polygonOffset={polygonOffset}
             polygonOffsetFactor={polygonOffsetFactor}
             polygonOffsetUnits={polygonOffsetUnits}
             map={textures.map ?? null}
             normalMap={textures.map ? textures.normalMap ?? null : null}
             roughnessMap={textures.map ? textures.roughnessMap ?? null : null}
-            userData={status === 'loading' || status === 'failed'
-                ? { reviewAsset: { asset: def.textureUrl, kind: status === 'loading' ? 'loading' : 'texture_fallback' } } : {}}
         />
     )
 }
@@ -236,8 +237,9 @@ export function WallMat({
     const finalTransparent =
         transparent || opacity < 1
 
-    const repeatW = wallRunLength ?? width
-    const repeatH = wallRunHeight ?? height
+    const [faceWidth, faceHeight] = wallTextureFaceSize(width, height, depth, attach)
+    const repeatW = wallRunLength ?? faceWidth
+    const repeatH = wallRunHeight ?? faceHeight
 
     if (def.textureUrl) {
         return (
@@ -260,6 +262,7 @@ export function WallMat({
                     metalness={def.metalness}
                     opacity={opacity}
                     transparent={finalTransparent}
+                    depthWrite={opacity >= 1}
                     polygonOffset={polygonOffset}
                     polygonOffsetFactor={polygonOffsetFactor}
                     polygonOffsetUnits={polygonOffsetUnits}
@@ -286,7 +289,7 @@ export function WallMat({
                                     0,
                                     0,
                                 ]}
-                                castShadow
+                                castShadow={opacity >= 1}
                                 receiveShadow
                             >
                                 <boxGeometry
@@ -306,6 +309,7 @@ export function WallMat({
                                     transparent={
                                         finalTransparent
                                     }
+                                    depthWrite={opacity >= 1}
                                 />
                             </mesh>
                         )
@@ -333,7 +337,7 @@ export function WallMat({
                                     0,
                                     0,
                                 ]}
-                                castShadow
+                                castShadow={opacity >= 1}
                                 receiveShadow
                             >
                                 <boxGeometry
@@ -353,6 +357,7 @@ export function WallMat({
                                     transparent={
                                         finalTransparent
                                     }
+                                    depthWrite={opacity >= 1}
                                 />
                             </mesh>
                         )
@@ -368,14 +373,15 @@ export function WallMat({
     return (
         <ProceduralWallMaterial
             mat={mat}
-            repeatX={Math.max(1, repeatW * def.repeatScale)}
-            repeatY={Math.max(1, repeatH * def.repeatScale)}
+            repeatX={repeatW * def.repeatScale}
+            repeatY={repeatH * def.repeatScale}
             attach={attach}
             color={finalColor}
             roughness={finalRoughness}
             metalness={def.metalness}
             opacity={opacity}
             transparent={finalTransparent}
+            depthWrite={opacity >= 1}
             polygonOffset={polygonOffset}
             polygonOffsetFactor={polygonOffsetFactor}
             polygonOffsetUnits={polygonOffsetUnits}

@@ -172,8 +172,8 @@ function StarredCard({
                     display: "flex", alignItems: "center", justifyContent: "center",
                 }}
             >
-                {project.thumbnail_url ? (
-                    <img src={project.thumbnail_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                {project.id ? (
+                    <img src={project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                 ) : (
                     <span style={{ fontSize: 12, color: "rgba(15,23,42,0.35)" }}>No preview</span>
                 )}

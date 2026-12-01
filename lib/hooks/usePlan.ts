@@ -1,8 +1,8 @@
 // PATH: lib/hooks/usePlan.ts
 "use client";
 
-import { useState, useCallback } from "react";
-import { useVisibleRefresh } from "./useVisibleRefresh";
+import { useState, useSyncExternalStore } from "react";
+import { getPlanSnapshot, getServerPlanSnapshot, refreshPlan, subscribePlan } from '../plan-resource';
 
 export type PlanInfo = {
   paymentGateEnabled: boolean;
@@ -16,32 +16,11 @@ export type PlanInfo = {
 };
 
 export function usePlan() {
-  const [plan, setPlan] = useState<PlanInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: plan, loading, error } = useSyncExternalStore(subscribePlan, getPlanSnapshot, getServerPlanSnapshot);
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const refresh = useCallback((signal?: AbortSignal) => {
-    setError(null);
-    return fetch("/api/me/plan", { cache: "no-store", signal })
-      .then(async (res) => {
-        if (!res.ok) {
-          if (res.status === 401) {
-            setPlan(null);
-            return;
-          }
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error ?? `Failed to load plan (${res.status})`);
-        }
-        const data = await res.json();
-        if (!signal?.aborted) setPlan(data);
-      })
-      .catch((err) => { if (!signal?.aborted) setError(err.message); })
-      .finally(() => { if (!signal?.aborted) setLoading(false); });
-  }, []);
-
-  useVisibleRefresh(refresh);
+  const refresh = refreshPlan;
 
   const atProjectLimit =
     plan?.projectLimit != null && plan.projectsUsed >= plan.projectLimit;

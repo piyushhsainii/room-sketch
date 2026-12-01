@@ -23,7 +23,7 @@ export async function GET() {
     .from("projects")
     .select("*")
     .eq("user_id", user.id)
-    .eq("archived", false)
+    .or("archived.is.null,archived.eq.false")
     .order("created_at", { ascending: false });
 
   if (error)

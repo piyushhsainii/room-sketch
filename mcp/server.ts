@@ -35,6 +35,8 @@ import { registerCustomObjectTools, resolveApprovedObjectPlacements } from './cu
 import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
 import { recordCatalogGaps } from './catalog-gaps';
 import { registerWorkspaceBuildTools } from './workspace-build';
+import { contractVersion } from './contract-version';
+import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
 export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
@@ -71,7 +73,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
   server.registerTool('get_capabilities', { description: 'Read supported operations, units, limitations, and current account entitlements.', inputSchema: {}, outputSchema: toolOutputSchema, annotations: read }, safe(async () => {
     authorize(principal, 'projects:read');
     const plan = await service.plan();
-    return { version: '0.3.0', units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
+    return { version: '0.3.0', ...contractVersion(), units: 'metres', axes: { x: 'right/east on plan', z: 'down/south on plan' },
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
       access: { payment_gate_enabled: paymentGateEnabled(), project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
         features: Array.from(plan.features) },
@@ -90,7 +92,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Stair and railing details render in the editor WebGL view. Schematic previews simplify non-straight stairs; elevator meshes do not use railings. Spiral stairs use one outer railing; side none hides it.',
-        'Room overlaps are warnings; no architectural-code certification or automatic shared-wall repair.',
+        'Shared wall openings use canonical collinear geometry. Occupied circulation and stair landings are checked; this is not architectural-code certification.',
         'Schematic preview uses approximate furniture footprints. WebGL review requires a configured Chromium worker.',
         'Editor tabs can review remote revisions while preserving local drafts.',
         'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes and publication are outside the MCP API.'] };
@@ -381,8 +383,12 @@ export function createServer(principal: McpPrincipal, origin: string) {
       const requirements = inspectRequirements(changed.document, request_text ?? design_brief?.brief, requested);
       const review = reviewWorkspace(changed.document, { layout });
       if (require_ready) {
-        const unresolved = requested?.length ? inspectRequirements(changed.document, undefined, requested).filter(item => item.status !== 'placed') : [];
-        if (review.blocking || review.truncated || unresolved.length)
+        const savedReference = changed.document.projectFloorPlan.referencePlan;
+        const manifest = savedReference && referencePlanSchema.parse(savedReference.manifest);
+        const unresolved = inspectRequirements(changed.document, undefined, [...(manifest?.requirements ?? []), ...(requested ?? [])]).filter(item => item.status !== 'placed');
+        if (manifest && reviewReferencePlan(changed.document, manifest).status !== 'annotation_match')
+          throw new McpToolError('workspace_not_ready', 'The saved reference annotations no longer match this geometry. Preview the complete reference build before handoff.');
+        if (review.blocking || review.analysis_truncated || unresolved.length)
           throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
       }
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,

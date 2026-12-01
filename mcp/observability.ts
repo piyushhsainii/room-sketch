@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 const requests = new AsyncLocalStorage<{
   requestId: string; failed: boolean; result?: { projectId: string | null; revision: string | null };
+  diagnostics?: Record<string, unknown>; classification?: 'blocked' | 'unverified';
 }>();
 const methods = new Set(['initialize', 'notifications/initialized', 'ping', 'tools/list', 'tools/call',
   'resources/list', 'resources/read', 'resources/templates/list', 'prompts/list', 'prompts/get']);
@@ -14,7 +15,8 @@ const tools = new Set([
   'list_archetypes', 'list_materials', 'list_projects', 'list_revisions', 'preview_changes', 'propose_custom_object',
   'rename_project', 'archive_project', 'render_preview', 'restore_revision', 'search_catalog', 'set_lighting_mood',
   'check_routes', 'compare_designs', 'start_job', 'undo_last_agent_change', 'update_custom_object', 'validate_project',
-  'get_build_schema', 'preview_workspace_build', 'save_workspace_build',
+  'get_build_schema', 'preview_workspace_build', 'save_workspace_build', 'review_workspace', 'preview_workspace_repairs',
+  'inspect_workspace_draft', 'review_reference_plan', 'render_editor_review',
 ]);
 
 export function mcpObservabilityEnabled() {
@@ -31,6 +33,8 @@ export function mcpRequestId() { return requests.getStore()?.requestId ?? random
 export function noteMcpOutcome(errorCode?: string) {
   const context = requests.getStore();
   if (context && errorCode) context.failed = true;
+  if (context && errorCode && /^(invalid_input|invalid_geometry|unsupported_material|workspace_not_ready|native_review_required|reference_manifest_changed|layout_blocked|revision_conflict|preview_mismatch|not_found|stale_draft|response_limit)$/.test(errorCode))
+    context.diagnostics = { ...context.diagnostics, error_code: errorCode };
 }
 
 export function mcpRecord(value: unknown): Record<string, unknown> {
@@ -47,11 +51,26 @@ export function noteMcpResult(value: unknown) {
   const data = mcpRecord(value);
   if (data.error) context.failed = true;
   else context.result = { projectId: mcpUuid(data.project_id), revision: mcpUuid(data.revision) };
+  const review = mcpRecord(data.workspace_review), reference = mcpRecord(data.reference_review), visual = mcpRecord(data.visual_preview);
+  const diagnostics: Record<string, unknown> = { ...context.diagnostics };
+  if (typeof review.blocking === 'number') diagnostics.blocking_findings = review.blocking;
+  if (typeof review.truncated === 'boolean') diagnostics.findings_truncated = review.truncated;
+  if (typeof data.proposal_hash === 'string' && /^[a-f0-9]{64}$/.test(data.proposal_hash)) diagnostics.proposal_hash = data.proposal_hash;
+  if (['schematic', 'editor_webgl', 'unavailable'].includes(String(visual.kind))) diagnostics.render_kind = visual.kind;
+  if (data.ready === false) context.classification = 'blocked';
+  else if (reference.status === 'unverified') context.classification = 'unverified';
+  if (Array.isArray(data.routes)) diagnostics.failed_routes = data.routes.filter(r => mcpRecord(r).connected === false).length;
+  if (Object.keys(diagnostics).length) context.diagnostics = diagnostics;
 }
 
 export function mcpResultMetadata() {
   const context = requests.getStore();
   return { failed: context?.failed ?? false, result: context?.result };
+}
+
+export function noteMcpRpcResult(value: unknown) {
+  const rpc = mcpRecord(value), result = mcpRecord(rpc.result), error = mcpRecord(rpc.error);
+  if (result.isError === true || typeof error.code === 'number') noteMcpOutcome(error.code === -32602 || result.isError === true ? 'invalid_input' : 'invalid_request');
 }
 
 export function mcpClientFamily(request: Request, clientInfo?: unknown) {
@@ -75,6 +94,7 @@ export function logMcpRequest({ request, body, status, latencyMs }: {
   console.info(JSON.stringify({ event: 'mcp_request', request_id: mcpRequestId(),
     method: request.method === 'POST' || request.method === 'GET' ? request.method : 'OTHER', rpc_method: rpcMethod,
     tool: typeof tool === 'string' && tools.has(tool) ? tool : null, client,
-    status, outcome: status >= 400 || requests.getStore()?.failed ? 'error' : 'ok', latency_ms: Math.round(latencyMs),
+    status, outcome: status >= 400 || requests.getStore()?.failed ? 'error' : requests.getStore()?.classification ?? 'ok', latency_ms: Math.round(latencyMs),
+    ...(requests.getStore()?.diagnostics && { diagnostics: requests.getStore()!.diagnostics }),
   }));
 }

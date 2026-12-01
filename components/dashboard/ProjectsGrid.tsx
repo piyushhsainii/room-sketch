@@ -130,18 +130,22 @@ function formatDate(dateStr?: string) {
     return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase();
 }
 
+export type ProjectCardUpdate = { published?: boolean; starred?: boolean; star_count?: number };
+
 export function ProjectCard({
     project,
     onOpen,
     onRename,
     onArchive,
     onDelete,
+    onUpdate,
 }: {
     project: any;
     onOpen: () => void;
     onRename: (newName: string) => void;
     onArchive?: () => void;
     onDelete?: () => void;
+    onUpdate?: (patch: ProjectCardUpdate) => void;
     onEditLayout?: () => void;
     onViewRenders?: () => void;
     onApproveSelection?: () => void;
@@ -213,6 +217,7 @@ export function ProjectCard({
             });
             if (!res.ok) throw new Error("Failed to update publish status");
             setPublished(next);
+            onUpdate?.({ published: next });
         } catch (err) {
             console.error("[ProjectCard] publish toggle failed:", err);
         } finally {
@@ -233,6 +238,7 @@ export function ProjectCard({
                 method: next ? "POST" : "DELETE",
             });
             if (!res.ok) throw new Error("Failed to update star status");
+            onUpdate?.({ starred: next, star_count: Math.max(0, prevCount + (next ? 1 : -1)) });
         } catch (err) {
             console.error("[ProjectCard] star toggle failed:", err);
             setStarred(!next);

@@ -1,7 +1,7 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { ArrowRight, LayoutTemplate, Star } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
@@ -103,9 +103,8 @@ export default function CommunityPageClient() {
         <div style={themeStyle} className="min-h-screen bg-[var(--community-canvas)] text-[var(--community-text)]">
             <header className="border-b border-[var(--community-border)] bg-[var(--community-surface)]">
                 <div className="mx-auto flex min-h-16 max-w-[1272px] items-center justify-between gap-3 px-4 sm:px-9">
-                    <Link href="/" className={`flex items-center gap-1.5 rounded-lg text-[17px] font-semibold tracking-[-0.04em] ${focus}`}>
-                        <Image src="/room-sketch-logo-removebg-preview.png" width={36} height={36} alt="" />
-                        roomsketch
+                    <Link href="/" className={`flex shrink-0 items-center rounded-lg ${focus}`}>
+                        <RoomSketchLogo />
                     </Link>
                     <Link href="/dashboard" className={secondaryButton}>Open Dashboard</Link>
                 </div>
@@ -177,9 +176,9 @@ function CommunityCard({ project }: { project: CommunityProject }) {
             className={`group block overflow-hidden rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] shadow-[0_1px_2px_rgb(0_0_0/3%)] transition-shadow hover:shadow-[0_4px_12px_rgb(0_0_0/6%)] ${focus}`}
         >
             <div className="grid aspect-[4/3] place-items-center overflow-hidden border-b border-[var(--community-border)] bg-[var(--community-chip)]">
-                {project.thumbnail_url ? (
+                {project.id ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={project.thumbnail_url} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]" />
+                    <img src={project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1`} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]" />
                 ) : (
                     <LayoutTemplate size={28} className="text-[var(--community-muted)]" aria-hidden="true" />
                 )}

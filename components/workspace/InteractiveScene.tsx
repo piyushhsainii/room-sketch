@@ -35,7 +35,7 @@ function pickObject(root: Group, floor: Group, raycaster: Raycaster): Pick | nul
     return null
 }
 
-export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selectedId, panel, onSelect, onChange }: {
+export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selectedId, panel, onSelect, onChange, onTransformActivity }: {
     geometry: RefObject<Group | null>
     activeFloor: RefObject<Group | null>
     panelPortal?: RefObject<HTMLDivElement | null>
@@ -44,8 +44,10 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
     panel?: ReactNode
     onSelect: (id: string | null) => void
     onChange?: (update: (current: FloorPlanState) => FloorPlanState) => void
+    onTransformActivity?: (active: boolean) => void
 }) {
     const { gl, camera, size } = useThree()
+    useEffect(() => () => onTransformActivity?.(false), [onTransformActivity])
     const [selection, setSelection] = useState<Pick | null>(null)
     const [mode, setMode] = useState<TransformMode>('translate')
     const [transforming, setTransforming] = useState(false)
@@ -211,6 +213,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
             onDrag={dragging => {
                 if (dragging) gesture.current = null
                 setTransforming(dragging)
+                onTransformActivity?.(dragging)
             }}
         />}
         {selectedObject && panel && panelWidth > 0 && <group ref={anchor}>

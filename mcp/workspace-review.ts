@@ -9,6 +9,8 @@ import { McpToolError } from './errors';
 import { checkLayout, zones } from './scene-inspection';
 import type { Operation } from './schemas';
 import { reviewArchitecture, repairArchitecture } from '@/components/workspace/lib/architecture-review';
+import { inspectStairAccess } from './stairs';
+import { inspectCirculation } from './circulation';
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; z: number };
@@ -21,6 +23,7 @@ type Finding = {
   message: string;
   suggestion: string;
   overlap_m2?: number;
+  evidence?: unknown;
   repair?: Operation;
 };
 
@@ -130,7 +133,7 @@ export function autoRepairWorkspace(document: DesignDocument) {
   return changes;
 }
 
-export function reviewWorkspace(document: DesignDocument, options: { floor?: string; layout?: Layout } = {}) {
+export function reviewWorkspace(document: DesignDocument, options: { floor?: string; layout?: Layout; cursor?: number; limit?: number } = {}) {
   const floors = document.projectFloorPlan.floors.filter(floor => !options.floor || floor.id === options.floor);
   if (!floors.length) throw new McpToolError('not_found', 'Floor not found.');
   const layout = options.layout ?? checkLayout(document, { floor: options.floor, rules: [
@@ -140,12 +143,23 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
   const findings: Finding[] = [];
   let omitted = 0;
   let blocking = 0;
+  let findingCount = 0;
+  const offset = Math.max(0, options.cursor ?? 0), limit = Math.max(1, Math.min(100, options.limit ?? 48));
   const add = (finding: Finding) => {
     if (finding.severity === 'blocking') blocking++;
-    if (findings.length < 48) findings.push(finding);
+    if (findingCount++ >= offset && findings.length < limit) findings.push(finding);
     else omitted++;
   };
   const connections = getStairConnections(document.projectFloorPlan.floors);
+  const circulation = inspectCirculation(document);
+  for (const route of circulation.routes.filter(r => !r.connected && (!options.floor || r.floor_id === options.floor)))
+    add({ code: 'room_route_blocked', severity: 'blocking', floor_id: route.floor_id, entity_ids: [route.room_id],
+      message: 'No clear route from an entrance or stair arrival to this space.',
+      suggestion: 'Check effective wall openings, doorway approaches, furniture and stair direction.', evidence: route });
+  for (const connection of connections) for (const finding of inspectStairAccess(connection.stair, connection.source, connection.destination).findings) {
+    if (options.floor && finding.floor_id !== options.floor) continue;
+    add({ ...finding, severity: 'blocking', suggestion: 'Correct stair direction, clear landing areas, walls and the route to the room entrance.' });
+  }
   for (const finding of reviewArchitecture(document.projectFloorPlan)) {
     if (options.floor && finding.floorId !== options.floor) continue;
     const patch = finding.openingPatch;
@@ -189,6 +203,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
     add({ code: issue.rule, severity: issue.severity === 'error' ? 'blocking' : 'review', floor_id: issue.floor_id,
       entity_ids: issue.entity_ids, message: issue.rule.replaceAll('_', ' ') + ' needs attention.', suggestion: issue.fix_hint });
   }
-  return { revision: document.revision, evidence: 'scene_data' as const, status: blocking ? 'blocked' : (findings.length || layout.truncated) ? 'needs_review' : 'passed',
-    blocking, findings, omitted, truncated: omitted > 0 || layout.truncated };
+  return { revision: document.revision, evidence: 'scene_data' as const, circulation, status: blocking ? 'blocked' : (findings.length || layout.truncated) ? 'needs_review' : 'passed',
+    blocking, findings, omitted, finding_count: findingCount, next_cursor: offset + findings.length < findingCount ? offset + findings.length : null,
+    analysis_truncated: layout.truncated, truncated: omitted > 0 || layout.truncated };
 }

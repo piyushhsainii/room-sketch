@@ -23,7 +23,7 @@ export function registerInspectionTools(server: McpServer, service: {
 }) {
   server.registerTool('review_workspace', {
     description: 'Review a saved workspace for readiness. Returns blocking findings, measured evidence, suggestions, and previewable repair operations where available.',
-    inputSchema: { project_id: projectIdSchema, floor }, annotations,
+    inputSchema: { project_id: projectIdSchema, floor, cursor: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(100).optional() }, annotations,
   }, safe(async ({ project_id, ...options }) => reviewWorkspace((await service.get(project_id)).document, options)));
   if (!inspectionToolsEnabled()) return;
   server.registerTool('get_scene', {

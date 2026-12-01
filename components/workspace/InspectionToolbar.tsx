@@ -13,8 +13,9 @@ const active = 'bg-indigo-800 text-white'
 const inactive = 'text-neutral-800 hover:bg-neutral-100'
 
 export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolated, onFloor, onIsolate, spacing,
-    onSpacing, onCamera, coach, onDismiss, nudge, onDismissNudge }: {
+    onSpacing, xrayOpacity, onXrayOpacity, onCamera, coach, onDismiss, nudge, onDismissNudge }: {
     mode: InspectionMode; onMode: (mode: InspectionMode) => void
+    xrayOpacity: number; onXrayOpacity: (value: number) => void
     floors: Floor[]; visibleFloors: ReadonlySet<string>; isolated: boolean
     onFloor: (id: string) => void; onIsolate: () => void; spacing: number; onSpacing: (value: number) => void
     onCamera: (preset: 'preset-top' | 'preset-iso') => void
@@ -35,6 +36,14 @@ export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolate
                     onClick={coach ? onDismiss : onDismissNudge}><X size={14} /></button>
             </div>}
         </div>
+        {mode === 'xray' && <label className="pointer-events-auto flex min-h-10 flex-wrap items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-medium shadow-sm">
+            Wall opacity
+            <input type="range" min="0" max="100" step="1" value={Math.round(xrayOpacity * 100)}
+                aria-label="X-Ray wall opacity" aria-valuetext={`${Math.round(xrayOpacity * 100)}% opaque`}
+                className="w-28 accent-indigo-800"
+                onChange={event => onXrayOpacity(event.currentTarget.valueAsNumber / 100)} />
+            <span className="w-8 text-right tabular-nums">{Math.round(xrayOpacity * 100)}%</span>
+        </label>}
         {mode === 'xray' && <button type="button" className={`pointer-events-auto border border-indigo-800 bg-white shadow-sm ${button} ${inactive}`}
             onClick={() => onMode('solid')}>Exit X-Ray</button>}
         {mode !== 'solid' && <details className="pointer-events-auto relative rounded-xl border border-neutral-300 bg-white shadow-sm">

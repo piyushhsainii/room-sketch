@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/room-sketch-hero2.png",
+        url: "/brand/roomsketch-social.jpg",
         width: 1200,
         height: 630,
         alt: `${APP.name} — sketch a floor plan, walk it in 3D`,
@@ -60,14 +60,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: APP.name,
     description: APP.description,
-    images: ["/room-sketch-hero2.png"],
+    images: ["/brand/roomsketch-social.jpg"],
   },
-  icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/room-sketch-logo.jpg",
-  },
-  manifest: "/site.webmanifest",
 };
 
 export default function RootLayout({

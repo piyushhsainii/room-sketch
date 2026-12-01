@@ -28,17 +28,17 @@ test('guest dashboard entry redirects straight to the editor without reading acc
     expect(readSealed).not.toHaveBeenCalled()
 })
 
-test('signed-in dashboard keeps the user and their plan', async () => {
-    const query = { select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
-        single: async () => ({ data: { plan: 'pro' } }) }
+test('signed-in dashboard keeps the user without a duplicate profile plan query', async () => {
+    const from = jest.fn()
     ;(createServerSupabaseClient as jest.Mock).mockResolvedValue({
         auth: { getUser: async () => ({ data: { user: { id: 'user', email: 'user@example.test' } } }) },
-        from: () => query,
+        from,
     })
     const page = await DashboardPage({ searchParams: Promise.resolve({}) })
     expect(page.props.children[0].props).toMatchObject({
-        initialUser: { email: 'user@example.test' }, initialPlan: 'pro',
+        initialUser: { email: 'user@example.test' },
     })
+    expect(from).not.toHaveBeenCalled()
 })
 
 import { proxy } from '@/proxy'

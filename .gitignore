@@ -40,3 +40,14 @@ yarn-error.log*
 *.tsbuildinfo
 .roof-test-browser/
 next-env.d.ts
+
+# Isolated local visual-regression browser state
+/artifacts/verification-campus/native/browser-profile/
+/artifacts/render-performance/browser-profile/
+
+# Local evidence, safety backups and separate release worktrees
+/artifacts/
+/.release/
+/.roof-test-browser/
+/.next-dev.*.log
+/supabase/.temp/

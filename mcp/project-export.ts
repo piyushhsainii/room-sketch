@@ -9,6 +9,7 @@ import { buildRoofFaces } from '@/components/workspace/lib/roof-geometry';
 import { getFloorContentBounds } from '@/lib/helpers';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
+import { physicalWallPanels } from '@/components/workspace/lib/physical-walls';
 import { renderRasterPreviews } from './raster-preview';
 
 export const exportFormats = ['glb', 'png', 'pdf', 'dxf', 'json'] as const;
@@ -86,13 +87,12 @@ function sceneGlb(document: DesignDocument, floors: Floor[]) {
       box([room.x + room.width / 2, elevation - 0.05, room.z + room.depth / 2],
         [room.width, 0.1, room.depth], style?.floorMaterial ?? config.globalFloorMaterial ?? 'plain');
     }
-    for (const wall of flat.wallPieces) {
-      if (wall.wallType === 'open') continue;
+    for (const wall of physicalWallPanels(floor.state)) {
       const dx = wall.b.x - wall.a.x, dz = wall.b.z - wall.a.z;
       const length = Math.hypot(dx, dz);
       if (length < 0.001) continue;
-      box([(wall.a.x + wall.b.x) / 2, elevation + wall.height / 2, (wall.a.z + wall.b.z) / 2],
-        [length, wall.height, wall.thickness], materials.get(wall.segmentId)?.wallMaterial ?? config.globalWallMaterial ?? 'paint',
+      box([(wall.a.x + wall.b.x) / 2, elevation + (wall.bottom + wall.top) / 2, (wall.a.z + wall.b.z) / 2],
+        [length, wall.top - wall.bottom, wall.thickness], materials.get(wall.owners[0])?.wallMaterial ?? config.globalWallMaterial ?? 'paint',
         -Math.atan2(dz, dx));
     }
     for (const item of floor.state.furniture) {

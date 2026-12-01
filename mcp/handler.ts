@@ -4,7 +4,7 @@ import { createServer } from './server';
 import { McpToolError, publicError } from './errors';
 import { requestOrigin } from './origin';
 import { oauthAvailable, oauthChallenge } from './oauth-metadata';
-import { logMcpRequest, mcpRequestId, withMcpRequest } from './observability';
+import { logMcpRequest, mcpRequestId, withMcpRequest, mcpRecord, mcpResultMetadata, noteMcpRpcResult } from './observability';
 import { recordMcpMutation } from './mutation-audit';
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -50,6 +50,10 @@ async function respond(request: Request) {
     try {
       await server.connect(transport);
       const response = await transport.handleRequest(request, { parsedBody: body });
+      // SDK argument validation can return HTTP 200 with isError without invoking a tool handler.
+      if (mcpRecord(body).method === 'tools/call' && !mcpResultMetadata().result && !mcpResultMetadata().failed && response.headers.get('content-type')?.includes('application/json')) {
+        try { noteMcpRpcResult(await response.clone().json()); } catch { /* Preserve the original transport response. */ }
+      }
       response.headers.set('Cache-Control', 'no-store');
       await recordMcpMutation({ principal, request, body, status: response.status, latencyMs: performance.now() - start });
       return finish(response);

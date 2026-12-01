@@ -1,11 +1,12 @@
 import { FloorPlanState, LineNode } from "../lib/constants"
 import { PlacedLight } from "../lights-constant"
 
-export function StringLightsMesh({ light, fp, selected, onSelect }: {
+export function StringLightsMesh({ light, fp, selected, onSelect, realLight = true }: {
     light: PlacedLight
     fp: FloorPlanState
     selected?: boolean
     onSelect?: () => void
+    realLight?: boolean
 }) {
     const nodes = (light.pathNodeIds ?? []).map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as LineNode[]
     if (nodes.length < 2) return null
@@ -41,14 +42,14 @@ export function StringLightsMesh({ light, fp, selected, onSelect }: {
             ))}
             {/* ONE shared light for the whole string, per the plan's cost note —
                 positioned at the path midpoint rather than one real light per bulb */}
-            <pointLight
+            {realLight && light.intensity > 0 && <pointLight
                 position={points[Math.floor(points.length / 2)]}
                 color={light.color}
                 intensity={light.intensity}
                 distance={4}
                 decay={2}
                 castShadow={false}
-            />
+            />}
             {selected && points.map((p, i) => (
                 <mesh key={`sel${i}`} position={p} renderOrder={999}>
                     <sphereGeometry args={[0.045, 8, 8]} />

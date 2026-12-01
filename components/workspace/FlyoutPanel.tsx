@@ -1,12 +1,10 @@
 'use client'
 
-import { ReactNode } from "react"
-import { COLOR } from "./texture/inspector-ui"
+import { ReactNode, useLayoutEffect, useRef, useState } from "react"
+import { editorMenuTheme as COLOR } from "@/components/ui/editor-menu-theme"
 
 // Shared visual shell for every hover-opened side panel (furniture list,
-// presets, and GroupButton's own variant grid). Pulls colors from COLOR
-// (PropsPanel's token set) instead of THEME, so all flyouts now visually
-// match PropsPanel rather than the older indigo/cool-gray THEME palette.
+// presets, and GroupButton's variant grid). Uses the shared editor menu theme.
 //
 // This does NOT own open/close timing — pair it with useHoverFlyout.
 // It only renders the box: position, background, border, shadow,
@@ -27,16 +25,33 @@ export function FlyoutPanel({
     flyoutTriggerProps: { id: string; onMouseEnter: () => void; onMouseLeave: () => void }
     children: ReactNode
 }) {
+    const panel = useRef<HTMLDivElement>(null)
+    const [top, setTop] = useState(12)
+    useLayoutEffect(() => {
+        const reposition = () => {
+            const height = panel.current?.offsetHeight ?? 0
+            setTop(Math.max(12, Math.min(anchorRect.top, window.innerHeight - height - 12)))
+        }
+        reposition()
+        const observer = new ResizeObserver(reposition)
+        if (panel.current) observer.observe(panel.current)
+        window.addEventListener('resize', reposition)
+        return () => { observer.disconnect(); window.removeEventListener('resize', reposition) }
+    }, [anchorRect, open])
     return (
         <div
+            ref={panel}
             {...flyoutTriggerProps}
             inert={!open}
             style={{
                 position: 'fixed',
-                top: anchorRect.top,
+                top,
                 left: anchorRect.right + 10,
                 width,
-                background: COLOR.bgCard,
+                maxWidth: `calc(100vw - ${anchorRect.right + 22}px)`,
+                maxHeight: 'calc(100dvh - 24px)',
+                fontFamily: COLOR.font,
+                background: COLOR.surface,
                 border: `1px solid ${COLOR.border}`,
                 borderRadius: 12,
                 display: 'flex',
@@ -55,19 +70,20 @@ export function FlyoutPanel({
                 <div
                     style={{
                         padding: '10px 12px',
+                        flexShrink: 0,
                         borderBottom: `1px solid ${COLOR.border}`,
                         fontSize: 10,
                         fontWeight: 700,
                         letterSpacing: '0.08em',
                         color: COLOR.textMuted,
                         textTransform: 'uppercase',
-                        background: COLOR.bgSubtle,
+                        background: COLOR.surfaceChip,
                     }}
                 >
                     {title}
                 </div>
             )}
-            <div style={{ padding: 8 }}>{children}</div>
+            <div style={{ padding: 8, overflowY: 'auto', minHeight: 0 }}>{children}</div>
         </div>
     )
 }

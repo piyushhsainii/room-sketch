@@ -66,7 +66,7 @@ test('keeps verification on the same material, lighting and requirement data', (
   expect(result.bare_surface_count).toBe(0);
   expect(result.lighting).toMatchObject({ covered_zones: 1, total_zones: 1, zones: [{ id: 'game', floor_id: floor.id, active_fixtures: 1 }] });
   expect(result.requirements).toEqual({ placed: 1, approximated: 0, needs_custom: 1, unsupported: 0, total: 2 });
-  expect(result.issues.some(issue => issue.rule === 'bare_surfaces')).toBe(false);
+  expect(result.issues.filter(issue => issue.rule === 'bare_surfaces')).toEqual([]);
 });
 
 test('exposes a standard MCP image block to the SDK client', async () => {

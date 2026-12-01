@@ -1,4 +1,5 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef } from "react"
+import { stairCutoutFootprint } from './lib/stairs-constants'
+import { forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef } from "react"
 import { ContactShadows, Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
 import { DEFAULT_SCENE_CONFIG, DEFAULT_FP, FloorPlanState } from "./lib/constants"
 import { WalkModeControls, type WalkPose } from "./WalkModeControls"
@@ -12,7 +13,6 @@ import { sunIntensity, sunLightColor, sunPosition, sunVectorFromAngles } from ".
 import type { SceneQuality } from './hooks/useSceneQuality'
 import { roomRgbEnabled, stripLightingBudget } from './lib/rgb-lighting'
 import type { RoofConfig } from './lib/floor-data'
-import { buildRoofFaces } from './lib/roof-geometry'
 import type { InspectionMode } from './mesh/inspection-wall'
 import { BuildingRoof } from './mesh/building-shell'
 import { FloorMat } from './objects/floormat'
@@ -26,11 +26,15 @@ import { DesignedWindowFrames } from './objects/window-variant3d'
 import { InteractiveScene, INTERACTION_GUIDE_LAYER } from "./InteractiveScene"
 import { getPreviewFloors } from "./lib/floor-view"
 import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
-import { stairCutoutFootprint } from "./lib/stairs-constants"
 import { StairsMesh } from "./mesh/stairsMesh"
 import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
 import { SceneTextures } from "./texture/scene-textures"
-import { fitPreviewCamera, overviewDirection } from "./lib/preview-framing"
+import { resolveRealLightIds } from './lib/render-light-budget'
+import { SceneShadowCache } from './SceneShadowCache'
+import { SceneRenderOptimizations } from './lib/render-policy'
+import { CheapPreviewGlass } from './PreviewGlassMaterial'
+import { buildRoofFaces } from './lib/roof-geometry'
+import { fitPreviewCamera, overviewDirection } from './lib/preview-framing'
 
 // Neutral clay-gray backdrop instead of stark white — keeps the model from
 // dissolving into an infinite white void and matches the app's canvas color
@@ -71,6 +75,7 @@ type Scene3DProps = {
     revisionHighlights?: RevisionEntityChange[]
     cutoutDrawInProgress: boolean
     inspection?: InspectionMode
+    xrayOpacity?: number
     inspectionFloors?: ReadonlySet<string>
     floorSpacing?: number
     roof?: RoofConfig
@@ -101,12 +106,13 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         overlappingIds,
         revisionHighlights,
         activeFp: liveFp,
-        cutoutDrawInProgress, inspection = 'solid', inspectionFloors, floorSpacing = 0, roof,
+        cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, inspectionFloors, floorSpacing = 0, roof,
         designed = false, quality = 'balanced', onInteriorOrbit, outdoorGuide
     },
     ref
 ) {
     const cfg = sceneConfig ?? DEFAULT_SCENE_CONFIG
+    const optimize = useContext(SceneRenderOptimizations)
     const controlsRef = useRef<any>(null)
     const geometryRef = useRef<THREE.Group>(null)
     const activeFloorRef = useRef<THREE.Group>(null)
@@ -114,6 +120,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const editing = interactiveMode && !walkMode && !!onSelect
     const displayMode = walkMode ? 'solid' : inspection
     const { gl, scene, camera, size, invalidate } = useThree()
+    const shadowTransforming = useRef(false)
+    const onTransformActivity = useCallback((active: boolean) => { shadowTransforming.current = active; invalidate() }, [invalidate])
 
     const activeFloor = floors.find(f => f.id === activeFloorId)
     const activeFp: FloorPlanState = liveFp ?? activeFloor?.state ?? DEFAULT_FP
@@ -126,7 +134,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const spacing = displayMode === 'solid' ? 0 : floorSpacing
     const floorY = (floor: Floor) => floor.elevation - activeElevation + (floor.order - (activeFloor?.order ?? 0)) * spacing
     const roofFloors = useMemo(() => floors.map(floor => floor.id === activeFloorId ? { ...floor, state: activeFp } : floor), [floors, activeFloorId, activeFp])
-    const stairConnections = useMemo(() => getStairConnections(floors.map(floor => floor.id === activeFloorId ? { ...floor, state: activeFp } : floor)), [floors, activeFloorId, activeFp])
+    const stairConnections = useMemo(() => getStairConnections(roofFloors), [roofFloors])
     const stairCeilingCutouts = useMemo(() => {
         const cutouts = new Map<string, ReturnType<typeof stairCutoutFootprint>[]>()
         for (const { source, stair } of stairConnections) {
@@ -144,6 +152,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     })), [floorsToRender, activeFloorId, activeFp, stairConnections, walkMode])
     const incomingStairs = stairConnections.filter(connection => displayMode === 'solid' && connection.destination.id === activeFloorId &&
         !floorsToRender.some(floor => floor.id === connection.source.id))
+
     const visibleBounds = useMemo(() => {
         const extents = new THREE.Box3()
         for (const floor of floorsToRender) {
@@ -176,23 +185,6 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         perspective.updateProjectionMatrix()
         invalidate()
     }, [perspective, maxOrbitDistance, overview.span, invalidate])
-
-    useEffect(() => {
-        if (!walkMode || quality === 'performance') return
-        const before = gl.shadowMap.autoUpdate
-        // Doors animate open at entry. Keep the shadow pass live until that transition settles.
-        const timer = window.setTimeout(() => {
-            gl.shadowMap.autoUpdate = false
-            gl.shadowMap.needsUpdate = true
-            invalidate()
-        }, 850)
-        return () => {
-            window.clearTimeout(timer)
-            gl.shadowMap.autoUpdate = before
-            gl.shadowMap.needsUpdate = true
-            invalidate()
-        }
-    }, [walkMode, quality, previewStates, cfg, gl, invalidate])
 
     useImperativeHandle(ref, () => ({
         flyTo: (view: CameraView) => {
@@ -230,17 +222,14 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         reviewAssets: () => {
             let pending = 0
             const fallbacks = new Map<string, { asset: string; kind: string }>()
-            const report = (evidence?: { asset: string; kind: string }) => {
-                if (!evidence) return
-                if (evidence.kind === 'loading') pending++
-                else if (fallbacks.size < 48) fallbacks.set(JSON.stringify(evidence), evidence)
+            const report = (value?: { asset: string; kind: string }) => {
+                if (!value) return
+                if (value.kind === 'loading') pending++
+                else if (fallbacks.size < 48) fallbacks.set(JSON.stringify(value), value)
             }
             scene.traverseVisible(object => {
                 report(object.userData.reviewAsset)
-                if (object instanceof THREE.Mesh) {
-                    const materials = Array.isArray(object.material) ? object.material : [object.material]
-                    for (const material of materials) report(material.userData.reviewAsset)
-                }
+                if (object instanceof THREE.Mesh) for (const material of Array.isArray(object.material) ? object.material : [object.material]) report(material.userData.reviewAsset)
             })
             return { pending, fallbacks: [...fallbacks.values()] }
         },
@@ -380,10 +369,15 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const bounds = designed ? getFloorContentBounds(activeFp) : null
     const stageRadius = Math.max(sunSpan * 0.85, bounds ? Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) * 0.86 : 0, 6)
 
-    const shadowEligibleIds = useMemo(
-        () => resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => f.id === activeFloorId ? activeFp : f.state)),
-        [floorsToRender, activeFloorId, activeFp]
-    )
+    const realLightIds = useMemo(() => optimize ? resolveRealLightIds(floorsToRender.map(f => f.id === activeFloorId ? { ...f, state: activeFp } : f), activeFloorId, quality) : undefined,
+        [floorsToRender, activeFloorId, activeFp, quality, optimize])
+    const shadowEligibleIds = useMemo(() => !optimize ? resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => f.id === activeFloorId ? activeFp : f.state))
+        : quality === 'performance' || floorsToRender.length > 1 ? new Set<string>()
+        : resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => ({ ...(f.id === activeFloorId ? activeFp : f.state),
+            lights: (f.id === activeFloorId ? activeFp : f.state).lights.filter(l => realLightIds?.has(l.id)) }))),
+        [floorsToRender, activeFloorId, activeFp, quality, realLightIds, optimize])
+    const shadowRevision = useMemo(() => ({ previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds }),
+        [previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds])
     const stripRealLightIds = useMemo(() => roomRgbEnabled()
         ? stripLightingBudget(floorsToRender.map(floor => floor.id === activeFloorId ? activeFp : floor.state), quality)
         : undefined, [floorsToRender, activeFloorId, activeFp, quality])
@@ -391,9 +385,11 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const shadowExtent = Math.max(sunSpan * 1.15, 4)
     useEffect(() => {
         invalidate()
-    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, floorSpacing, inspectionFloors, showTextures, invalidate])
+    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, revisionHighlights, roof, invalidate])
     return (
+        <CheapPreviewGlass.Provider value={optimize && (floorsToRender.length > 1 || quality !== 'high')}>
         <SceneTextures.Provider value={showTextures}>
+            {optimize && <SceneShadowCache revision={shadowRevision} transforming={shadowTransforming} />}
             <color attach="background" args={[SCENE_BG]} />
 
             {/* Visible staging platform — a circular disc the model sits on,
@@ -467,21 +463,23 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 blur={2.4} opacity={0.21} resolution={256} frames={1} />}
             <DesignedWindowFrames.Provider value={designed}>
             <group ref={group => { geometryRef.current = group; if (exportRootRef) exportRootRef.current = group }}>
-                {displayMode === 'solid' && roof && roofFloors.filter(floor => floorsToRender.some(f => f.id === floor.id)).map(floor =>
-                    <BuildingRoof key={'roof:' + floor.id} roof={roof} floor={floor} floors={roofFloors} elevation={floorY(floor)} />)}
+            {displayMode === 'solid' && roof && roofFloors.filter(floor => floorsToRender.some(f => f.id === floor.id)).map(floor =>
+                <BuildingRoof key={'roof:' + floor.id} roof={roof} floor={floor} floors={roofFloors} elevation={floorY(floor)} />)}
                 {floorsToRender.map(floor => (
                     <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]}>
                         <FloorGeometry
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
-                            furnitureContactShadows={designed && quality !== 'performance'}
                             cfg={cfg}
+                            furnitureContactShadows={designed && quality !== 'performance'}
                             inspection={displayMode}
+                            xrayOpacity={xrayOpacity}
                             selectedId={floor.id === activeFloorId ? selectedId : undefined}
                             outdoorGuide={floor.id === activeFloorId ? outdoorGuide : undefined}
                             opacity={1}
                             overlappingIds={overlappingIds}
                             shadowEligibleIds={shadowEligibleIds}
+                            realLightIds={realLightIds}
                             stripRealLightIds={stripRealLightIds}
                             cutoutDrawInProgress={floor.id === activeFloorId ? cutoutDrawInProgress : false}
                         />
@@ -505,7 +503,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             {editing && onSelect && (
                 <InteractiveScene key={activeFloorId} geometry={geometryRef} activeFloor={activeFloorRef}
                     fp={activeFp} selectedId={selectedId} panel={objectPanel} panelPortal={panelPortal}
-                    onSelect={onSelect} onChange={onChangeObject} />
+                    onSelect={onSelect} onChange={onChangeObject} onTransformActivity={onTransformActivity} />
             )}
             {walkMode ? (
                 <WalkModeControls key={activeFloorId} fp={activeFp} surfacesKey={floorsToRender} pose={walkPoseRef} onExit={onExitWalk} />
@@ -530,6 +528,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 />
             )}
         </SceneTextures.Provider>
+        </CheapPreviewGlass.Provider>
     )
 })
 

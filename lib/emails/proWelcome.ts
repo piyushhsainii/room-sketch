@@ -34,7 +34,7 @@ export function proWelcomeEmail({
 
           <tr>
             <td align="center" style="padding-bottom: 28px;">
-              <img src="https://roomsketch.vercel.app/room-sketch-logo.jpg" width="140" alt="RoomSketch" style="width:140px; max-width:140px; height:auto; display:inline-block;">
+              <img src="https://roomsketch.vercel.app/brand/roomsketch-horizontal.png" width="140" alt="RoomSketch" style="width:140px; max-width:140px; height:auto; display:inline-block;">
             </td>
           </tr>
 

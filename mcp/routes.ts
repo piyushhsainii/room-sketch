@@ -1,5 +1,6 @@
 import type { FloorPlanState } from '@/components/workspace/lib/constants';
-import { furniture, lineWalls, openingFrames, pointInPolygon, zones } from './scene-inspection';
+import { furniture, pointInPolygon, zones } from './scene-inspection';
+import { solidWallSegments } from '@/components/workspace/lib/physical-walls';
 import { isRug } from '@/components/workspace/lib/gaming-catalog';
 import { McpToolError } from './errors';
 
@@ -11,7 +12,16 @@ function distance(point: Point, a: Point, b: Point) {
   return Math.hypot(point.x - a.x - t * dx, point.z - a.z - t * dz);
 }
 
+function wallDistance(p: Point, wall: ReturnType<typeof solidWallSegments>[number]) {
+  const dx = wall.b.x - wall.a.x, dz = wall.b.z - wall.a.z, length = Math.hypot(dx, dz);
+  const along = ((p.x - wall.a.x) * dx + (p.z - wall.a.z) * dz) / length;
+  const across = Math.abs((p.x - wall.a.x) * dz - (p.z - wall.a.z) * dx) / length;
+  return Math.hypot(Math.max(0, -along, along - length), Math.max(0, across - wall.thickness / 2));
+}
+
 export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance = .8) {
+  if (!Number.isFinite(clearance) || clearance < .4 || clearance > 2 || ![from.x, from.z, to.x, to.z].every(Number.isFinite))
+    throw new McpToolError('invalid_input', 'Use finite route coordinates and a clearance between 0.4 and 2 metres.');
   const rooms = zones(fp);
   if (!rooms.length) throw new McpToolError('invalid_geometry', 'Route analysis requires a room.');
   const points = rooms.flatMap(room => room.polygon);
@@ -24,21 +34,12 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
   const stairs = fp.stairs.map(stair => ({ cx: stair.x + stair.width / 2, cz: stair.z + stair.depth / 2,
     hw: stair.width / 2, hd: stair.depth / 2, rotation: -stair.rotation }));
   const boxes = [...obstacles.map(item => item.box), ...stairs];
-  const walls = [...lineWalls(fp).filter(wall => wall.type !== 'open'), ...rooms.filter(room => room.rect && room.rect.wallType !== 'open')
-    .flatMap(room => room.polygon.map((a, i) => ({ a, b: room.polygon[(i + 1) % room.polygon.length], thickness: room.rect!.wallThickness ?? .15 })))];
-  const doors = openingFrames(fp).filter(frame => frame.opening.type === 'door' || frame.opening.type === 'opening');
-  const doorContains = (p: Point, wall: typeof walls[number]) => doors.some(frame => {
-    if (distance(frame.point, wall.a, wall.b) > .02) return false;
-    const cos = Math.cos(frame.rotation), sin = Math.sin(frame.rotation);
-    const dx = p.x - frame.point.x, dz = p.z - frame.point.z;
-    return Math.abs(dx * cos + dz * sin) <= frame.opening.width / 2 - radius &&
-      Math.abs(-dx * sin + dz * cos) <= radius + wall.thickness / 2 + step;
-  });
+  const walls = solidWallSegments(fp);
   if (width * depth * (walls.length + boxes.length) > 15_000_000)
     throw new McpToolError('analysis_limit', 'Route analysis exceeds its geometry budget. Simplify the floor.');
   const available = (p: Point) => {
     if (!rooms.some(room => pointInPolygon(p, room.polygon))) return false;
-    if (walls.some(wall => distance(p, wall.a, wall.b) < radius + wall.thickness / 2 && !doorContains(p, wall))) return false;
+    if (walls.some(wall => wallDistance(p, wall) < radius - .001)) return false;
     return !boxes.some(box => {
       const dx = p.x - box.cx, dz = p.z - box.cz;
       const x = dx * Math.cos(box.rotation) + dz * Math.sin(box.rotation);
@@ -47,6 +48,8 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
     });
   };
   if (!available(from) || !available(to)) return { connected: false, reason: 'endpoint_blocked', clearance, resolution: step, path: [] };
+  if (Math.hypot(from.x - to.x, from.z - to.z) < 1e-8) return { connected: true, reason: 'route_found', clearance,
+    resolution: step, method: 'exact_point_clearance', distance_m: 0, path: [from] };
   const coordinate = (index: number) => ({ x: minX + index % width * step, z: minZ + Math.floor(index / width) * step });
   const indexFor = (p: Point) => Math.round((p.z - minZ) / step) * width + Math.round((p.x - minX) / step);
   const start = indexFor(from), end = indexFor(to);

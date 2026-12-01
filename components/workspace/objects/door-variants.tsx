@@ -4,6 +4,7 @@ import { EditorOpening } from '../lib/constants';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AluminumMat, GlassConfig, PanoramaGlassFace } from './doors/door-glass';
+import { PreviewGlassMaterial } from '../PreviewGlassMaterial';
 
 export const T = 0.045
 
@@ -136,7 +137,7 @@ function GlassGrid({ width, height, cols = 3, rows = 5, bottomRail = 0.12, itemO
             {[1, -1].map(z => (
                 <mesh key={`pane${z}`} position={[0, glassCenterY, z * (T / 2 + 0.001)]}>
                     <boxGeometry args={[glassW, glassH, 0.006]} />
-                    <meshPhysicalMaterial color="#dfeaf0" transparent opacity={0.3 * itemOpacity} roughness={0.04} transmission={0.65} />
+                    <PreviewGlassMaterial color="#dfeaf0" transparent opacity={0.3 * itemOpacity} roughness={0.04} transmission={0.65} />
                 </mesh>
             ))}
             {[1, -1].map(zSide => {
@@ -940,7 +941,7 @@ function SlidingGlassFace({ width, height, hingeSign, resolvedStyle, itemOpacity
             {[1, -1].map(z => (
                 <mesh key={z} position={[0, 0, z * (T / 2 + 0.001)]}>
                     <boxGeometry args={[glassW, glassH, 0.006]} />
-                    <meshPhysicalMaterial color="#dfeaf0" transparent opacity={0.28 * itemOpacity} roughness={0.03} transmission={0.7} />
+                    <PreviewGlassMaterial color="#dfeaf0" transparent opacity={0.28 * itemOpacity} roughness={0.03} transmission={0.7} />
                 </mesh>
             ))}
             {[1, -1].map(z => (

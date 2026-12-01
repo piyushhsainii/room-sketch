@@ -1,4 +1,5 @@
 'use client'
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { PublicFloorPlan2D } from "@/components/dashboard/PublicFloorPlan2d";
 import { DEFAULT_SCENE_CONFIG } from "@/components/workspace/lib/constants";
 import type { ShareProject } from "@/components/workspace/lib/getShareProject";
@@ -7,7 +8,6 @@ import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
 import { Floor, ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
 import { SceneJSON } from "@/types/workspace";
 import { Canvas } from "@react-three/fiber";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Footprints, Layers, MessageSquare, Settings2 } from "lucide-react";
 import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
@@ -135,12 +135,10 @@ export default function ShareView({ token, initialData }: { token?: string; init
             <header className="z-10 shrink-0 border-b border-neutral-200 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-3 py-2.5 sm:px-5">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                        {!token && <RoomSketchLogo variant="mark" width={24} className="hidden sm:block" />}
                         <Link href={token ? "/" : "/community"} className={menuButton + " px-1"}>
                             {token ? (
-                                <>
-                                    <Image src="/room-sketch-logo-removebg-preview.png" width={32} height={32} alt="" />
-                                    <span className="text-[17px] font-semibold tracking-[-0.04em]">roomsketch</span>
-                                </>
+                                <RoomSketchLogo width={112} />
                             ) : (
                                 <><ArrowLeft size={16} aria-hidden="true" /> Community</>
                             )}

@@ -1,5 +1,6 @@
 // components/workspace/export/PrintableFloorPlan2D.tsx
 import React from 'react'
+import { ROOMSKETCH_LOGO_DATA_URL } from '../lib/export/roomsketch-logo-data'
 import { EditorOpening, FloorPlanState, LineNode } from '../lib/constants'
 import { deriveClosedPolygons, getSegmentOpeningWorldPos, polygonAreaM2 } from '@/lib/helpers'
 import { outdoorBounds, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '../lib/outdoor-constants'
@@ -284,14 +285,7 @@ export function PrintableFloorPlan2D({ fp, scale, paperSize, floorLabel, project
             <g transform={`translate(0, ${heightMm - titleBlockH})`}>
                 <rect x={0} y={0} width={widthMm} height={titleBlockH} fill="none" stroke="#000" strokeWidth={0.4} />
 
-                {/* Branding mark — small square + wordmark, left of the title text.
-                    Swap the rect/text below for an actual logo <image> if you have
-                    one; this is a placeholder brand block sized to sit inline with
-                    the title. */}
-                <rect x={margin} y={3} width={6} height={6} rx={1.2} fill="#000" />
-                <text x={margin + 9} y={8} fontSize={3} fontWeight={700} fontFamily="system-ui" fill="#000">
-                    Room Sketch
-                </text>
+                <image x={margin} y={3} width={25.5} height={6} href={ROOMSKETCH_LOGO_DATA_URL} aria-label="RoomSketch" />
 
                 <text x={margin} y={16} fontSize={4} fontWeight={700} fontFamily="system-ui" fill="#000">
                     {projectName ?? 'Floor Plan'}

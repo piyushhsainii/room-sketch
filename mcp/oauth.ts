@@ -110,6 +110,18 @@ function signRegistration(payload: string) {
   return createHmac('sha256', key).update(`roomsketch-mcp-dcr:v1:${PUBLIC_MCP_ENDPOINT}:${payload}`).digest();
 }
 
+/** The same refresh request must produce the same replacement on every instance.
+ * This lets storage accept a short retry without storing plaintext credentials.
+ */
+export function refreshCredentials(clientId: string, refreshToken: string) {
+  const key = process.env.MCP_OAUTH_SIGNING_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error('MCP OAuth signing is unavailable.');
+  const derive = (kind: string) => createHmac('sha256', key)
+    .update(JSON.stringify(['roomsketch-mcp-refresh:v1', PUBLIC_MCP_ENDPOINT, clientId, refreshToken, kind]))
+    .digest('base64url');
+  return { accessToken: `rsmcp_${derive('access')}`, refreshToken: `rsmcp_refresh_${derive('refresh')}` };
+}
+
 export function registerClient(client: z.infer<typeof clientSchema>) {
   const payload = Buffer.from(JSON.stringify(clientSchema.parse(client))).toString('base64url');
   return `${payload}.${signRegistration(payload).toString('base64url')}`;

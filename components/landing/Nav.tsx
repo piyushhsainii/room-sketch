@@ -1,5 +1,7 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
+import Link from "next/link";
 import { useState } from "react";
 import { isWaitlistMode } from "@/lib/flags";
 
@@ -40,10 +42,9 @@ export default function Nav() {
           boxShadow: clayRaised(false),
         }}
       >
-        <div className="flex items-center gap-2 shrink-0" style={{ fontSize: 19, letterSpacing: "normal", color: CLAY.textPrimary }}>
-          <img src="/room-sketch-logo-removebg-preview.png" alt="" className="w-10 h-10 select-none mix-blend-multiply rounded-full hover:scale-110 transition-all duration-200" />
-          <span className="select-none text-base font-semibold tracking-tight">roomsketch</span>
-        </div>
+        <Link href="/" className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4">
+          <RoomSketchLogo width={136} />
+        </Link>
 
         <div className="hidden md:flex items-center gap-5 whitespace-nowrap lg:gap-7">
           {LINKS.map((link) => (

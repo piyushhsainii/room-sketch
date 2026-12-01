@@ -6,6 +6,7 @@ import { catalogIdentityIndex, catalogSearchEnabled, normalizeCatalog } from './
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { architecturalFields, inspectArchitectureRequirement } from './architectural-requirements';
 import { buildRoofFaces, resolveRoofSections } from '@/components/workspace/lib/roof-geometry';
 
 export const requirementStatus = z.enum(['placed', 'approximated', 'needs_custom', 'unsupported']);
@@ -14,6 +15,7 @@ export const requestedRequirementsSchema = z.array(z.object({
   item: z.string().trim().min(1).max(240),
   room_id: z.string().min(1).optional(), floor_id: z.string().min(1).optional(),
   quantity: z.number().int().min(1).max(2000).optional(), excluded: z.boolean().optional(),
+  ...architecturalFields,
 }).strict()).max(MAX_REQUIREMENTS);
 
 export type Requirement = {
@@ -220,6 +222,8 @@ function inspectUnscopedRequirements(document: DesignDocument, text?: string, re
     if (customObjects.length) return exact(customObjects.map(piece => piece.id), 'A matching named custom object is present.');
     if (catalogMatches.length) return { item, status: 'unsupported', detail: 'A catalog match exists, but no placement or finish was verified. Check plan access and preview again.',
       catalog_ids: [...new Set(catalogMatches.map(entry => entry.id))].slice(0, 10) };
+    if (/\b(floor\s?plan|bedrooms?|bathrooms?|foyer|adjacency|circulation|layout)\b/i.test(item))
+      return { item, status: 'unsupported', detail: 'Use a typed architectural requirement with room/floor scope, connections, dimensions or reachability. This is not a custom furniture request.' };
     return custom('No automatic match. Check the catalog, then propose a custom object if the requirement is still unresolved.');
   });
 }
@@ -238,6 +242,7 @@ export function inspectRequirements(document: DesignDocument, text?: string, req
       return requirement;
     });
   return [...inferred, ...(requested ?? []).map(requirement => {
+    if (requirement.kind && requirement.kind !== 'catalog') return inspectArchitectureRequirement(document, requirement);
     const scoped = structuredClone(document);
     scoped.projectFloorPlan.floors = scoped.projectFloorPlan.floors.filter(floor => !requirement.floor_id || floor.id === requirement.floor_id);
     if (!scoped.projectFloorPlan.floors.length) throw new McpToolError('not_found', 'Requirement floor not found.');
@@ -272,7 +277,7 @@ export function inspectRequirements(document: DesignDocument, text?: string, req
       detail: 'The excluded item could not be identified. Resolve its catalog identity before verifying absence.' } as Requirement;
     if (requirement.excluded) return { ...result, status: count ? 'unsupported' : 'placed',
       detail: count ? 'Excluded item is present in the target scope.' : 'Excluded item is absent from the target scope.' } as Requirement;
-    if (requirement.quantity && count < requirement.quantity) return { ...result, status: 'unsupported',
+    if (requirement.quantity && (count < requirement.quantity || requirement.exact && count !== requirement.quantity)) return { ...result, status: 'unsupported',
       detail: `Verified ${count} of ${requirement.quantity} requested items in the target scope.` } as Requirement;
     return result;
   })];

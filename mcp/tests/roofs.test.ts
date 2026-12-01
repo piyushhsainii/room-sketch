@@ -59,11 +59,11 @@ test('roof visibility rejects missing host floors and persists explicit hiding',
     expect(hidden.projectFloorPlan.roof.floorVisibility).toEqual({ [floor_id]: false })
     expect(() => applyOperations(document, [{ op: 'set_roof', floor_id, roof: { ...roof, floorVisibility: { missing: false } } }])).toThrow('visibility floor not found')
 })
-test('reference house is ready with six red gables, two storeys and no layout findings', () => {
+test('the legacy red-gable house retains its roofs but no longer passes with a blocked stair corridor', () => {
     const build = parseWorkspaceBuild(readFileSync(resolve(__dirname, '../../examples/doraemon-house.build.json'), 'utf8'))
     const result = stageWorkspaceBuild({ name: 'Doraemon House', document: emptyDocument() }, build, true)
-    expect(result.ready).toBe(true)
-    expect(result.review.findings).toEqual([])
+    expect(result.ready).toBe(false)
+    expect(result.review.findings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'room_route_blocked', severity: 'blocking' })]))
     expect(result.unresolved).toEqual([])
     expect(result.document.projectFloorPlan.floors).toHaveLength(2)
     expect(result.document.projectFloorPlan.roof.sections).toHaveLength(6)

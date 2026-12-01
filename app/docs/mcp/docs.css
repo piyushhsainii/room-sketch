@@ -31,8 +31,7 @@
 .mcp-docs .mcp-skip { position: fixed; left: 16px; top: -100px; z-index: 500; padding: 8px 16px; background: #fff; }
 .mcp-docs .mcp-skip:focus { top: 12px; }
 .mcp-header { height: 84px; border-bottom: 1px solid var(--docs-line); display: flex; align-items: center; gap: 24px; padding: 0 40px; background: #f1f1f0f5; position: sticky; top: 0; z-index: 30; backdrop-filter: blur(16px); }
-.mcp-brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-size: 19px; font-weight: 650; letter-spacing: -.7px; white-space: nowrap; }
-.mcp-brand img { mix-blend-mode: multiply; border-radius: 50%; }
+.mcp-brand { display: inline-flex; align-items: center; flex-shrink: 0; }
 .mcp-header-divider { width: 1px; height: 24px; background: #c9c9c5; }
 .mcp-header-label { font-size: 14px; text-decoration: none; color: var(--docs-muted)!important; }
 .mcp-header nav { margin-left: auto; display: flex; gap: 28px; align-items: center; }
@@ -167,7 +166,7 @@
   .mcp-doc-hero h1 { font-size:45px; } .mcp-lead { font-size:16px; } .mcp-section { margin-top:38px; padding-top:32px; }
 }
 @media(max-width:480px) {
-  .mcp-header { padding:0 14px; gap:10px; } .mcp-brand { font-size:16px; gap:4px; } .mcp-brand img { width:28px; height:28px; }
+  .mcp-header { padding:0 14px; gap:10px; }
   .mcp-header nav .mcp-button { font-size:11px; padding:8px 10px; } .mcp-docs-layout { padding:0 20px; }
   .mcp-doc-hero h1 { font-size:40px; } .mcp-eyebrow { font-size:10px; } .mcp-free-badge { margin-left:0; }
   .mcp-flow { padding:24px 10px; } .mcp-flow-line { flex-basis:10px; } .mcp-flow strong { font-size:11px; } .mcp-flow div>span { font-size:10px; max-width:90px; }

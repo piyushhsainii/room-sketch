@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ShareView from "./shareView";
 
-const DEFAULT_OG_IMAGE = "https://roomsketch.vercel.app/room-sketch-hero.png";
 const SITE_NAME = "roomsketch";
 
 type Props = { params: Promise<{ token: string }> };
@@ -20,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const image = project.thumbnail_url ?? project.render_url ?? DEFAULT_OG_IMAGE;
+  const image = `https://roomsketch.vercel.app/api/projects/${project.id}/snapshot?token=${encodeURIComponent(token)}&v=${encodeURIComponent(project.updated_at ?? "")}`;
   const title = `${project.project_name} · Floor Plan · ${SITE_NAME}`;
   const description = project.builder?.full_name
     ? `A floor plan by ${project.builder.full_name}, built with ${SITE_NAME}. View in interactive 2D/3D.`

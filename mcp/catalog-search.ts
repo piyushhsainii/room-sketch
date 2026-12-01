@@ -116,11 +116,11 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
   if (kind === 'materials') {
     const item = entry as MaterialEntry;
     const surface_domains: SurfaceDomain[] = [...item.domains];
-    if (item.domains.includes('wall')) surface_domains.push('exterior', 'roof');
+    if (item.domains.includes('wall') || item.domains.includes('outdoor')) surface_domains.push('exterior');
+    if (item.domains.includes('wall')) surface_domains.push('roof');
     const ceiling_color = item.category === 'solid' && item.domains.includes('wall') ? MATERIAL_REGISTRY[item.id]?.color : undefined;
     if (ceiling_color) surface_domains.push('ceiling');
-    const styles = item.id === 'stone-weathered-masonry' ? ['historic', 'classical', 'rustic'] : materialStyles[item.category];
-    return { ...base, styles, surface_domains, ceiling_color };
+    return { ...base, styles: item.id === 'stone-weathered-masonry' ? ['historic', 'classical', 'rustic'] : materialStyles[item.category], surface_domains, ceiling_color };
   }
   if (kind === 'lights') {
     const item = entry as LightEntry;

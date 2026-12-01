@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { CopyBlock, ManualTokenGuide } from '@/app/mcp/connection-guide';
-import { SetupTabs, UseCaseTabs, ConnectionCheck } from './guide-tabs';
+import { SetupTabs, UseCaseTabs, ConnectionCheck, CliUsage } from './guide-tabs';
 import { BrandHeader } from '@/app/mcp/brand-header';
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, Code2, Download, ExternalLink, KeyRound, Layers3,
   Menu, MessageSquare, Plug, ShieldCheck, Terminal, X } from 'lucide-react';
 
 const SECTIONS = [
-  ['overview', 'Overview'], ['quick-start', 'Quick start'], ['tokens', 'Access tokens'], ['plugins', 'Local plugin'],
+  ['overview', 'Overview'], ['quick-start', 'Quick start'], ['cli', 'Design from the CLI'], ['tokens', 'Access tokens'], ['plugins', 'Local plugin'],
   ['use-cases', 'What you can build'], ['tools', 'Tool reference'], ['permissions', 'Access & limits'], ['troubleshooting', 'Troubleshooting'],
 ] as const;
 const TOOLS = [
@@ -81,12 +81,15 @@ export function McpDocs() {
 
         <section id="quick-start" className="mcp-section">
           <span id="desktop" className="mcp-anchor-target" aria-hidden="true" />
-          <span id="cli" className="mcp-anchor-target" aria-hidden="true" />
           <div className="mcp-section-heading"><KeyRound size={20} /><h2>Connect with your RoomSketch account</h2></div>
           <p>Choose your assistant for setup instructions. Each client connects to the same hosted RoomSketch server.</p>
           <SetupTabs />
           <ConnectionCheck />
           <div className="mcp-note"><ShieldCheck size={19} /><p>Sign in with the RoomSketch account that owns your projects. Your assistant can access only the projects and tools your connection permits.</p></div>
+        </section>
+        <section id="cli" className="mcp-section">
+          <div className="mcp-section-heading"><Terminal size={20} /><h2>Design from the CLI</h2></div>
+          <CliUsage />
         </section>
         <section id="tokens" className="mcp-section">
           <div className="mcp-section-heading"><KeyRound size={20} /><h2>Connect with an access token</h2></div>
@@ -124,6 +127,9 @@ export function McpDocs() {
           <div className="mcp-faq">{[
             ['The server is unavailable or connections are disabled.', 'Check that you are using the deployed RoomSketch URL. If Connections says the integration is disabled, contact the deployment administrator; a token cannot enable a disabled server.'],
             ['Browser sign-in did not open.', 'For Codex, run codex mcp login roomsketch. In Claude Code, open /mcp and choose Authenticate for RoomSketch. You can also choose Authenticate from your client’s MCP settings.'],
+            ['My terminal says codex is not recognized.', 'Install Codex CLI using the official Codex CLI installation guide linked in Quick start, then open a new terminal and run codex --version. The executable must be available on your terminal’s PATH.'],
+            ['The browser says 127.0.0.1 refused to connect.', 'The login command receives browser approval through a temporary local callback. Start codex mcp login roomsketch again on the computer running your browser, keep that terminal open, and approve access in the new browser tab. Wait for the terminal to confirm success.'],
+            ['My assistant made a design, but it is missing from my dashboard.', 'Check that you are viewing the same RoomSketch account you approved. Ask the assistant for the project name, saved revision and private editor link, and confirm it used RoomSketch tools to create the project and apply the changes. A pending proposal or a local model file needs to be saved through RoomSketch before it appears in your dashboard.'],
             ['My token is not being accepted.', 'Check that it has not expired or been revoked. Set ROOMSKETCH_MCP_TOKEN in the same environment that starts your assistant, then restart it. Create a replacement token if you no longer have the original.'],
             ['My assistant cannot create a project.', 'Check for read and edit access, an account-wide token, and an available project slot. Free has one project. Ask the assistant to inspect an existing project before deciding whether to edit it.'],
             ['The project changed in another session.', 'Ask your assistant to read the latest revision and replan its changes. Save browser work before using MCP; do not force an older design over a newer one.'],

@@ -10,6 +10,7 @@ export type ShareProject = {
   floorplan_editor_state: unknown;
   thumbnail_url: string | null;
   render_url: string | null;
+  updated_at?: string;
   builder: { full_name: string | null; avatar_url: string | null } | null;
 };
 
@@ -21,7 +22,7 @@ export async function getViewableProject(
   const query = supabase
     .from("projects")
     .select(
-      "id, name, scene_json, floorplan_editor_state, thumbnail_url, render_url, user:users(full_name, avatar_url)",
+      "id, name, scene_json, floorplan_editor_state, thumbnail_url, render_url, updated_at, user:users(full_name, avatar_url)",
     );
 
   // This client bypasses RLS, so each access path must enforce its own visibility.
@@ -43,6 +44,7 @@ export async function getViewableProject(
     floorplan_editor_state: project.floorplan_editor_state,
     thumbnail_url: project.thumbnail_url,
     render_url: project.render_url,
+    updated_at: project.updated_at,
     builder: builder
       ? { full_name: builder.full_name, avatar_url: builder.avatar_url }
       : null,

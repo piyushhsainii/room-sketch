@@ -1,34 +1,37 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useVisibleRefresh } from "@/lib/hooks/useVisibleRefresh";
 import { Sidebar, type ActiveFeature } from "@/components/sidebar/Sidebar";
 import QuickStart from "@/components/dashboard/QuickStart";
 
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { getCache, invalidateCache, isStale, setCache } from "@/lib/projectCache";
+import { getCache, invalidateCache, isStale, requestProjects, setCache } from "@/lib/projectCache";
+import { usePlan } from '@/lib/hooks/usePlan';
+import { invalidatePlan, resetPlan } from '@/lib/plan-resource';
 import { WorkspaceTemplate } from "./workspaceTemplates";
 import DashboardHeader from "./DashboardHeader";
 import RecentActivity from "./NewRecentActivity";
 import SettingsPanel from "./SettingsPanel";
 import CollectionsPanel from "./CollectionsPanel";
-import { PlanId } from "@/lib/plan";
+import type { ProjectCardUpdate } from './ProjectsGrid';
 
 type InitialUser = { email: string };
 
 interface DashboardClientProps {
   initialUser: InitialUser;
-  initialPlan: PlanId;
 }
 
-export default function DashboardClient({ initialUser, initialPlan }: DashboardClientProps) {
+export default function DashboardClient({ initialUser }: DashboardClientProps) {
   const [projects, setProjects] = useState<any>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const userEmail = initialUser.email;
-  const plan = initialPlan;
+  const { plan: livePlan } = usePlan();
+  const plan = livePlan?.planId ?? 'free';
 
   const [activeFeature, setActiveFeature] = useState<ActiveFeature>("3d_viewer");
   const [projectsLoading, setProjectsLoading] = useState(true);
@@ -39,23 +42,24 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
   const projectMutation = useRef(0);
   const pendingMutations = useRef(0);
 
-  const refreshProjects = useCallback(async (signal?: AbortSignal) => {
+  const refreshProjects = useCallback(async (signal?: AbortSignal, force = false) => {
     if (pendingMutations.current > 0) return;
+    const cached = getCache();
+    if (!force && cached && !isStale() && cached.me.authed && cached.me.email === userEmail) {
+      setProjects(cached.projects);
+      setProjectsLoading(false);
+      return;
+    }
     const mutation = projectMutation.current;
     try {
-      const res = await fetch("/api/projects", { method: "GET", cache: "no-store", signal });
+      const body = await requestProjects(userEmail);
       if (signal?.aborted || mutation !== projectMutation.current) return;
-      if (res.status === 401) {
+      if (body.status === 401) {
         setProjects([]);
         invalidateCache();
         router.refresh();
         return;
       }
-      if (!res.ok) {
-        setProjectsError("Failed to load projects.");
-        return;
-      }
-      const body = await res.json();
       if (signal?.aborted || mutation !== projectMutation.current) return;
       setProjects(body.projects);
       setProjectsError(null);
@@ -66,16 +70,6 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       if (!signal?.aborted) setProjectsLoading(false);
     }
   }, [router, userEmail, plan]);
-
-  useEffect(() => {
-    const cached = getCache();
-    if (cached && !isStale() && cached.me.authed && cached.me.email === userEmail) {
-      setProjects(cached.projects);
-      setProjectsLoading(false);
-      return;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useVisibleRefresh(refreshProjects);
 
@@ -89,6 +83,7 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       await supabase.auth.signOut();
     } finally {
       invalidateCache();
+      resetPlan();
       window.location.replace("/");
     }
   }
@@ -113,12 +108,20 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
       console.error("Failed to rename project", err);
     } finally {
       pendingMutations.current--;
-      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 
   function handleNewProject() {
     router.push("/projects/new");
+  }
+
+  function handleUpdateProject(projectId: string, patch: ProjectCardUpdate) {
+    projectMutation.current++;
+    setProjects((previous: any[]) => {
+      const next = previous.map(project => project.id === projectId ? { ...project, ...patch } : project);
+      setCache({ projects: next, me: { authed: true, email: userEmail, plan } });
+      return next;
+    });
   }
 
   async function handleArchiveProject(projectId: string) {
@@ -138,13 +141,13 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
         body: JSON.stringify({ archived: true }),
       });
       if (!res.ok) throw new Error("Archive failed");
+      invalidatePlan();
     } catch (err) {
       console.error("Failed to archive project", err);
       setProjects(prev); // rollback
       setCache({ projects: prev, me: { authed: true, email: userEmail, plan } });
     } finally {
       pendingMutations.current--;
-      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 
@@ -160,13 +163,13 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
     try {
       const res = await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
+      invalidatePlan();
     } catch (err) {
       console.error("Failed to delete project", err);
       setProjects(prev); // rollback — card reappears if the server rejected it
       setCache({ projects: prev, me: { authed: true, email: userEmail, plan } });
     } finally {
       pendingMutations.current--;
-      window.dispatchEvent(new Event("roomsketch:projects-changed"));
     }
   }
 
@@ -195,11 +198,12 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
             projects={projects}
             loading={projectsLoading}
             error={projectsError}
-            onRetry={() => void refreshProjects()}
+            onRetry={() => void refreshProjects(undefined, true)}
             onOpenProject={(id) => router.push(`/projects/${id}`)}
             onRenameProject={handleRenameProject}
             onArchiveProject={handleArchiveProject}
             onDeleteProject={handleDeleteProject}
+            onUpdateProject={handleUpdateProject}
             onCreateNew={handleNewProject}
             onBrowseTemplates={() => quickStartRef.current?.scrollIntoView({ behavior: "smooth" })}
             onNavigate={setActiveFeature}
@@ -358,9 +362,7 @@ export default function DashboardClient({ initialUser, initialPlan }: DashboardC
               <line x1="4" y1="17" x2="20" y2="17" />
             </svg>
           </button>
-          <span style={{ fontSize: 14, fontWeight: 500, color: CLAY.textPrimary, fontFamily: CLAY.font }}>
-            roomsketch
-          </span>
+          <RoomSketchLogo width={112} />
         </div>
 
         <div

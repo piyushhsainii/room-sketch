@@ -9,7 +9,8 @@ import JSZip from 'jszip';
 const socket = createServer(); socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
 const port = socket.address().port; await new Promise(resolve => socket.close(resolve));
 const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port), '-H', '127.0.0.1'], {
-  cwd: process.cwd(), env: { ...process.env, MCP_ENABLED: 'true', MCP_OAUTH_SIGNING_KEY: 'build-smoke-test-key', NEXT_TELEMETRY_DISABLED: '1' }, windowsHide: true,
+  cwd: process.cwd(), env: { ...process.env, MCP_ENABLED: 'true', MCP_CONNECTOR_OAUTH: 'false',
+    MCP_OAUTH_SIGNING_KEY: 'build-smoke-test-key', NEXT_TELEMETRY_DISABLED: '1' }, windowsHide: true,
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let output = '';
@@ -77,10 +78,21 @@ try {
   });
   const signIn = await requestAsDeployment(new URL(authorization_endpoint).pathname + '?' + grant);
   // Next can send a meta refresh when the browser page is already streaming.
-  const target = signIn.status === 307 ? signIn.headers.location :
+  const target = [302, 303, 307, 308].includes(signIn.status) ? signIn.headers.location :
     signIn.body.match(/<meta\b[^>]*http-equiv="refresh"[^>]*content="\d+;url=([^"]+)"/i)?.[1];
   assert.ok(target, `Missing login redirect (HTTP ${signIn.status})`);
-  const location = new URL(target, endpoint.origin);
+  let location = new URL(target, endpoint.origin);
+  assert.equal(location.origin, endpoint.origin, 'Login redirect must remain on the application origin');
+  // The OAuth API may first hand off to the cookie-backed consent page.
+  if (location.pathname === '/mcp/authorize') {
+    assert.equal(location.searchParams.get('state'), 'build-test');
+    const consent = await requestAsDeployment(location.pathname + location.search);
+    const next = [302, 303, 307, 308].includes(consent.status) ? consent.headers.location :
+      consent.body.match(/<meta\b[^>]*http-equiv="refresh"[^>]*content="\d+;url=([^"]+)"/i)?.[1];
+    assert.ok(next, `Missing consent-page login redirect (HTTP ${consent.status})`);
+    location = new URL(next, endpoint.origin);
+    assert.equal(location.origin, endpoint.origin, 'Consent login must remain on the application origin');
+  }
   assert.equal(location.pathname, '/login');
   assert.ok(location.searchParams.get('redirectTo').startsWith('/mcp/authorize?'));
   const download = await fetch(`${origin}/api/mcp/plugin-template`);

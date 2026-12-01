@@ -18,6 +18,7 @@ export { payloadHash } from './payload-hash';
 export type WriteResult = { proposal_hash?: string; project_id: string; revision: string; refs?: Record<string, string>; changes?: string[]; diagnostics?: unknown[];
   requirements?: ReturnType<typeof inspectRequirements>; workspace_review?: ReturnType<typeof reviewWorkspace>; auto_repairs?: string[];
   routes?: ReturnType<typeof stageWorkspaceBuild>['routes'];
+  readiness?: Record<string, unknown>; reference_review?: unknown;
   rebased?: boolean; from_revision?: string | null; to_revision?: string | null };
 
 export class ProjectService {

@@ -370,7 +370,8 @@ function wallOverlap(item: Item, edge: Edge, thickness: number, frames: ReturnTy
   if (span < EPSILON) return false;
   const x = edge.a.x - dz / span * inset, z = edge.a.z + dx / span * inset;
   if (!furnitureIntersectsWallSegment(item.box, x, z, x + dx, z + dz, thickness)) return false;
-  const { length, intervals } = edgeIntervals(edge, frames.filter(({ opening }) =>
+  const { length, intervals } = edgeIntervals(edge, frames.filter(({ opening, rotation }) =>
+    Math.abs(Math.sin(rotation - Math.atan2(dz, dx))) < .001 &&
     item.bottom >= opening.sillHeight - EPSILON && item.top <= opening.sillHeight + opening.height + EPSILON));
   return remainingSpans(length, intervals).some(([from, to]) => furnitureIntersectsWallSegment(item.box,
     x + dx * from / length, z + dz * from / length, x + dx * to / length, z + dz * to / length, thickness));

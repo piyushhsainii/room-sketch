@@ -4,7 +4,7 @@
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { Clock } from "lucide-react";
-import { ProjectCard, ProjectCardSkeleton } from "./ProjectsGrid";
+import { ProjectCard, ProjectCardSkeleton, type ProjectCardUpdate } from "./ProjectsGrid";
 import type { ActiveFeature } from "@/components/sidebar/Sidebar";
 import { useState } from "react";
 import { useGatedCreate } from "@/lib/hooks/useGatedCreate";
@@ -22,7 +22,7 @@ const VISIBLE_LIMIT = 8;
 
 export default function RecentActivity({
     projects, loading, error, onRetry, onOpenProject, onRenameProject,
-    onArchiveProject, onDeleteProject,
+    onArchiveProject, onDeleteProject, onUpdateProject,
     onCreateNew, onBrowseTemplates, onNavigate,
 }: {
     projects: any[];
@@ -33,6 +33,7 @@ export default function RecentActivity({
     onRenameProject: (id: string, name: string) => void;
     onArchiveProject: (id: string) => void;
     onDeleteProject: (id: string) => void;
+    onUpdateProject?: (id: string, patch: ProjectCardUpdate) => void;
     onCreateNew: () => void;
     onBrowseTemplates: () => void;
     onNavigate: (feature: ActiveFeature) => void;
@@ -135,6 +136,7 @@ export default function RecentActivity({
                                         onRename={name => onRenameProject(project.id, name)}
                                         onArchive={() => onArchiveProject(project.id)}
                                         onDelete={() => onDeleteProject(project.id)}
+                                        onUpdate={patch => onUpdateProject?.(project.id, patch)}
                                     />
                                 </div>
                             ))}

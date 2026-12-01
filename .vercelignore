@@ -1,0 +1,10 @@
+.git
+.env*
+.npmrc
+node_modules
+.next
+.release
+.roof-test-browser
+artifacts
+supabase/.temp
+*.log

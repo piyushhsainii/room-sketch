@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { WorkspaceLoading } from './WorkspaceLoading'
+import { useWorkspaceTransition } from './hooks/useWorkspaceTransition'
 import { inter } from '@/app/fonts/inter'
 import dynamic from 'next/dynamic'
 import { TOOL_CURSORS, Toolbar } from './Tools/ToolBar'
@@ -16,6 +18,7 @@ import type { Scene3DHandle } from './3DScene'
 import { PropsPanel } from './PropsPanel'
 import { draw2D } from './2dDraw'
 import WorkspaceNav from '../ui/WorkspaceNav'
+import { repairArchitecture } from './lib/architecture-review'
 import EditorPerformanceMonitor from './EditorPerformanceMonitor'
 import ToolHintBar from '../ui/ToolHint'
 import { createPortal } from 'react-dom'
@@ -44,7 +47,6 @@ import { checkPlacementValidity, findNearestWallPoint } from './lib/lights-drag-
 import { migrateToMultiFloor, recomputeFloorElevations } from './lib/migrateToMultiFloor'
 import { createEmptyFloor, Floor, ProjectFloorPlan } from './lib/floor-data'
 import { getFloorViewCandidates, getInspectionFloors, getPreviewFloors } from './lib/floor-view'
-import { repairArchitecture } from './lib/architecture-review'
 import { computeDerivedFloorData } from './computeDerivedFloorData'
 import ViewModeControl from '../ui/ViewModeControl'
 import { WalkMinimap } from './WalkMinimap'
@@ -55,7 +57,7 @@ import { getPreviewUrl } from './mesh/furniture-model-registry'
 
 const EditorPreview = dynamic(() => import('./EditorPreview'), {
     ssr: false,
-    loading: () => <div role="status" className="absolute inset-0 grid place-items-center">Preparing 3D preview…</div>,
+    loading: () => <WorkspaceLoading />,
 })
 
 import type { SceneConfig } from './lib/scene-config'
@@ -232,6 +234,10 @@ export default function FloorPlanEditor({
     const isOpeningTool = tool.startsWith('opening-')
     const isStairsTool = tool.startsWith('stairs-') || tool === 'elevator'
     const [interactiveMode, setInteractiveMode] = useState(false)
+    const workspaceTransition = useWorkspaceTransition()
+    const changeViewMode = (mode: typeof viewMode) => {
+        if (mode !== viewMode) workspaceTransition.run('Updating floor view…', () => setViewMode(mode))
+    }
     const [walkMode, setWalkMode] = useState(false)
     const [projectToolsOpen, setProjectToolsOpen] = useState(false)
     const exitWalk = useCallback(() => setWalkMode(false), [])
@@ -3360,6 +3366,7 @@ export default function FloorPlanEditor({
     const [previewOpen, setPreviewOpen] = useState(true)
     const [showTextures, setShowTextures] = useState(true)
     const [inspection, setInspection] = useState<InspectionMode>('solid')
+    const [xrayOpacity, setXrayOpacity] = useState(0.3)
     const [floorSpacing, setFloorSpacing] = useState(0)
     const [isolatedFloor, setIsolatedFloor] = useState(false)
     const [floorOverrides, setFloorOverrides] = useState<Record<string, boolean>>({})
@@ -3659,20 +3666,21 @@ export default function FloorPlanEditor({
                         onRenameFloor={renameFloor}
                         onDeleteFloor={deleteFloor}
                         onReorderFloors={reorderFloors}
-                        onSetViewMode={setViewMode}
-                        onSetShowUnderlay={setShowUnderlay}
+                        onSetViewMode={changeViewMode}
                         roof={roof}
                         onSetRoof={setRoof}
                         roofInspection={inspection}
                         onPreviewRoof={() => { setRoof({ ...roof, visible: true, type: roof.type === 'none' ? 'gable' : roof.type }); changeInspection('solid'); setPreviewOpen(true) }}
                         projectPlan={projectDocument}
                         onRepairArchitecture={() => replaceDocument(current => repairArchitecture(current).plan)}
+                        onSetShowUnderlay={setShowUnderlay}
                         showUnderlay={showUnderlay}
                         isDirty={isDirty}
                         scene3DRef={scene3DRef}
 
                     />
                 </div>
+                {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
                 <div ref={splitContainerRef} style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
 
@@ -3684,7 +3692,7 @@ export default function FloorPlanEditor({
                             borderRight: `1px solid ${THEME.border}`,
                             display: 'flex', flexDirection: 'column',
                             alignItems: 'center', padding: '10px 0', gap: 4,
-                            overflowY: 'auto',
+                            overflow: 'hidden',
                             animation: 'dockSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1)',
                             willChange: 'transform, opacity',
                         }}
@@ -4008,6 +4016,7 @@ export default function FloorPlanEditor({
                                         sceneConfig={sceneConfig}
                                         showTextures={showTextures}
                                         inspection={walkMode ? 'solid' : inspection}
+                                        xrayOpacity={xrayOpacity}
                                         inspectionFloors={inspectionFloors}
                                         floorSpacing={floorSpacing}
                                         roof={roof}
@@ -4028,6 +4037,7 @@ export default function FloorPlanEditor({
                                         cutoutDrawInProgress={cutoutArmed}
                                     />
                                     {!walkMode && <InspectionToolbar mode={inspection} onMode={changeInspection}
+                                        xrayOpacity={xrayOpacity} onXrayOpacity={setXrayOpacity}
                                         floors={inspectionChoices} visibleFloors={inspectionFloors} isolated={isolatedFloor && viewMode !== 'single'}
                                         onFloor={id => setFloorOverrides(current => ({ ...current, [id]: !inspectionFloors.has(id) }))}
                                         onIsolate={() => setIsolatedFloor(value => !value)}
@@ -4059,7 +4069,7 @@ export default function FloorPlanEditor({
                         <FloatingMenu
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}
-                            onToggleWalkMode={() => setWalkMode(w => !w)}
+                            onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}
                             interactiveMode={interactiveMode}
                             onToggleInteractive={handleToggleInteractive}
                             showFurniture={sceneConfig.showFurniture}
@@ -4178,7 +4188,7 @@ export default function FloorPlanEditor({
                         <ViewModeControl
                             id={floorViewId}
                             viewMode={viewMode}
-                            onSetViewMode={setViewMode}
+                            onSetViewMode={changeViewMode}
                             onClose={closeFloorView}
                             dockRef={dockRef}
                             triggerRef={floorViewTriggerRef}

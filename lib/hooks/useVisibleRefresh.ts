@@ -2,28 +2,28 @@
 
 import { useEffect } from "react";
 
-/** Refresh remote changes while the page is visible, without overlapping requests. */
-export function useVisibleRefresh(refresh: (signal: AbortSignal) => Promise<void>) {
+/** Refresh on entry/return and explicit changes. The resource owns freshness. */
+export function useVisibleRefresh(refresh: (signal: AbortSignal, force?: boolean) => Promise<void>) {
   useEffect(() => {
     const controller = new AbortController();
     let pending = false;
-    const update = async () => {
+    const update = async (force = false) => {
       if (pending || document.visibilityState === "hidden") return;
       pending = true;
-      try { await refresh(controller.signal); }
+      try { await refresh(controller.signal, force); }
       finally { pending = false; }
     };
     void update();
-    const timer = window.setInterval(() => void update(), 5000);
-    window.addEventListener("focus", update);
-    document.addEventListener("visibilitychange", update);
-    window.addEventListener("roomsketch:projects-changed", update);
+    const onReturn = () => { void update() };
+    const onChange = () => { void update(true) };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("roomsketch:projects-changed", onChange);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener("focus", update);
-      document.removeEventListener("visibilitychange", update);
-      window.removeEventListener("roomsketch:projects-changed", update);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("roomsketch:projects-changed", onChange);
     };
   }, [refresh]);
 }

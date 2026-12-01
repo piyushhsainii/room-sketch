@@ -1,5 +1,24 @@
 import { applyOperations, emptyDocument } from '../document';
-import { editorReviewConfig, renderEditorReview } from '../editor-review-render';
+import { editorReviewConfig, editorReviewTimeout, renderEditorReview } from '../editor-review-render';
+
+test('complex review timeout is configurable but bounded', () => {
+  const previous = process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS;
+  try {
+    delete process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS;
+    expect(editorReviewTimeout()).toBe(21_000);
+    process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS = '60000';
+    expect(editorReviewTimeout()).toBe(60_000);
+    process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS = '900000';
+    expect(editorReviewTimeout()).toBe(60_000);
+    process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS = '1';
+    expect(editorReviewTimeout()).toBe(5_000);
+    process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS = 'invalid';
+    expect(editorReviewTimeout()).toBe(21_000);
+  } finally {
+    if (previous === undefined) delete process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS;
+    else process.env.MCP_WEBGL_REVIEW_TIMEOUT_MS = previous;
+  }
+});
 
 test('the WebGL capability requires an explicit flag and a trusted-origin browser endpoint', () => {
   const previous = { ...process.env };

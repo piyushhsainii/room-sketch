@@ -3,6 +3,9 @@
  */
 export function requestOrigin(request: Request) {
   const url = new URL(request.url);
+  // HTTPS terminates at the deployment proxy; Next may see its internal HTTP URL.
+  const forwardedProtocol = request.headers.get('x-forwarded-proto');
+  if (forwardedProtocol === 'https' || forwardedProtocol === 'http') url.protocol = forwardedProtocol + ':';
   const host = request.headers.get('host');
   if (host && /^[a-z\d.\-\[\]:]+$/i.test(host)) {
     try { return new URL(`${url.protocol}//${host}`).origin; }

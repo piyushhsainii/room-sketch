@@ -35,12 +35,14 @@ Generated CLI configuration, documentation, and plugin downloads use `NEXT_PUBLI
 
    ```dotenv
    MCP_ENABLED=true
+   MCP_CONNECTOR_OAUTH=true
    NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
    SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
    ```
 
    Set `MCP_OAUTH_SIGNING_KEY` to a stable random secret across instances to sign OAuth client registrations independently of the service role key. It defaults to the existing server-only service role key. Changing the signing key requires clients to register again. The service key is used only inside server modules and must never be supplied to an MCP client. Existing browser login uses the public anon key. `MCP_ALLOWED_ORIGINS` optionally accepts a comma-separated list of additional browser origins for `/api/mcp`; native clients normally omit Origin. Token-management writes always require the deployment's own Origin.
+   Refreshable OAuth defaults on in every environment. Apply `202611290001_mcp_refresh_retry.sql` before deploying this version. It accepts identical refresh retries for 30 seconds to avoid revoking a connection when multiple chats refresh together. Set `MCP_CONNECTOR_OAUTH=false` only for a legacy deployment without connector migrations.
 4. Start RoomSketch with `npm run dev`.
 5. Open `/docs/mcp` and connect using your client. The configured MCP endpoint and the RoomSketch OAuth pages must be served from the same origin. In Supabase Auth, ensure the app’s existing `/auth/callback` URL is allowed for that deployment.
 

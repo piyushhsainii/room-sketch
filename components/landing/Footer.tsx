@@ -1,5 +1,7 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
+import Link from "next/link";
 import { useState } from "react";
 
 const CLAY = {
@@ -39,17 +41,9 @@ export default function Footer() {
         color: CLAY.textMuted,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: CLAY.textPrimary, fontWeight: 500 }}>
-        <img
-          src="/room-sketch-logo.jpg"
-          alt="RoomSketch"
-          style={{
-            width: 24, height: 24, borderRadius: 9, objectFit: "cover",
-            boxShadow: `-2px -2px 5px ${CLAY.lightShadow}, 2px 2px 6px ${CLAY.darkShadow}`,
-          }}
-        />
-        RoomSketch
-      </div>
+      <Link href="/" className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4">
+        <RoomSketchLogo width={112} />
+      </Link>
 
       <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
         {FOOTER_LINKS.map(link => (

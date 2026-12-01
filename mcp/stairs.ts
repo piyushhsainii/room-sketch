@@ -3,12 +3,15 @@ import type { PlacedStairs } from '@/components/workspace/lib/stairs-constants';
 import { stairCutoutFootprint } from '@/components/workspace/lib/stairs-constants';
 import { zones, pointInPolygon } from './scene-inspection';
 import { McpToolError } from './errors';
+import { checkRoute } from './routes';
+import { solidWallSegments } from '@/components/workspace/lib/physical-walls';
+import { furnitureIntersectsWallSegment } from '@/components/workspace/lib/collision';
 
 /** Match the actual mesh's flight endpoints and THREE's positive-Y rotation. */
-export function stairLandings(s: PlacedStairs) {
+export function stairLandings(s: PlacedStairs, setback = .2) {
   const w = s.width, d = s.depth, turn = s.rotation, fw = s.flightWidth ?? Math.max(.6, Math.min(Math.min(w * .42, d * .42), Math.min(w, d) * .5));
-  let entry = { x: 0, z: -d / 2 - .2 }, exit = { x: 0, z: d / 2 + .2 };
-  if (s.type === 'stairs-l') { entry.x = -w / 2 + fw / 2; exit = { x: w / 2 + .2, z: d / 2 - fw / 2 }; }
+  let entry = { x: 0, z: -d / 2 - setback }, exit = { x: 0, z: d / 2 + setback };
+  if (s.type === 'stairs-l') { entry.x = -w / 2 + fw / 2; exit = { x: w / 2 + setback, z: d / 2 - fw / 2 }; }
   if (s.type === 'stairs-u') { entry.x = -w / 2 + (w - .2) / 4 + .05; exit = { x: -entry.x, z: entry.z }; }
   if (s.type === 'stairs-spiral') {
     const radius = w / 2 + .15, a = ((s.steps ?? Math.max(12, Math.round((s.rise ?? 2.7) / .16))) - 1) * Math.PI / 6.5;
@@ -20,8 +23,41 @@ export function stairLandings(s: PlacedStairs) {
   return { entry: world(entry), exit: world(exit) };
 }
 
+export function inspectStairAccess(stair: PlacedStairs, source: Floor, destination: Floor, clearance = .8) {
+  const landings = stairLandings(stair, clearance / 2 + .01)
+  const findings: { code: string; floor_id: string; entity_ids: string[]; message: string; evidence: unknown }[] = [];
+  for (const [kind, floor, center] of [['approach', source, landings.entry], ['arrival', destination, landings.exit]] as const) {
+    const fp = { ...floor.state, stairs: [...floor.state.stairs.filter(s => s.id !== stair.id), stair] };
+    const radius = clearance / 2, polygon = [
+      { x: center.x - radius, z: center.z - radius }, { x: center.x + radius, z: center.z - radius },
+      { x: center.x + radius, z: center.z + radius }, { x: center.x - radius, z: center.z + radius },
+    ];
+    let free = false, reason = 'landing_outside_floor';
+    if (polygon.every(p => zones(fp).some(zone => pointInPolygon(p, zone.polygon)))) {
+      try { const route = checkRoute(fp, center, center, clearance); free = route.connected; reason = route.reason; }
+      catch (error) { reason = error instanceof McpToolError ? error.code : 'analysis_failed'; }
+    }
+    if (!free) findings.push({ code: 'stair_' + kind + '_blocked', floor_id: floor.id, entity_ids: [stair.id],
+      message: `Stair ${kind} needs a clear ${clearance} m landing connected to its room.`, evidence: { center, polygon, clearance, reason } });
+  }
+  const box = { cx: stair.x + stair.width / 2, cz: stair.z + stair.depth / 2, hw: stair.width / 2, hd: stair.depth / 2, rotation: -stair.rotation };
+  for (const floor of [source, destination]) {
+    const hit = solidWallSegments(floor.state).find(w => furnitureIntersectsWallSegment(box, w.a.x, w.a.z, w.b.x, w.b.z, w.thickness));
+    if (hit) findings.push({ code: 'stair_wall_intersection', floor_id: floor.id, entity_ids: [stair.id, ...hit.owners],
+      message: 'A solid wall crosses the stair flight or destination opening.', evidence: { wall: hit.id, a: hit.a, b: hit.b } });
+  }
+  if (stair.openingMode === 'none' || stair.autoCutout === false) findings.push({ code: 'stair_cutout_unverified', floor_id: destination.id,
+    entity_ids: [stair.id], message: 'The stair destination needs a verified slab opening.', evidence: { openingMode: stair.openingMode, autoCutout: stair.autoCutout } });
+  return { entry: landings.entry, exit: landings.exit, clearance, findings };
+}
+
 export function validateStair(s: PlacedStairs, source: Floor, destination: Floor | undefined) {
-  const fail = (message: string): never => { throw new McpToolError('invalid_geometry', message); };
+  const fail = (message: string): never => { throw new McpToolError('invalid_geometry', message, {
+    stair_id: s.id, source_floor_id: source.id, destination_floor_id: destination?.id,
+    footprint: { x: s.x, z: s.z, width: s.width, depth: s.depth, rotation_degrees: s.rotation * 180 / Math.PI },
+    landings: stairLandings(s), rise_m: destination ? destination.elevation - source.elevation : null,
+    next_steps: ['Inspect the supplied landing coordinates and footprint. Keep clear approach and arrival areas, then preview the revised stair.'],
+  }); };
   if (!destination || destination.elevation <= source.elevation) fail('The stair destination must be a higher floor in this project.');
   const rise = destination!.elevation - source.elevation;
   s.rise = rise; s.fromLevel = source.id; s.toLevel = destination!.id;

@@ -200,7 +200,7 @@ const _furnitureMatById = new Map(
     ])
 )
 
-console.log(
+if (process.env.NODE_ENV === 'development') console.log(
     '[FurnitureMesh] furniture materials:',
     [..._furnitureMatById.entries()]
 )

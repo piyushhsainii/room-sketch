@@ -1,7 +1,7 @@
 jest.mock('../server', () => ({ createServer: jest.fn() }));
 
 import { handleMcp } from '../handler';
-import { logMcpRequest, mcpRequestId, noteMcpOutcome, withMcpRequest } from '../observability';
+import { logMcpRequest, mcpRequestId, noteMcpOutcome, withMcpRequest, noteMcpResult, noteMcpRpcResult } from '../observability';
 
 const endpoint = 'https://roomsketch.example/api/mcp';
 
@@ -48,4 +48,26 @@ test('transport correlates even disabled responses in headers and JSON', async (
     expect(body.request_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(response.headers.get('X-Request-Id')).toBe(body.request_id);
   } finally { delete process.env.MCP_ENABLED; }
+});
+
+test('blocked previews and SDK validation failures are distinct from transport success', () => {
+  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  process.env.MCP_OBSERVABILITY = 'true';
+  const input = { request: new Request(endpoint, { method: 'POST' }), status: 200, latencyMs: 1,
+    body: { method: 'tools/call', params: { name: 'preview_workspace_build' } } };
+  try {
+    withMcpRequest(() => {
+      noteMcpResult({ ready: false, proposal_hash: 'a'.repeat(64), workspace_review: { blocking: 2, truncated: false },
+        visual_preview: { kind: 'schematic' }, private_prose: 'never log this' });
+      logMcpRequest(input);
+      expect(JSON.parse(log.mock.calls.at(-1)![0])).toMatchObject({ tool: 'preview_workspace_build', outcome: 'blocked',
+        diagnostics: { blocking_findings: 2, proposal_hash: 'a'.repeat(64), render_kind: 'schematic' } });
+    });
+    withMcpRequest(() => {
+      noteMcpRpcResult({ result: { isError: true, content: [{ text: 'private input value' }] } });
+      logMcpRequest(input);
+      expect(JSON.parse(log.mock.calls.at(-1)![0])).toMatchObject({ outcome: 'error', diagnostics: { error_code: 'invalid_input' } });
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  } finally { delete process.env.MCP_OBSERVABILITY; log.mockRestore(); }
 });

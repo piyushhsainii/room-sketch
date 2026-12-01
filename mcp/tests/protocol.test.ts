@@ -48,6 +48,34 @@ function value(response: Awaited<ReturnType<typeof rpc>>) { return JSON.parse(re
 beforeAll(() => { process.env.MCP_ENABLED = 'true'; process.env.MCP_REQUIRE_PREVIEW = 'false'; process.env.MCP_PREVIEW_SIGNING_KEY = 'test-preview-signing-key'; });
 afterAll(() => { delete process.env.MCP_ENABLED; });
 
+test('reconstruction contracts expose nested schemas, stable draft refs and honest readiness levels', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const schema = await call('get_build_schema', {});
+  expect(schema.build.json_schema.properties.design_brief.properties.brief.type).toBe('string');
+  expect(schema.build.json_schema.properties.requested_requirements.items.properties.item.type).toBe('string');
+  expect(schema.build.coordinate_conventions.roof_sections).toContain('corner');
+  expect(await call('get_capabilities', {})).toMatchObject({ build_contract: 'workspace-build-v2', schema_hash: expect.stringMatching(/^[a-f0-9]{64}$/), renderer_version: 'physical-walls-v1' });
+  const input = { name: 'Draft reference', request_id: '00000000-0000-4000-8000-000000000801',
+    build_json: JSON.stringify({ handoff: 'reference_verified', batches: [[{ op: 'add_room', floor_id: 'ground', ref: 'room', label: 'Room', x: 0, z: 0, width: 6, depth: 6 }]] }) };
+  const preview = await call('preview_workspace_build', { ...input, preview_view: 'review' });
+  expect(preview.ready).toBe(false);
+  expect(preview.readiness).toMatchObject({ schema_valid: true, reference_verified: false, native_visual_review: 'unavailable' });
+  expect(preview.refs.room).toEqual(expect.any(String));
+  const page = await call('inspect_workspace_draft', { ...input, limit: 1, proposal_hash: preview.proposal_hash });
+  expect(page.entities[0]).toMatchObject({ label: 'Room', refs: ['room'] });
+  expect((await call('inspect_workspace_draft', { ...input, proposal_hash: 'changed' })).error.code).toBe('stale_draft');
+  expect((await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).error.code).toBe('native_review_required');
+});
+
+test('runtime geometry diagnostics identify the failing operation instead of requiring trial previews', async () => {
+  const result = value(await rpc('tools/call', { name: 'preview_workspace_build', arguments: {
+    name: 'Bad target', request_id: '00000000-0000-4000-8000-000000000802', preview_view: 'none', build_json: JSON.stringify({ batches: [[
+      { op: 'add_room', floor_id: 'missing-floor', ref: 'bedroom', label: 'Bedroom', x: 0, z: 0, width: 4, depth: 4 },
+    ]] }),
+  } }));
+  expect(result.error).toMatchObject({ code: 'not_found', details: { batch_index: 0, operation_index: 0, ref: 'bedroom', op: 'add_room', floor_id: 'missing-floor' } });
+});
+
 test('official SDK client connects, negotiates, and calls a tool over the HTTP adapter', async () => {
   const client = new Client({ name: 'integration-test', version: '1' });
   try {
@@ -253,6 +281,7 @@ test('a connector can preview and save a complete two-floor build in one revisio
           edge_refs: ['pavilion-north', 'pavilion-east', 'pavilion-south', 'pavilion-west'] },
         { op: 'add_floor', ref: 'upper', label: 'Upper Floor' }],
       [{ op: 'add_room', floor_id: 'upper', ref: 'gallery', label: 'Gallery', x: 0, z: 0, width: 5, depth: 7 },
+        { op: 'add_opening', floor_id: 'ground', room_id: 'lobby', ref: 'lobby-entry', type: 'door', wall: 'south', position: 2.5, width: 1.2, height: 2.1 },
         { op: 'add_wall_opening', floor_id: 'ground', wall_id: 'pavilion-north', ref: 'pavilion-door',
           edge_index: 0, type: 'door', position: 2, width: 1, height: 2.1 },
         { op: 'add_stair', floor_id: 'ground', destination_floor_id: 'upper', ref: 'stairs', x: 1, z: 1, width: 1.2, depth: 3.6 }],
@@ -275,7 +304,7 @@ test('a connector can preview and save a complete two-floor build in one revisio
   expect(saved.proposal_hash).toBe(preview.proposal_hash);
   expect((await call('get_project', { project_id: saved.project_id })).floors).toMatchObject([
     { rooms: [{ label: 'Lobby' }], polygon_rooms: [{ label: 'Pavilion' }],
-      openings: [{ roomId: saved.refs['pavilion-north'] }], other_entities: { stairs: 1 } },
+      openings: expect.arrayContaining([{ roomId: saved.refs['pavilion-north'] }].map(item => expect.objectContaining(item))), other_entities: { stairs: 1 } },
     { rooms: [{ label: 'Gallery' }] },
   ]);
   expect(await call('save_workspace_build', save)).toMatchObject({ project_id: saved.project_id, revision: saved.revision, replayed: true });

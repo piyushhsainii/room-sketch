@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { useThree } from '@react-three/fiber'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { SceneTextures } from './scene-textures'
 
@@ -41,6 +42,7 @@ export function useTextureMaterialProps(
     repeatX = 2,
     repeatY = 2,
 ): { textures: Record<string, THREE.Texture | undefined>; status: TextureLoadStatus } {
+    const invalidate = useThree(state => state.invalidate)
     const [revision, refresh] = useState(0)
     const enabled = useContext(SceneTextures)
     const key = enabled ? JSON.stringify(Object.entries(urls ?? {}).filter(([, url]) => !!url)) : '[]'
@@ -76,6 +78,8 @@ export function useTextureMaterialProps(
         // The revision reflects completed requests in the shared cache.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [entries, repeatX, repeatY, revision])
+
+    useEffect(() => { invalidate() }, [result, invalidate])
 
     useEffect(() => () => {
         Object.values(result.textures).forEach(texture => texture.dispose())

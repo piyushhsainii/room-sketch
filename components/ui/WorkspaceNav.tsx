@@ -1,3 +1,4 @@
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { THEME } from '../workspace/FloorPlanEditor';
@@ -9,10 +10,9 @@ import { exportDXF } from '../workspace/lib/export/exportDxf';
 import { exportGLTF, exportOBJ } from '../workspace/lib/export/exportgltfobj';
 import { exportSVG } from '../workspace/lib/export/exportsvg';
 import FloorSwitcher from './FloorSwitcherUI';
-import { Floor, RoofConfig } from '../workspace/lib/floor-data';
+import { Floor, RoofConfig, ProjectFloorPlan } from '../workspace/lib/floor-data';
 import { RoofControls } from './RoofControls';
 import { ReviewRepairControls } from './ReviewRepairControls';
-import type { ProjectFloorPlan } from '../workspace/lib/floor-data';
 import { ExportMenuCard, ExportMenuSection, FormatIcon } from './MenuCard';
 import { ChevronDown, Maximize, Minimize, Share2, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -44,6 +44,12 @@ interface WorkspaceNavProps {
     floors: Floor[]
     activeFloorId: string
     viewMode: 'single' | 'stacked' | 'stacked-full'
+    roof: RoofConfig
+    onSetRoof: (roof: RoofConfig) => void
+    roofInspection?: string
+    onPreviewRoof?: () => void
+    projectPlan: ProjectFloorPlan
+    onRepairArchitecture: () => void
     showUnderlay: boolean
     onSelectFloor: (floorId: string) => void
     onAddFloor: (direction: "above" | "below") => void
@@ -53,12 +59,6 @@ interface WorkspaceNavProps {
     onReorderFloors: (newFloors: Floor[]) => void
     onSetViewMode: (mode: "single" | "stacked" | "stacked-full") => void
     onSetShowUnderlay: (value: boolean) => void
-    roof: RoofConfig
-    onSetRoof: (roof: RoofConfig) => void
-    roofInspection?: string
-    onPreviewRoof?: () => void
-    projectPlan: ProjectFloorPlan
-    onRepairArchitecture: () => void
 
     // NEW — for 3D snapshot export
     scene3DRef: React.RefObject<Scene3DHandle | null>
@@ -200,11 +200,7 @@ const WorkspaceNav = ({
     onSetViewMode,
     scene3DRef,
     onSetShowUnderlay,
-    roof,
-    onSetRoof, roofInspection, onPreviewRoof,
-    projectPlan,
-    onRepairArchitecture,
-    showUnderlay,
+    showUnderlay, roof, onSetRoof, roofInspection, onPreviewRoof, projectPlan, onRepairArchitecture,
     onDeleteFloor,
     onReorderFloors
 }: WorkspaceNavProps) => {
@@ -466,7 +462,7 @@ const WorkspaceNav = ({
                 fontFamily: CLAY.font,
             }}
         >
-
+            <RoomSketchLogo variant="mark" width={24} className="hidden lg:block" />
             <FloorSwitcher
                 floors={floors}
                 activeFloorId={activeFloorId}

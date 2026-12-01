@@ -1,5 +1,6 @@
 // PATH: app/api/me/plan/route.ts
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { paymentGateEnabled } from "@/lib/payment-gate";
 import { getEntitlements } from "@/lib/entitlements";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -18,11 +19,13 @@ export async function GET() {
   const { count, error } = await admin
     .from("projects")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .or("archived.is.null,archived.eq.false");
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   return Response.json({
+    paymentGateEnabled: paymentGateEnabled(),
     planId: plan.id,
     planLabel: plan.label,
     projectLimit: plan.projectLimit === Infinity ? null : plan.projectLimit,

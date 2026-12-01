@@ -1,3 +1,4 @@
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { THEME } from '../workspace/FloorPlanEditor';
@@ -9,7 +10,9 @@ import { exportDXF } from '../workspace/lib/export/exportDxf';
 import { exportGLTF, exportOBJ } from '../workspace/lib/export/exportgltfobj';
 import { exportSVG } from '../workspace/lib/export/exportsvg';
 import FloorSwitcher from './FloorSwitcherUI';
-import { Floor } from '../workspace/lib/floor-data';
+import { Floor, RoofConfig, ProjectFloorPlan } from '../workspace/lib/floor-data';
+import { RoofControls } from './RoofControls';
+import { ReviewRepairControls } from './ReviewRepairControls';
 import { ExportMenuCard, ExportMenuSection, FormatIcon } from './MenuCard';
 import { ChevronDown, Maximize, Minimize, Share2, Download, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -41,6 +44,12 @@ interface WorkspaceNavProps {
     floors: Floor[]
     activeFloorId: string
     viewMode: 'single' | 'stacked' | 'stacked-full'
+    roof: RoofConfig
+    onSetRoof: (roof: RoofConfig) => void
+    roofInspection?: string
+    onPreviewRoof?: () => void
+    projectPlan: ProjectFloorPlan
+    onRepairArchitecture: () => void
     showUnderlay: boolean
     onSelectFloor: (floorId: string) => void
     onAddFloor: (direction: "above" | "below") => void
@@ -191,7 +200,7 @@ const WorkspaceNav = ({
     onSetViewMode,
     scene3DRef,
     onSetShowUnderlay,
-    showUnderlay,
+    showUnderlay, roof, onSetRoof, roofInspection, onPreviewRoof, projectPlan, onRepairArchitecture,
     onDeleteFloor,
     onReorderFloors
 }: WorkspaceNavProps) => {
@@ -453,7 +462,7 @@ const WorkspaceNav = ({
                 fontFamily: CLAY.font,
             }}
         >
-
+            <RoomSketchLogo variant="mark" width={24} className="hidden lg:block" />
             <FloorSwitcher
                 floors={floors}
                 activeFloorId={activeFloorId}
@@ -466,6 +475,8 @@ const WorkspaceNav = ({
                 onReorderFloors={onReorderFloors}
                 onSetViewMode={onSetViewMode}
             />
+            <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId} onChange={onSetRoof} inspection={roofInspection} onPreviewRoof={onPreviewRoof} />
+            <ReviewRepairControls plan={projectPlan} onRepair={onRepairArchitecture} />
             <div style={{ flex: 1 }} />
             <label style={{ fontSize: 11, color: CLAY.textMuted, fontFamily: CLAY.font }}>Ceiling height</label>
             <input type="number" min={2} max={6} step={0.1} value={fp.roomHeight}

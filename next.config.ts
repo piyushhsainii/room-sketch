@@ -6,7 +6,8 @@ const nextConfig = {
       source: "/mcp/authorize",
       headers: [
         { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-        { key: "Referrer-Policy", value: "no-referrer" },
+        // Keep the browser's Origin on the same-origin consent form POST.
+        { key: "Referrer-Policy", value: "same-origin" },
         { key: "Cache-Control", value: "no-store" },
       ],
     }];

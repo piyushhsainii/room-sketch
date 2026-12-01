@@ -1,5 +1,8 @@
 "use client";
 
+import { FreeAccessPanel } from "@/components/ui/FreeAccessPanel";
+import { paymentGateEnabled } from "@/lib/payment-gate";
+
 import { useEffect, useState } from "react";
 import { PLAN_ORDER, PLANS, CUSTOM_PLAN, type Plan } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/client"; // adjust to your actual browser client path
@@ -100,6 +103,8 @@ export default function Pricing() {
         if (!result.ok) setErrorPlan({ planId, message: result.message });
         // on success, startCheckout already redirects — no further state needed
     }
+
+    if (!paymentGateEnabled()) return <FreeAccessPanel />;
 
     return (
         <section

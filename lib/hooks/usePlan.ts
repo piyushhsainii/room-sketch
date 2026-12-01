@@ -1,9 +1,11 @@
 // PATH: lib/hooks/usePlan.ts
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { getPlanSnapshot, getServerPlanSnapshot, refreshPlan, subscribePlan } from '../plan-resource';
 
 export type PlanInfo = {
+  paymentGateEnabled: boolean;
   planId: "free" | "pro";
   planLabel: string;
   projectLimit: number | null;
@@ -14,34 +16,11 @@ export type PlanInfo = {
 };
 
 export function usePlan() {
-  const [plan, setPlan] = useState<PlanInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: plan, loading, error } = useSyncExternalStore(subscribePlan, getPlanSnapshot, getServerPlanSnapshot);
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return fetch("/api/me/plan")
-      .then(async (res) => {
-        if (!res.ok) {
-          if (res.status === 401) {
-            setPlan(null);
-            return;
-          }
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error ?? `Failed to load plan (${res.status})`);
-        }
-        setPlan(await res.json());
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const refresh = refreshPlan;
 
   const atProjectLimit =
     plan?.projectLimit != null && plan.projectsUsed >= plan.projectLimit;

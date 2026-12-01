@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
         const arrayBuffer = await thumbnail.arrayBuffer();
         const bytes = new Uint8Array(arrayBuffer);
-        const path = `${projectId}/${crypto.randomUUID()}.jpg`;
+        const path = `${projectId}/${revision ?? 'legacy'}/${crypto.randomUUID()}.jpg`;
 
         const serviceSupabase = getSupabaseServerClient();
 

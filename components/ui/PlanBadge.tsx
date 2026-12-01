@@ -1,6 +1,8 @@
 // PATH: components/PlanBadge.tsx
 "use client";
 
+import { paymentGateEnabled } from "@/lib/payment-gate";
+
 import Link from "next/link";
 import { usePlan } from "@/lib/hooks/usePlan";
 
@@ -8,6 +10,8 @@ export function PlanBadge() {
     const { plan, loading } = usePlan();
 
     if (loading || !plan) return null; // logged out, or still loading — render nothing rather than a flash of wrong state
+
+    if (!paymentGateEnabled()) return <span className="text-[11.5px]">Free access</span>;
 
     const isPro = plan.planId === "pro";
 

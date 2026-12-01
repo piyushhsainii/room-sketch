@@ -1,5 +1,6 @@
 // lib/entitlements.ts
 import "server-only";
+import { paymentGateEnabled } from "./payment-gate";
 import { FeatureFlag, Plan, planFor, PLANS } from "./plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -19,6 +20,10 @@ export async function getEntitlements(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<Plan> {
+  if (!paymentGateEnabled()) {
+    return { ...PLANS.free, label: "Free access", projectLimit: Infinity, features: new Set(PLANS.pro.features) };
+  }
+
   const { data: sub, error } = await supabase
     .from("subscriptions")
     .select("plan_id, status, current_period_end")
@@ -59,7 +64,8 @@ export async function requireProjectSlot(
   const { count, error } = await supabase
     .from("projects")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .or("archived.is.null,archived.eq.false");
 
   if (error) throw error;
   if ((count ?? 0) >= plan.projectLimit)

@@ -9,6 +9,7 @@ import type { SceneConfig } from "@/components/workspace/lib/scene-config"
 import { SavePromptError } from "@/lib/workspace/save-auth-error";
 import { planFor } from "@/lib/plan";
 import { invalidateCache } from "@/lib/projectCache";
+import { invalidatePlan } from '@/lib/plan-resource';
 
 const FloorPlanEditor = dynamic(() => import("@/components/workspace/FloorPlanEditor"), { ssr: false });
 
@@ -189,6 +190,7 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
             if (!response.ok) throw new Error(data.error ?? "Could not create the project. Try again.");
 
             invalidateCache();
+            invalidatePlan();
             // A newer edit can arrive while the request is in flight.
             if (JSON.stringify(latest.current) === JSON.stringify(snapshot)) removeWrittenDraft();
             else flush();

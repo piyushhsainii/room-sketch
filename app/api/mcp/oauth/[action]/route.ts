@@ -7,7 +7,7 @@ import { PUBLIC_MCP_ENDPOINT } from '@/mcp/public-endpoint';
 import { resolveOAuthClient } from '@/mcp/oauth-clients';
 import {
   authorizeRequest, exchangeSchema, matchesClientRedirect, newAuthorizationCode, oauthRedirect,
-  pkceChallenge, readOAuthBody, refreshSchema, registerClient, registrationSchema, revocationSchema,
+  pkceChallenge, readOAuthBody, refreshCredentials, refreshSchema, registerClient, registrationSchema, revocationSchema,
 } from '@/mcp/oauth';
 
 export const runtime = 'nodejs';
@@ -106,8 +106,7 @@ async function refresh(body: Record<string, string>) {
   const input = refreshSchema.safeParse(body);
   if (!input.success) return oauthError('invalid_request');
   const { client_id, refresh_token } = input.data;
-  const token = newToken();
-  const refreshToken = nextRefreshToken();
+  const { accessToken: token, refreshToken } = refreshCredentials(client_id, refresh_token);
   const { data, error } = await adminClient().rpc('mcp_rotate_oauth_refresh', {
     p_client_id: client_id, p_resource: PUBLIC_MCP_ENDPOINT, p_refresh_hash: hashToken(refresh_token),
     p_new_refresh_hash: hashToken(refreshToken), p_token_hash: hashToken(token),

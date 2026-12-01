@@ -1,6 +1,9 @@
 // PATH: components/sidebar/Sidebar.tsx
 "use client";
 
+import { paymentGateEnabled } from "@/lib/payment-gate";
+
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { APP } from "@/constants/content";
@@ -96,10 +99,7 @@ export function Sidebar({
     >
       {/* Logo */}
       <div style={{ padding: "20px 18px 18px" }}>
-        <span style={{ fontSize: 15, fontWeight: 500, color: CLAY.textPrimary, letterSpacing: "normal", display: "flex", alignItems: "center", gap: 6 }}>
-          <img src="/room-sketch-logo-removebg-preview.png" alt="" className="h-9 w-9 select-none" />
-          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.04em" }}>roomsketch</span>
-        </span>
+        <RoomSketchLogo />
       </div>
 
       {/* Section label */}
@@ -134,7 +134,7 @@ export function Sidebar({
       <div style={{ padding: "12px 14px 16px", flexShrink: 0 }}>
         {authed ? (
           <>
-            {effectivePlan === "free" && (
+            {paymentGateEnabled() && effectivePlan === "free" && (
               <div style={{
                 background: CLAY.surface,
                 border: `1px solid ${CLAY.border}`,
@@ -169,7 +169,7 @@ export function Sidebar({
               </div>
             )}
 
-            {effectivePlan === "pro" && (
+            {paymentGateEnabled() && effectivePlan === "pro" && (
               <div style={{
                 display: "flex",
                 alignItems: "center",

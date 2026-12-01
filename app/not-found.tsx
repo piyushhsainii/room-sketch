@@ -1,5 +1,7 @@
 "use client";
 
+import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
+import Link from "next/link";
 import { useEffect } from "react";
 
 /**
@@ -27,10 +29,9 @@ export default function NotFound() {
         <div className="min-h-screen flex flex-col bg-paper text-ink">
             {/* Nav — matches site header */}
             <nav className="fixed top-0 left-0 right-0 z-[200] h-[60px] flex items-center justify-between px-6 md:px-10 bg-paper/95 backdrop-blur-md border-b border-line">
-                <a href="/" className="flex items-center gap-2 font-display text-[19px] tracking-tight text-ink">
-                    <img src="/room-sketch-logo.jpg" alt="" className="w-14 h-14 select-none" />
-                    <img src="/room-sketch-text.jpg" alt="" className="w-28 select-none" />
-                </a>
+                <Link href="/" className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4">
+                    <RoomSketchLogo width={136} />
+                </Link>
                 <div className="hidden md:flex items-center gap-8">
                     <a href="/#how-it-works" className="text-[13.5px] text-graphite hover:text-ink transition-colors">How it works</a>
                     <a href="/#capabilities" className="text-[13.5px] text-graphite hover:text-ink transition-colors">Capabilities</a>
@@ -122,7 +123,7 @@ export default function NotFound() {
             <footer className="border-t border-line bg-paper">
                 <div className="flex flex-col md:flex-row justify-between items-center w-full px-6 md:px-16 py-8 mx-auto max-w-[1280px]">
                     <div className="flex items-center gap-2 mb-6 md:mb-0">
-                        <img src="/room-sketch-logo.jpg" alt="" className="w-8 h-8 select-none" />
+                        <RoomSketchLogo variant="mark" width={24} alt="" />
                         <span className="font-mono text-[11.5px] text-muted tracking-[0.01em]">
                             © 2026 RoomSketch. All rights reserved.
                         </span>

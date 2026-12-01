@@ -1,10 +1,10 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
 const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
-  const supabase = await createServerSupabaseClient();
+  const supabase = getSupabaseServerClient();
   const { searchParams } = new URL(req.url);
   const cursorStarsRaw = searchParams.get("cursor_stars");
   const cursorIdRaw = searchParams.get("cursor_id");
@@ -22,14 +22,14 @@ export async function GET(req: NextRequest) {
     .from("projects")
     .select(
       `
-      id, name, thumbnail_url, star_count, share_token,
-      users:user_id ( full_name, email )
+      id, name, thumbnail_url, star_count,
+      users:user_id ( full_name, avatar_url )
     `,
     )
     .eq("published", true)
     .order("star_count", { ascending: false })
     .order("id", { ascending: false })
-    .limit(PAGE_SIZE);
+    .limit(PAGE_SIZE + 1);
 
   if (cursorStars !== null && cursorId !== null) {
     query = query.or(
@@ -41,26 +41,23 @@ export async function GET(req: NextRequest) {
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const projects = (data ?? []).map((p: any) => {
-    const u = p.users;
-    const authorName =
-      u?.full_name || (u?.email ? u.email.split("@")[0] : null) || "Anonymous";
+  const rows = data ?? [];
+  const projects = rows.slice(0, PAGE_SIZE).map((project) => {
+    const author = Array.isArray(project.users) ? project.users[0] : project.users;
     return {
-      id: p.id,
-      name: p.name,
-      thumbnail_url: p.thumbnail_url,
-      star_count: p.star_count,
-      share_token: p.share_token,
-      author_name: authorName,
+      id: project.id,
+      name: project.name,
+      thumbnail_url: project.thumbnail_url,
+      star_count: project.star_count,
+      author_name: author?.full_name || "Anonymous",
+      author_avatar_url: author?.avatar_url ?? null,
     };
   });
 
-  const last = projects[projects.length - 1];
-  const nextCursor = last
+  const last = projects.at(-1);
+  const nextCursor = rows.length > PAGE_SIZE && last
     ? { cursor_stars: last.star_count, cursor_id: last.id }
     : null;
 
   return NextResponse.json({ projects, nextCursor });
 }
-
-export const revalidate = 60;

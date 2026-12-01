@@ -30,8 +30,11 @@ export function SetupTabs() {
   return <GuideTabs label="Choose your assistant" tabs={[
     { id: 'codex', label: 'Codex', content: <>
       <h3>Connect Codex</h3><p>Run these commands in your local terminal. Sign in to RoomSketch in the browser and approve access.</p>
+      <p>Install Codex CLI first if needed, then open a new terminal and check <code>codex --version</code>. <a href="https://learn.chatgpt.com/docs/codex/cli" target="_blank" rel="noreferrer">Codex CLI installation guide ↗</a></p>
       <CopyBlock label="Terminal · Add RoomSketch" value={`codex mcp add roomsketch --url ${PUBLIC_MCP_ENDPOINT}`} />
       <CopyBlock label="Terminal · Sign in" value="codex mcp login roomsketch" />
+      <p>Keep this terminal open during browser approval. Check the RoomSketch account shown on the approval page. A return to <code>127.0.0.1</code> is expected. Wait for the terminal to confirm a successful login.</p>
+      <p>Then follow <a href="#cli">Design from the CLI</a> to start a conversation and create your first saved project.</p>
       <details><summary>Copy a setup prompt for Codex</summary><p>Use a local Codex session with terminal access and complete browser approval yourself.</p>
         <CopyBlock label="Assistant setup prompt" value={`Connect RoomSketch MCP to this local Codex installation. Check for an existing roomsketch server and show its configuration before changing it. Otherwise run: codex mcp add roomsketch --url ${PUBLIC_MCP_ENDPOINT}. Then guide me through codex mcp login roomsketch. Wait for browser approval and verify with a read-only capabilities call. Keep tokens out of chat.`} />
       </details>
@@ -64,6 +67,28 @@ export function SetupTabs() {
       <p className="mcp-small"><a href="https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt-beta" target="_blank" rel="noreferrer">ChatGPT developer mode guide ↗</a></p>
     </> },
   ]} />;
+}
+
+export function CliUsage() {
+  return <>
+    <p>After connecting, open your CLI assistant and describe the design in its conversation. Your assistant calls RoomSketch’s tools to create and save an editable project in the account you approved.</p>
+    <h3>1. Start your assistant</h3>
+    <p>For Codex, run the command below in a local terminal. If you connected RoomSketch while Codex was already running, start a fresh Codex session so it can discover the server.</p>
+    <CopyBlock label="Terminal · Start Codex" value="codex" />
+    <p>For Claude Code, run <code>claude</code> after completing its setup above. Paste the prompts below into the assistant’s conversation.</p>
+    <h3>2. Check access to your projects</h3>
+    <CopyBlock label="Inside your assistant · Check RoomSketch" value="Use the RoomSketch MCP server. Read its capabilities and list my projects. Report whether you can create and edit projects and whether I have a free project slot. Keep this check read-only." />
+    <p>Confirm the returned project list matches your RoomSketch account. If the connection needs sign-in, finish browser approval and repeat the check.</p>
+    <h3>3. Describe a design and review the proposal</h3>
+    <CopyBlock label="Inside your assistant · First design" value={'Use the connected RoomSketch MCP server to create a new editable project named Warm Vintage Living Room. Design a 6 by 5 metre living room with antique-style wooden furniture, a sofa, a coffee table, a rug, and warm yellow lighting. Read capabilities and design guidance, search the catalog, and use an archetype if suitable. If my project allowance is full, let me choose an existing project before editing it. Report any unsupported items or approximations. Preview the proposed changes and show available images, layout checks, and a requirement checklist. Ask me to approve the proposal before applying it.'} />
+    <p>Include room dimensions, furniture, materials, lighting, and anything you want to preserve. For an existing design, give the assistant its project link and save any browser edits before asking for changes.</p>
+    <h3>4. Approve, save, and open the project</h3>
+    <p>Once you have reviewed the proposal, send this follow-up in the same conversation.</p>
+    <CopyBlock label="Inside your assistant · Save approved design" value="Apply the RoomSketch proposal I just approved using its preview token and revision. If the saved project has changed, read the latest revision and show an updated preview for approval. Verify the saved result and give me the project name and private RoomSketch editor link." />
+    <p>Open the returned editor link or find the project in your RoomSketch dashboard using the same account. After an edit, save any browser draft before loading the latest revision. A preview becomes a saved design when the assistant successfully applies the changes.</p>
+    <h3>Continue refining</h3>
+    <CopyBlock label="Inside your assistant · Refine the saved project" value="Read the latest saved revision of the RoomSketch project we just created. Propose a warmer lighting scheme and a wooden sideboard while keeping the room dimensions and entrance clear. Search the catalog, report approximations, and preview the changes. Wait for my approval, then apply and verify the saved result." />
+  </>;
 }
 
 const examples = [

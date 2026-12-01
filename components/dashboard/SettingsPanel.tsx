@@ -1,6 +1,8 @@
 // PATH: components/settings/SettingsPanel.tsx
 "use client";
 
+import { paymentGateEnabled } from "@/lib/payment-gate";
+
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { PLAN_ORDER, PLANS } from "@/lib/plan";
@@ -308,16 +310,16 @@ export default function SettingsPanel({
                                 padding: "4px 11px", borderRadius: 999, letterSpacing: "0.03em",
                                 border: `1px solid ${CLAY.border}`,
                             }}>
-                                {planConfig.label.toUpperCase()}
+                                {paymentGateEnabled() ? planConfig.label.toUpperCase() : "FREE ACCESS"}
                             </span>
                             <span style={{ fontSize: 13, color: CLAY.accentText, fontWeight: 400 }}>
-                                {planConfig.priceMonthly === 0
+                                {!paymentGateEnabled() ? "All features included for free" : planConfig.priceMonthly === 0
                                     ? "Free plan"
                                     : `Billed monthly ($${planConfig.priceMonthly.toFixed(2)}/mo)`}
                             </span>
                         </div>
 
-                        {isPro && (
+                        {paymentGateEnabled() && isPro && (
                             <>
                                 <FieldLabel>{plan.cancelAtPeriodEnd ? "Access ends" : "Renews"}</FieldLabel>
                                 <p style={{ margin: "0 0 6px", fontSize: 13.5, fontWeight: 500, color: CLAY.textPrimary }}>
@@ -332,7 +334,7 @@ export default function SettingsPanel({
                             </>
                         )}
 
-                        {!isPro ? (
+                        {!paymentGateEnabled() ? null : !isPro ? (
                             <a
                                 href="/pricing"
                                 style={{
@@ -397,7 +399,7 @@ export default function SettingsPanel({
                             </div>
                         )}
 
-                        {!isPro && (
+                        {paymentGateEnabled() && !isPro && (
                             <ClayButton onClick={() => setUpgradeOpen((o) => !o)} fullWidth>
                                 <ArrowUpIcon />
                                 Compare Plans
@@ -406,7 +408,7 @@ export default function SettingsPanel({
                     </div>
                 </div>
 
-                {upgradeOpen && (
+                {paymentGateEnabled() && upgradeOpen && (
                     <div style={{ boxShadow: "none", padding: "20px 24px 24px" }}>
                         <p style={{ margin: "0 0 14px", fontSize: 12.5, fontWeight: 500, letterSpacing: "0.04em", textTransform: "uppercase", color: CLAY.textPlaceholder }}>
                             Choose a plan

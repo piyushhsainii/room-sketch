@@ -1,7 +1,6 @@
-import { inter } from "@/app/fonts/inter";
 
 export const editorMenuTheme = {
-    font: inter.style.fontFamily,
+    font: 'var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif',
     canvas: "#f1f1f0",
     surface: "#fff",
     surfaceChip: "#f5f5f5",

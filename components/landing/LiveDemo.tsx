@@ -71,7 +71,7 @@ export default function LiveDemo() {
                         <div className="demo-pane demo-pane-2d" style={{ width: `${split}%` }}>
                             <span className="demo-pane-chip">2D plan</span>
                             {/* Replace with your looping 2D-canvas gif/video */}
-                            <video className="demo-media" autoPlay muted loop playsInline poster="/room-sketch-full-logo.jpg">
+                            <video className="demo-media" autoPlay muted loop playsInline poster="/brand/roomsketch-stacked.png">
                                 <source src="/demo-2d-canvas.mp4" type="video/mp4" />
                             </video>
                         </div>
@@ -97,7 +97,7 @@ export default function LiveDemo() {
                         <div className="demo-pane demo-pane-3d" style={{ width: `${100 - split}%` }}>
                             <span className="demo-pane-chip demo-pane-chip-dark">3D preview</span>
                             {/* Replace with your looping 3D-preview gif/video */}
-                            <video className="demo-media" autoPlay muted loop playsInline poster="/room-sketch-full-logo.jpg">
+                            <video className="demo-media" autoPlay muted loop playsInline poster="/brand/roomsketch-stacked.png">
                                 <source src="/demo-3d-preview.mp4" type="video/mp4" />
                             </video>
                         </div>

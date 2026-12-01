@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Armchair, Check, Eye, Grid2X2, MousePointer2, Notebook, Tag, PersonStanding } from "lucide-react";
+import { Armchair, Check, Eye, Grid2X2, Layers, MousePointer2, Notebook, Tag, PersonStanding } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { editorMenuTheme, menuButton, menuRow, menuSelected, menuSurface } from "./editor-menu-theme";
 import { QualityControl } from '../workspace/QualityControl';
@@ -32,6 +32,7 @@ function ToggleRow({ icon, label, checked, onChange }: {
 export function FloatingMenu({
     walkMode, onToggleWalkMode, interactiveMode, onToggleInteractive,
     showFurniture, onToggleShowFurniture, showLabels, onToggleShowLabels,
+    showTextures, onToggleShowTextures,
     previewOpen, onTogglePreview, cameraViewPickerSlot, practicalToolsSlot, onOpenProjectTools,
 }: {
     walkMode: boolean;
@@ -42,6 +43,8 @@ export function FloatingMenu({
     onToggleShowFurniture: () => void;
     showLabels: boolean;
     onToggleShowLabels: () => void;
+    showTextures: boolean;
+    onToggleShowTextures: () => void;
     previewOpen: boolean;
     onTogglePreview: () => void;
     cameraViewPickerSlot: ReactNode;
@@ -79,6 +82,7 @@ export function FloatingMenu({
                     <div role="group" aria-label="Display options" className={cn(menuSurface, "absolute top-full right-0 z-10 mt-2 grid w-56 gap-1")}>
                         <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Grid2X2 size={16} aria-hidden="true" />Grid</div>
                         <ToggleRow label="Furniture" checked={showFurniture} onChange={onToggleShowFurniture} icon={<Armchair size={16} aria-hidden="true" />} />
+                        <ToggleRow label="Textures" checked={showTextures} onChange={onToggleShowTextures} icon={<Layers size={16} aria-hidden="true" />} />
                         <ToggleRow label="Labels" checked={showLabels} onChange={onToggleShowLabels} icon={<Tag size={16} aria-hidden="true" />} />
                         <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Notebook size={16} aria-hidden="true" />Floor plan annotations</div>
                         {practicalToolsSlot}

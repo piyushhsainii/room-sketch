@@ -1,7 +1,4 @@
-"use client";
-
-import { useState } from "react";
-import { Armchair, Trees, House, HardHat, PanelsTopLeft, Ruler, Building2, DraftingCompass, Clapperboard, PersonStanding, Code2, Bot, Blocks, KeyRound, Gamepad2, Video, Pause, Play } from "lucide-react";
+import { Armchair, Trees, House, HardHat, PanelsTopLeft, Ruler, Building2, DraftingCompass, Clapperboard, PersonStanding, Code2, Bot, Blocks, KeyRound, Gamepad2, Video } from "lucide-react";
 
 const audiences = [
   { label: "Interior designers", icon: Armchair },
@@ -23,9 +20,8 @@ const audiences = [
 ];
 
 export default function AudienceStrip() {
-  const [paused, setPaused] = useState(false);
   return (
-    <section id="use-cases" className="audience-section" aria-labelledby="audience-title" data-paused={paused}>
+    <section id="use-cases" className="audience-section" aria-labelledby="audience-title">
       <div className="audience-heading">
         <span className="section-kicker">Made for your imagination</span>
         <h2 id="audience-title">For everyone who thinks in spaces.</h2>
@@ -43,10 +39,6 @@ export default function AudienceStrip() {
           </div>
         ))}
       </div>
-      <button type="button" className="audience-pause" aria-pressed={paused} onClick={() => setPaused(!paused)}>
-        {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
-        {paused ? "Resume scrolling" : "Pause scrolling"}
-      </button>
     </section>
   );
 }

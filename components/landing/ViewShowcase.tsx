@@ -11,7 +11,7 @@ const views = [
 
 export default function ViewShowcase() {
   return (
-    <section id="views" className="view-showcase" aria-labelledby="views-title">
+    <section id="views" className="view-showcase landing-grid" aria-labelledby="views-title">
       <div className="showcase-heading">
         <span className="section-kicker">A new perspective</span>
         <h2 id="views-title">One home. Every point of view.</h2>

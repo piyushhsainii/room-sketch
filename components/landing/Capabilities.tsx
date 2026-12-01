@@ -58,7 +58,7 @@ export default function Capabilities() {
   return (
     <section
       id="capabilities"
-      className="capabilities"
+      className="capabilities landing-grid"
       aria-labelledby="capabilities-title"
     >
       <div className="capabilities-heading">

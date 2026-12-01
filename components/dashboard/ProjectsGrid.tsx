@@ -1,4 +1,5 @@
 "use client";
+import { AgentProjectBadge } from '@/components/agent-activity/AgentActivity';
 
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
@@ -449,9 +450,10 @@ export function ProjectCard({
                         </button>
                     </div>
                 ) : (
-                    <span style={{ fontSize: 16, fontWeight: 600, color: CLAY.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={project.name || "Untitled"}>
+                    <><span style={{ fontSize: 16, fontWeight: 600, color: CLAY.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={project.name || "Untitled"}>
                         {project.name || "Untitled"}
                     </span>
+                    <AgentProjectBadge projectId={project.id} /></>
                 )}
 
                 <span style={{ fontSize: 13, color: CLAY.textMuted, fontWeight: 400, lineHeight: 1.4 }}>

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { beginBuildRun, type BuildRunContext } from '@/lib/live-agent/server';
 import { stairTypes, railingStyles } from './stair-schema';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { paymentGateEnabled } from '@/lib/payment-gate';
@@ -220,13 +222,16 @@ export function createServer(principal: McpPrincipal, origin: string) {
   }));
   const previewInput = { project_id: projectIdSchema, operations: operationsSchema, auto_repair: autoRepairSchema, ...briefFields };
   const previewBatchData = async (input: z.output<z.ZodObject<typeof previewInput>>, previewFloor?: string,
-    snapshot?: Awaited<ReturnType<ProjectService['get']>>) => {
+    snapshot?: Awaited<ReturnType<ProjectService['get']>>, run?: BuildRunContext) => {
     const { project_id, operations, design_brief, request_text, requested_requirements, auto_repair } = input;
     const project = snapshot ?? await service.get(project_id), plan = await service.plan();
     const fullMaterials = plan.features.has('fullMaterials');
+    await run?.emit('building');
     const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
     const { preview, completion, repairs } = stageDesignPreview(project, resolved, fullMaterials,
       { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
+    await run?.completedBatch({document:preview.document,batchIndex:0});
+    await run?.emit('validating');
     const layout = guardLayout(project.document, preview.document);
     const requirements = inspectRequirements(preview.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && preview.refs[item.room_id] || item.room_id, floor_id: item.floor_id && preview.refs[item.floor_id] || item.floor_id })));
     const proposal_hash = payloadHash(preview.document);
@@ -234,11 +239,14 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const svg = renderPreview(preview.document, floorId, true);
     const schematic_preview = Buffer.byteLength(svg) <= 32_768 ? { floor_id: floorId, mime_type: 'image/svg+xml', svg }
       : { floor_id: floorId, tool: 'render_preview', reason: 'SVG exceeds the inline preview budget.' };
+    const workspaceReview = reviewWorkspace(preview.document, { layout });
+    const verification = verifyDesign(preview.document, requirements);
+    await run?.completedBatch({document:preview.document,batchIndex:1,final:true});
     return { base_revision: project.document.revision, proposal_hash, schematic_preview, refs: preview.refs,
       changes: [...preview.changes, ...(completion?.changes ?? []), ...repairs], ...(auto_repair && { auto_repairs: repairs }),
       diagnostics: [...preview.diagnostics, ...(completion?.diagnostics ?? [])], proposed: summarize(preview.document),
-      requirements, verification: verifyDesign(preview.document, requirements), layout,
-      workspace_review: reviewWorkspace(preview.document, { layout }),
+      requirements, verification, layout,
+      workspace_review: workspaceReview,
       preview_token: signPreview({ actor: principal.userId, input, document: project.document,
         name: project.name, fullMaterials, resolved, proposal_hash, contract: '0.3.0' }),
       ...(completion && { style_profile: completion.profile, completion_skipped: completion.skipped }) };
@@ -289,7 +297,17 @@ export function createServer(principal: McpPrincipal, origin: string) {
     if (!floor) throw new McpToolError('not_found', 'Floor not found.');
     return { revision: project.document.revision, snapshot: operations ? 'draft' : 'saved', floor_id: floor.id, ...checkRoute(floor.state, from, to, clearance) };
   }));
-  const previewBatch = safe((input: z.output<z.ZodObject<typeof previewInput>>) => previewBatchData(input));
+  const previewBatch = safe(async (input: z.output<z.ZodObject<typeof previewInput>>) => {
+    let run: BuildRunContext | undefined;
+    try {
+      const project=await service.get(input.project_id);
+      run=await beginBuildRun(principal,{requestId:randomUUID(),projectId:input.project_id,
+        baseRevision:project.document.revision,identityHash:payloadHash(input)});
+      const result=await previewBatchData(input,undefined,project,run);
+      await run?.emit(result.workspace_review.blocking ? 'needs_attention' : 'preview_ready');
+      return {...result,...(run && {run_id:run.id,watch_url:origin+'/agent/runs/'+run.id})};
+    } catch(error) {await run?.emit('needs_attention');throw error;}
+  });
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
     inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
   if (editorReviewConfig()) {
@@ -342,19 +360,26 @@ export function createServer(principal: McpPrincipal, origin: string) {
     rebase: z.boolean().optional().describe('Set false to require the exact preview revision.') };
   const applyBatchData = async ({ project_id, base_revision, request_id, operations, rebase, preview_token, design_brief, request_text,
     requested_requirements, auto_repair, require_ready }: z.output<z.ZodObject<typeof applyInput>>) => {
+      let run: BuildRunContext | undefined;
+      try {
       authorize(principal, 'projects:write', project_id);
       const hash = payloadHash({ tool: 'apply_changes', project_id, base_revision, operations,
         ...(preview_token && { preview_token }), ...(rebase !== undefined && { rebase }), ...(design_brief && { design_brief }), ...(request_text && { request_text }),
         ...(requested_requirements && { requested_requirements }), ...(auto_repair !== undefined && { auto_repair }), ...(require_ready && { require_ready }) });
+      run=await beginBuildRun(principal,{requestId:request_id,projectId:project_id,baseRevision:base_revision,identityHash:hash});
+      await run?.bindSave(hash);
+      const completed=async (saved: {project_id:string;revision:string})=>{
+        await run?.emit('saved',{key:'saved:'+saved.revision,revision:saved.revision,projectId:saved.project_id});
+      };
       const receipt = await service.receipt(request_id, hash);
-      if (receipt) return { ...receipt, editor_url: link(project_id), replayed: true };
+      if (receipt) {await completed(receipt);return { ...receipt, editor_url: link(project_id), replayed: true };}
       const project = await service.get(project_id);
       if (!preview_token && process.env.MCP_REQUIRE_PREVIEW !== 'false') throw new McpToolError('preview_required', 'Preview this proposal and pass preview_token.');
       const current = project.document.revision;
       const rebased = base_revision !== current;
       if (rebased) {
         const replay = await service.receipt(request_id, hash);
-        if (replay) return { ...replay, editor_url: link(project_id), replayed: true };
+        if (replay) {await completed(replay);return { ...replay, editor_url: link(project_id), replayed: true };}
         const changes = await service.changesSince(project_id, base_revision, current);
         const overlap = rebaseOverlap(operations, changes);
         if (!autoRebaseEnabled() || rebase === false || design_brief || request_text || requested_requirements || auto_repair || require_ready || !overlap || overlap.length) {
@@ -369,6 +394,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       }
       const plan = await service.plan();
       const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
+      await run?.emit('building');
       const { preview: changed, completion, repairs } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
         { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
       if (preview_token) verifyPreview(preview_token, { actor: principal.userId,
@@ -377,6 +403,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
         document: project.document, name: project.name, fullMaterials: plan.features.has('fullMaterials'),
         resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
       if (rebased && completion) throw await conflict(project_id, base_revision, project);
+      await run?.completedBatch({document:changed.document,batchIndex:0});
+      await run?.emit('validating');
       const layout = guardLayout(project.document, changed.document);
       const requested = requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id,
         floor_id: item.floor_id && changed.refs[item.floor_id] || item.floor_id }));
@@ -391,6 +419,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
         if (review.blocking || review.analysis_truncated || unresolved.length)
           throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
       }
+      await run?.completedBatch({document:changed.document,batchIndex:1,final:true});
+      await run?.emit('saving');
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
         document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? []), ...repairs],
           diagnostics: [...changed.diagnostics, ...(completion?.diagnostics ?? [])],
@@ -401,9 +431,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
         if (!(error instanceof McpToolError) || error.code !== 'revision_conflict') throw error;
         throw await conflict(project_id, base_revision, await service.get(project_id));
       });
+      await completed(saved);
       await recordCatalogGaps(principal, { projectId: project_id, revision: saved.revision,
         archetype: changed.document.projectFloorPlan.styleProfile?.buildingType ?? 'general', requirements });
-      return { ...saved, editor_url: link(project_id) };
+      return { ...saved, ...(run && {run_id:run.id}), editor_url: link(project_id) };
+      } catch(error) {await run?.emit(error instanceof McpToolError && error.code==='revision_conflict'?'conflict':'needs_attention');throw error;}
     };
   const applyBatch = safe(applyBatchData);
   server.registerTool('apply_changes', { description: 'Apply a validated revision and return completion skips with reasons. Always include the previewed design_brief on new builds with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion uses the same defaults as preview. Retries must reuse request_id and identical arguments. Removes can be destructive.',

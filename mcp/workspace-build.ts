@@ -1,3 +1,4 @@
+import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
 import { z } from 'zod';
 import type { DesignDocument } from './document';
 import { designBriefSchema, completeBatchDesign } from './design-completion';
@@ -71,7 +72,13 @@ const buildFields = {
 };
 type BuildInput = z.output<z.ZodObject<typeof buildFields>>;
 
-export function registerWorkspaceBuildTools(server: McpServer, service: ProjectService, principal: McpPrincipal, origin: string) {
+export type WorkspaceBuildExtensions = {
+  beginRun?: typeof beginBuildRun;
+  completedBatch?: CompletedBatchHook;
+};
+export function registerWorkspaceBuildTools(server: McpServer, service: ProjectService, principal: McpPrincipal, origin: string,
+  extensions: WorkspaceBuildExtensions = {}) {
+  const beginRun = extensions.beginRun ?? beginBuildRun;
   const visualBinding = (result: { binding: unknown; document: DesignDocument }) => ({ draft: result.binding, review: 'native-all-floors-v1',
     floors: result.document.projectFloorPlan.floors.filter(f => f.state.rooms.length || f.state.closedShapes.length).map(f => f.id),
     views: ['cutaway', 'eye_level', 'exterior'] });
@@ -111,7 +118,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
     if (!input.project_id && principal.projectIds) throw new McpToolError('insufficient_scope', 'Project-restricted tokens cannot create projects.');
   }
 
-  async function stage(input: BuildInput) {
+  async function stage(input: BuildInput, run?: BuildRunContext) {
     const build = parseWorkspaceBuild(input.build_json);
     const identity = { contract: 'workspace-build-v1', actor: principal.userId, name: input.name,
       project_id: input.project_id, base_revision: input.base_revision, request_id: input.request_id, build };
@@ -122,7 +129,8 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       throw new McpToolError('revision_conflict', 'The saved workspace changed. Read the latest revision and preview again.',
         { current_revision: project.document.revision });
     const fullMaterials = (await service.plan()).features.has('fullMaterials');
-    const result = stageWorkspaceBuild(project, build, fullMaterials);
+    await run?.emit('building');
+    const result = await stageWorkspaceBuildObserved(project, build, fullMaterials, run);
     const proposal_hash = payloadHash(result.document);
     const binding = { identity, fullMaterials, proposal_hash };
     return { ...result, proposal_hash, binding };
@@ -165,9 +173,11 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         .describe('Defaults to a cutaway image. Exterior and eye_level use the editor renderer where available.') },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ preview_floor, preview_view, ...input }) => {
+    let run: BuildRunContext | undefined;
     try {
       checkTarget(input, 'projects:read');
-      const result = await stage(input);
+      run = await beginRun(principal, {requestId:input.request_id,projectId:input.project_id,baseRevision:input.base_revision,identityHash:payloadHash(input)}, extensions);
+      const result = await stage(input, run);
       const target = preview_floor ? result.refs[preview_floor] ?? preview_floor : result.document.projectFloorPlan.activeFloorId;
       if (!result.document.projectFloorPlan.floors.some(floor => floor.id === target))
         throw new McpToolError('not_found', 'Preview floor not found. Use a saved floor ID or build ref.');
@@ -186,7 +196,9 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         } catch { return { images, evidence: { kind: 'unavailable', warning: 'Native review did not finish for every floor. Retry review before handoff.' } }; }
       })() : await renderDraft(result.document, target, view);
       const strict = parseWorkspaceBuild(input.build_json).handoff === 'reference_verified';
-      const response = toolResult({ ready: result.ready && (!strict || nativeReviewed),
+      const ready = result.ready && (!strict || nativeReviewed);
+      await run?.emit(ready ? 'preview_ready' : 'needs_attention');
+      const response = toolResult({ ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
         readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
         ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview,
         refs: result.refs, entities: result.entities.slice(0, 100), entities_next_cursor: result.entities.length > 100 ? 100 : null,
@@ -199,7 +211,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           stairs: floor.state.stairs.length, furniture: floor.state.furniture.length,
         })) });
       return render ? { ...response, content: [...response.content, ...render.images] } : response;
-    } catch (error) { return toolFailure(planError(error)); }
+    } catch (error) { await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention'); return toolFailure(planError(error)); }
   });
 
   server.registerTool('save_workspace_build', {
@@ -207,14 +219,19 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
     inputSchema: { ...buildFields, preview_token: z.string().min(1).max(2048), visual_review_token: z.string().min(1).max(2048).optional() }, outputSchema: toolOutputSchema,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async ({ preview_token, visual_review_token, ...input }) => {
+    let run: BuildRunContext | undefined;
     try {
       checkTarget(input, 'projects:write');
       const hash = payloadHash({ tool: 'save_workspace_build', input, preview_token, ...(visual_review_token && { visual_review_token }) });
+      run = await beginRun(principal, {requestId:input.request_id,projectId:input.project_id,baseRevision:input.base_revision,identityHash:payloadHash(input)}, extensions);
+      await run?.bindSave(hash);
       const receipt = await service.receipt(input.request_id, hash);
-      const done = (saved: { project_id: string; revision: string }) =>
-        ({ ...saved, editor_url: origin + '/projects/' + encodeURIComponent(saved.project_id) });
-      if (receipt) return toolResult({ ...done(receipt), replayed: true });
-      const result = await stage(input);
+      const done = async (saved: { project_id: string; revision: string }) => {
+        await run?.emit('saved',{key:'saved:'+saved.revision,revision:saved.revision,projectId:saved.project_id});
+        return { ...saved, ...(run && {run_id:run.id}), editor_url: origin + '/projects/' + encodeURIComponent(saved.project_id) };
+      };
+      if (receipt) return toolResult({ ...await done(receipt), replayed: true });
+      const result = await stage(input, run);
       verifyPreview(preview_token, result.binding);
       const strict = parseWorkspaceBuild(input.build_json).handoff === 'reference_verified';
       if (strict) {
@@ -223,19 +240,24 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       }
       if (!result.ready) throw new McpToolError('workspace_not_ready', 'Resolve blocking findings, unverified routes and explicit requirements before saving.',
         { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected) });
+      await run?.emit('saving');
       const saved = await service.write({ requestId: input.request_id, hash, projectId: input.project_id ?? randomUUID(),
         name: input.name, create: !input.project_id, baseRevision: input.base_revision ?? null, document: result.document,
         result: { proposal_hash: result.proposal_hash, refs: result.refs, requirements: result.requirements,
           routes: result.routes, workspace_review: result.review, auto_repairs: result.repairs,
           readiness: { ...result.readiness, native_visual_review: strict ? 'captured' : 'not_reviewed' }, reference_review: result.referenceReview } });
-      return toolResult(done(saved));
+      return toolResult(await done(saved));
     } catch (error) {
       if (error instanceof McpToolError && error.code === 'revision_conflict') {
         try {
           const receipt = await service.receipt(input.request_id, payloadHash({ tool: 'save_workspace_build', input, preview_token, ...(visual_review_token && { visual_review_token }) }));
-          if (receipt) return toolResult({ ...receipt, editor_url: origin + '/projects/' + encodeURIComponent(receipt.project_id), replayed: true });
+          if (receipt) {
+            await run?.emit('saved', { key: 'saved:'+receipt.revision, revision: receipt.revision, projectId: receipt.project_id });
+            return toolResult({ ...receipt, ...(run && { run_id: run.id }), editor_url: origin + '/projects/' + encodeURIComponent(receipt.project_id), replayed: true });
+          }
         } catch (readError) { return toolFailure(planError(readError)); }
       }
+      await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention');
       return toolFailure(planError(error));
     }
   });
@@ -280,7 +302,7 @@ function resolveReferences(value: unknown, refs: Map<string, string>, field?: st
   return value;
 }
 
-export function stageWorkspaceBuild(project: { name: string; document: DesignDocument },
+function* workspaceBuildSteps(project: { name: string; document: DesignDocument },
   build: ReturnType<typeof parseWorkspaceBuild>, fullMaterials: boolean) {
   const refs = new Map([['ground', project.document.projectFloorPlan.floors[0].id]]);
   let document = project.document;
@@ -311,6 +333,7 @@ export function stageWorkspaceBuild(project: { name: string; document: DesignDoc
     for (const [ref, id] of Object.entries(staged.refs)) refs.set(ref, id);
     completedOperations.push(...operations);
     changed += staged.changes.length;
+    yield { document, batchIndex: index };
   }
   // Completion must see the complete atomic proposal, including explicit outdoor objects and roof.
   withEntityIds(payloadHash({ document, build, fullMaterials, phase: 'completion' }), () => {
@@ -366,4 +389,24 @@ export function stageWorkspaceBuild(project: { name: string; document: DesignDoc
   return { document, refs: Object.fromEntries(refs), review, requirements, routes, repairs, entities, referenceReview, readiness,
     ready: !review.blocking && !review.analysis_truncated && !unresolved.length && routes.every(route => route.connected) &&
       (build.handoff !== 'reference_verified' || readiness.circulation_verified && readiness.reference_verified), unresolved };
+}
+
+// Preserve the synchronous staging API for legacy callers and fixtures.
+export function stageWorkspaceBuild(...args: Parameters<typeof workspaceBuildSteps>) {
+ const steps=workspaceBuildSteps(...args);
+ let next=steps.next();
+ while(!next.done) next=steps.next();
+ return next.value;
+}
+export async function stageWorkspaceBuildObserved(project: Parameters<typeof workspaceBuildSteps>[0],
+ build: Parameters<typeof workspaceBuildSteps>[1], fullMaterials: boolean, run?: BuildRunContext) {
+ const steps=workspaceBuildSteps(project,build,fullMaterials);
+ let next=steps.next();
+ while(!next.done) {
+  await run?.completedBatch(next.value);
+  if(next.value.batchIndex===build.batches.length-1) await run?.emit('validating');
+  next=steps.next();
+ }
+ await run?.completedBatch({document:next.value.document,batchIndex:build.batches.length,final:true});
+ return next.value;
 }

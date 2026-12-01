@@ -30,7 +30,7 @@ The isolated review page permits the old rendering policy only when its server e
 
 This is a 61.8% reduction in average draw calls and a 3.18× improvement in the median sampled frame interval. The eight-floor synthetic stress case contains 67 spaces, 189 furniture items and 67 fixtures, with 12 real-time lights. It completed with no natural context losses, missing-asset fallbacks or continuing offscreen draws after settling. A deliberate main-canvas context loss recovered with 4 lights and pixel ratio 1; a furniture edit also triggered a fresh shadow render, verifying that caching does not leave shadows permanently stale.
 
-These timings use ANGLE/SwiftShader software rendering, not the user's GPU. They establish a controlled workload improvement, not a 60-FPS guarantee or an unlimited floor count. Geometry work still grows with building size. Fully accurate illumination from hundreds of fixtures would need an additional baked-lightmap or clustered-lighting pipeline. The exact GPU/driver failure from the hosted user's crash was not captured. The changes are local and have not been deployed.
+These timings use ANGLE/SwiftShader software rendering, not the user's GPU. They establish a controlled workload improvement, not a 60-FPS guarantee or an unlimited floor count. Geometry work still grows with building size. Fully accurate illumination from hundreds of fixtures would need an additional baked-lightmap or clustered-lighting pipeline. The exact GPU/driver failure from the hosted user's crash was not captured. The changes were deployed on December 1, 2026; see `PRODUCTION_RELEASE_2026_12_01.md` for the rollout record.
 
 ### Verification and reproduction
 

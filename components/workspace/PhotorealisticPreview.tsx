@@ -278,7 +278,6 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
                 tracer.filterGlossyFactor = 0.25
-                tracer.stableNoise = false
                 tracer.rasterizeScene = false
                 tracer.dynamicLowRes = false
                 tracer.renderToCanvas = false

@@ -293,8 +293,13 @@ export function GLTFFurnitureMesh({
                  * material.
                  */
                 const mat = srcMaterial.clone() as THREE.Material
-                if (mat instanceof THREE.MeshPhysicalMaterial)
+                if (mat instanceof THREE.MeshPhysicalMaterial) {
+                    if (cheapGlass && mat.transmission > 0) {
+                        const { transmission, opacity, transparent, depthWrite } = mat
+                        mat.userData.pathTracingGlass = { transmission, opacity, transparent, depthWrite }
+                    }
                     Object.assign(mat, previewGlassParameters(mat.transmission, mat.opacity, cheapGlass))
+                }
                 if (!showTextures) removeSurfaceMaps(mat)
 
                 // -------------------------------------------------------------

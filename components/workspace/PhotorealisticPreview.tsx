@@ -15,6 +15,17 @@ const presets = {
 function makeScene({ world, model, stage }: Source, environment: THREE.Texture) {
     const scene = new THREE.Scene()
     const sources: THREE.Object3D[] = []
+    const glass = new Map<THREE.Material, THREE.Material>()
+    function restoreGlass(material: THREE.Material) {
+        const values = material.userData.pathTracingGlass
+        if (!(material instanceof THREE.MeshPhysicalMaterial) || !values) return material
+        const existing = glass.get(material)
+        if (existing) return existing
+        const restored = material.clone()
+        restored.setValues(values)
+        glass.set(material, restored)
+        return restored
+    }
     const copies = new Map<THREE.Object3D, THREE.Matrix4>()
     world.updateMatrixWorld(true)
     scene.background = world.background instanceof THREE.Color ? world.background.clone() : new THREE.Color('#e5e5e5')
@@ -36,6 +47,9 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
     for (const object of sources) {
         const copy = object.clone(false)
         object.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale)
+        if (copy instanceof THREE.Mesh) {
+            copy.material = Array.isArray(copy.material) ? copy.material.map(restoreGlass) : restoreGlass(copy.material)
+        }
         if (object instanceof THREE.DirectionalLight || object instanceof THREE.SpotLight) {
             const light = copy as THREE.DirectionalLight | THREE.SpotLight
             object.target.getWorldPosition(light.target.position)
@@ -44,7 +58,7 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
         copies.set(object, object.matrixWorld.clone())
         scene.add(copy)
     }
-    return { scene, copies }
+    return { scene, copies, glass }
 }
 
 export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
@@ -71,6 +85,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         let worker: (GenerateMeshBVHWorker & { dispose(): void }) | undefined
         let environment: GradientEquirectTexture | undefined
         let frame = 0
+        let glass = new Map<THREE.Material, THREE.Material>()
         let stopped = false
         let lost = false
         let building = false
@@ -113,6 +128,8 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 camera = source.camera.clone()
                 const snapshot = makeScene(source, environment)
                 copies = snapshot.copies
+                glass.forEach(material => material.dispose())
+                glass = snapshot.glass
                 await tracer.setSceneAsync(snapshot.scene, camera)
                 if (stopped || lost) return
                 lastMove = performance.now()
@@ -178,6 +195,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
             try {
                 if (tracer.samples < preset.samples) {
                     tracer.renderSample()
+                    if (lost) return
                     if (tracer.samples >= 1) renderer.domElement.style.visibility = 'visible'
                     report('Refining image…')
                 } else {
@@ -191,6 +209,9 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         setComplete(false)
         try {
             renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance', preserveDrawingBuffer: true })
+            renderer.debug.onShaderError = () => {
+                fail('This GPU could not compile the path tracer. Standard rendering is active.')
+            }
             renderer.toneMapping = THREE.ACESFilmicToneMapping
             renderer.toneMappingExposure = 1
             if (!renderer.extensions.has('EXT_color_buffer_float') || !renderer.extensions.has('OES_texture_float_linear')) {
@@ -214,6 +235,8 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 tracer.textureSize.set(512, 512)
                 tracer.rasterizeScene = false
                 tracer.dynamicLowRes = false
+                tracer.fadeDuration = 0
+                tracer.renderDelay = 0
                 capture.current = () => canvas.toBlob(blob => {
                     if (!blob || stopped || lost) return
                     const url = URL.createObjectURL(blob)
@@ -237,6 +260,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
             renderer?.domElement.remove()
             worker?.dispose()
             tracer?.dispose()
+            glass.forEach(material => material.dispose())
             environment?.dispose()
             renderer?.dispose()
             renderer?.forceContextLoss()

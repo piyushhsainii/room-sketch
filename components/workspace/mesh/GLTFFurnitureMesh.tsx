@@ -16,6 +16,7 @@ import { staticFurnitureTemplate } from '../lib/static-furniture-template'
 import { SceneRenderOptimizations } from '../lib/render-policy'
 import { CheapPreviewGlass } from '../PreviewGlassMaterial'
 import { previewGlassParameters } from '../lib/preview-glass'
+import { applyFurnitureGlazing, applyFurnitureSurface, furnitureSurface, furnitureOverrideAllowed } from '../lib/furniture-surface'
 
 const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
@@ -173,11 +174,7 @@ export function GLTFFurnitureMesh({
         }
 
         return urls
-    }, [
-        overrideMat?.textureUrl,
-        overrideMat?.normalMapUrl,
-        overrideMat?.roughnessMapUrl,
-    ])
+    }, [overrideMat])
 
     // -------------------------------------------------------------------------
     // TEXTURE SCALE
@@ -199,7 +196,7 @@ export function GLTFFurnitureMesh({
      * this automatically uses that value.
      */
     const textureScale =
-        overrideMat?.textureScale ?? 0.35
+        overrideMat?.textureScale ?? def.textureRepeatOverride ?? 0.35
 
     const {
         textures,
@@ -208,6 +205,7 @@ export function GLTFFurnitureMesh({
         textureUrls,
         textureScale,
         textureScale,
+        false,
     )
     // -------------------------------------------------------------------------
     // DEBUG GLTF MATERIALS / UVs
@@ -293,8 +291,13 @@ export function GLTFFurnitureMesh({
                  * material.
                  */
                 const mat = srcMaterial.clone() as THREE.Material
-                if (mat instanceof THREE.MeshPhysicalMaterial)
+                if (mat instanceof THREE.MeshPhysicalMaterial) {
+                    if (cheapGlass && mat.transmission > 0) {
+                        const { transmission, opacity, transparent, depthWrite } = mat
+                        mat.userData.pathTracingGlass = { transmission, opacity, transparent, depthWrite }
+                    }
                     Object.assign(mat, previewGlassParameters(mat.transmission, mat.opacity, cheapGlass))
+                }
                 if (!showTextures) removeSurfaceMaps(mat)
 
                 // -------------------------------------------------------------
@@ -303,19 +306,12 @@ export function GLTFFurnitureMesh({
 
                 const matName = srcMaterial.name
 
-                const eligible =
-                    !def.materialSlots ||
-                    def.materialSlots.length === 0 ||
-                    def.materialSlots.includes(matName)
+                const eligible = furnitureOverrideAllowed(matName, def.materialSlots)
 
                 /*
                  * Material slots that aren't intended for furniture
                  * replacement should retain their original material.
                  */
-                if (!eligible && !f.finishPalette) {
-                    return mat
-                }
-
                 // -------------------------------------------------------------
                 // STANDARD / PHYSICAL MATERIAL
                 // -------------------------------------------------------------
@@ -324,190 +320,23 @@ export function GLTFFurnitureMesh({
                     mat instanceof THREE.MeshStandardMaterial ||
                     mat instanceof THREE.MeshPhysicalMaterial
                 ) {
-                    if (f.finishPalette && !overrideMat) {
-                        const name = matName.toLowerCase()
-                        const color = /metal|steel|chrome/.test(name) ? f.finishPalette.metal
-                            : /carpet|fabric|cushion|leather/.test(name) ? f.finishPalette.upholstery
-                            : /wood/.test(name) ? f.finishPalette.wood : undefined
-                        if (color) {
-                            mat.color.set(color)
-                            mat.roughness = /metal|steel/.test(name) ? 0.36 : /wood/.test(name) ? 0.48 : 0.9
-                            mat.metalness = /metal|steel/.test(name) ? 0.65 : 0
-                        }
-                    }
-                    if (overrideMat) {
-                        // -----------------------------------------------------
-                        // COLOR / DIFFUSE MAP
-                        // -----------------------------------------------------
-
-                        if (textures.map) {
-                            const colorTexture = textures.map
-
-                            /*
-                             * Color textures are encoded in sRGB.
-                             */
-                            colorTexture.colorSpace =
-                                THREE.SRGBColorSpace
-
-                            colorTexture.wrapS =
-                                THREE.RepeatWrapping
-
-                            colorTexture.wrapT =
-                                THREE.RepeatWrapping
-
-                            /*
-                             * IMPORTANT:
-                             *
-                             * The lower repeat value produces a larger,
-                             * more physically believable furniture pattern.
-                             */
-                            colorTexture.repeat.set(
-                                textureScale,
-                                textureScale,
-                            )
-
-                            /*
-                             * Improve texture sharpness when viewed at
-                             * oblique angles.
-                             */
-                            colorTexture.anisotropy =
-                                Math.min(
-                                    16,
-                                    gl.capabilities.getMaxAnisotropy()
-                                )
-
-                            colorTexture.needsUpdate = true
-
-                            mat.map = colorTexture
-
-                            /*
-                             * Prevent the original GLB material color or
-                             * vertex colors from tinting the texture.
-                             */
-                            mat.color.setRGB(
-                                1,
-                                1,
-                                1
-                            )
-
-                            mat.vertexColors = false
-                        }
-                        else if (
-                            overrideMat.textureUrl &&
-                            status === 'loading'
-                        ) {
-                            /*
-                             * Texture is still loading.
-                             *
-                             * Don't replace the GLB material with a flat
-                             * swatch while we're waiting.
-                             */
-                        }
-                        else {
-                            /*
-                             * Material has no usable texture.
-                             * Fall back to the universal material swatch.
-                             */
-                            mat.map = null
-
-                            mat.vertexColors = false
-
-                            mat.color.set(
-                                overrideMat.swatch ??
-                                '#FFFFFF'
-                            )
-                        }
-
-                        // -----------------------------------------------------
-                        // NORMAL MAP
-                        // -----------------------------------------------------
-
-                        if (textures.normalMap) {
-                            const normalTexture =
-                                textures.normalMap
-
-                            normalTexture.colorSpace =
-                                THREE.NoColorSpace
-
-                            normalTexture.wrapS =
-                                THREE.RepeatWrapping
-
-                            normalTexture.wrapT =
-                                THREE.RepeatWrapping
-
-                            normalTexture.repeat.set(
-                                textureScale,
-                                textureScale,
-                            )
-
-                            normalTexture.anisotropy =
-                                Math.min(
-                                    16,
-                                    gl.capabilities.getMaxAnisotropy()
-                                )
-
-                            normalTexture.needsUpdate = true
-
-                            mat.normalMap =
-                                normalTexture
-                        }
-
-                        // -----------------------------------------------------
-                        // ROUGHNESS MAP
-                        // -----------------------------------------------------
-
-                        if (textures.roughnessMap) {
-                            const roughnessTexture =
-                                textures.roughnessMap
-
-                            roughnessTexture.colorSpace =
-                                THREE.NoColorSpace
-
-                            roughnessTexture.wrapS =
-                                THREE.RepeatWrapping
-
-                            roughnessTexture.wrapT =
-                                THREE.RepeatWrapping
-
-                            roughnessTexture.repeat.set(
-                                textureScale,
-                                textureScale,
-                            )
-
-                            roughnessTexture.anisotropy =
-                                Math.min(
-                                    16,
-                                    gl.capabilities.getMaxAnisotropy()
-                                )
-
-                            roughnessTexture.needsUpdate = true
-
-                            mat.roughnessMap =
-                                roughnessTexture
-
-                            /*
-                             * The roughness texture should control the
-                             * roughness value.
-                             */
-                            mat.roughness = 1
-                        }
-                        else if (
-                            overrideMat.roughness !== undefined
-                        ) {
-                            mat.roughness =
-                                overrideMat.roughness
-                        }
-
-                        // -----------------------------------------------------
-                        // METALNESS
-                        // -----------------------------------------------------
-
-                        if (
-                            overrideMat.metalness !==
-                            undefined
-                        ) {
-                            mat.metalness =
-                                overrideMat.metalness
+                    const surface = furnitureSurface(matName)
+                    if (surface && (!overrideMat || !eligible)) applyFurnitureSurface(mat, surface, f.finishPalette, showTextures)
+                    if (/glass|mirror/i.test(matName) && (!overrideMat || !eligible)) applyFurnitureGlazing(mat, f.type === 'mirror')
+                    if (overrideMat && eligible) {
+                        // The selected finish replaces every surface map on eligible slots.
+                        // Keeping old packed metal/roughness or normal maps would contaminate it.
+                        mat.map = textures.map ?? null
+                        mat.normalMap = textures.normalMap ?? null
+                        mat.roughnessMap = textures.roughnessMap ?? null
+                        mat.metalnessMap = null
+                        mat.aoMap = null
+                        mat.vertexColors = false
+                        mat.color.set(textures.map ? '#FFFFFF' : overrideMat.swatch)
+                        mat.roughness = textures.roughnessMap ? 1 : overrideMat.roughness ?? .7
+                        mat.metalness = overrideMat.metalness ?? 0
+                        for (const texture of Object.values(textures)) {
+                            texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
                         }
                     }
 
@@ -557,15 +386,14 @@ export function GLTFFurnitureMesh({
          * Cleanup:
          *
          * We intentionally DO NOT dispose the textures here because the
-         * texture cache in useTextureMaterialProps owns those textures.
-         *
-         * Disposing them here could break another furniture instance using
-         * the same cached texture.
+         * useTextureMaterialProps owns and disposes its sampling views.
+         * The module cache retains the source images for other instances.
          */
     }, [
         cloned,
         overrideMat,
         f.finishPalette,
+        f.type,
         def,
         opacity,
         itemTransparent,

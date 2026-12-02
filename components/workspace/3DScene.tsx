@@ -298,7 +298,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 offscreen.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
             })
         },
-    }), [gl, activeFp, camera, visibleBounds, fov, aspect, invalidate, scene])
+    }), [gl, activeFp, camera, perspective, visibleBounds, fov, aspect, invalidate, scene])
 
     useEffect(() => {
         if (walkMode || !hasViewport) return
@@ -352,14 +352,14 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const { azimuth, elevation } = sunPosition(sunTimeOfDay, sunCompassHeading)
     const sunVec = sunVectorFromAngles(azimuth, elevation, sunSpan * 2.5)
     const sunColor = sunEnabled ? sunLightColor(sunTimeOfDay) : '#FFF5E8'
-    const sunIntensityVal = sunEnabled ? sunIntensity(sunTimeOfDay) * 2.2 : designed ? 1.5 : 2.05
+    const sunIntensityVal = sunEnabled ? sunIntensity(sunTimeOfDay) * 2.2 : 1.5
 
     const sunAzRad = (azimuth * Math.PI) / 180
     const sunElRad = (elevation * Math.PI) / 180
     const sunDirX = Math.cos(sunElRad) * Math.sin(sunAzRad)
     const sunDirY = Math.sin(sunElRad)
     const sunDirZ = -Math.cos(sunElRad) * Math.cos(sunAzRad)
-    const isNight = sunEnabled ? sunTimeOfDay < 6 || sunTimeOfDay > 19.5 : !designed
+    const isNight = sunEnabled && (sunTimeOfDay < 6 || sunTimeOfDay > 19.5)
 
     const lowestGroupY = floorsToRender.length > 0
         ? Math.min(...floorsToRender.map(floorY), ...incomingStairs.map(connection => connection.source.elevation - activeElevation))
@@ -415,12 +415,13 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             {cfg.fogEnabled && <fog attach="fog" args={[FOG_COLOR, overview.fogNear, overview.fogFar]} />}
 
             <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
-                frames={1} background={false} environmentIntensity={designed ? (isNight ? .19 : .45) : .52}>
+                frames={1} background={false} environmentIntensity={isNight ? .19 : .45}>
                 <Lightformer form="rect" color={sunEnabled && isNight ? '#93B1E5' : '#EDF4FF'}
                     intensity={1.5} position={[0, 7, 1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
                 <Lightformer form="rect" color="#FFE7CC" intensity={.78} position={[-7, 2, -3]} scale={[4, 5, 1]} target={[0, 0, 0]} />
+                <Lightformer form="rect" color="#F5F7FA" intensity={1.1} position={[6, 4, 5]} scale={[3, 6, 1]} target={[0, 0, 0]} />
             </Environment>
-            {designed && <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, 0.45)} />}
+            <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, isNight ? .18 : .45)} />
 
             <directionalLight
                 color={sunColor}
@@ -452,7 +453,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 <color attach="background" args={[SCENE_BG]} />
             )}
 
-            <directionalLight position={[-5, 8, -5]} intensity={sunEnabled ? 0.15 : designed ? 0.32 : 0.55} color="#C8D4E8" />
+            <directionalLight position={[-5, 8, -5]} intensity={sunEnabled ? 0.15 : 0.32} color="#C8D4E8" />
 
             {isNight && (
                 <hemisphereLight
@@ -462,7 +463,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 />
             )}
 
-            {designed && quality === 'high' && displayMode === 'solid' && <ContactShadows
+            {quality === 'high' && displayMode === 'solid' && <ContactShadows
                 position={[sunCx, groundPlaneY + 0.003, sunCz]} scale={stageRadius * 2} far={7}
                 blur={2.4} opacity={0.21} resolution={256} frames={1} />}
             <DesignedWindowFrames.Provider value={designed}>
@@ -475,7 +476,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
                             cfg={cfg}
-                            furnitureContactShadows={designed && quality !== 'performance'}
+                            furnitureContactShadows={quality !== 'performance'}
                             inspection={displayMode}
                             xrayOpacity={xrayOpacity}
                             selectedId={floor.id === activeFloorId ? selectedId : undefined}

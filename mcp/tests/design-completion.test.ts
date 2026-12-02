@@ -86,3 +86,16 @@ test('an ordinary edit fills legacy finishes without adding a roof, outdoor prog
   expect(edited.projectFloorPlan.floors[0].state.outdoorObjects).toHaveLength(0)
   expect(completeBatchDesign(edited, operations, false, { name: 'Legacy café' })).toBeUndefined()
 })
+
+test('decorative-only room lighting receives general coverage without duplicating accents', () => {
+  const { document, refs } = cafe()
+  const state = document.projectFloorPlan.floors[0].state
+  state.lights.push({ id: 'accent', type: 'wall_sconce', roomId: refs.lounge, wall: 'north', position: 2,
+    heightOffset: 1.6, color: '#FFD3A1', intensity: 1, castShadow: false, scale: 1 })
+  completeDesign(document, { brief: 'A warm coffee lounge', outdoor: false }, true)
+  expect(state.lights.filter(light => light.roomId === refs.lounge && light.type === 'wall_sconce')).toHaveLength(1)
+  expect(state.lights.some(light => ['ceiling_pendant', 'ceiling_recessed'].includes(light.type) && light.x! < 8)).toBe(true)
+  const count = state.lights.length
+  completeDesign(document, { brief: 'A warm coffee lounge', outdoor: false }, true)
+  expect(state.lights).toHaveLength(count)
+})

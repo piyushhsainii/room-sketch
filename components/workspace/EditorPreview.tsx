@@ -50,7 +50,7 @@ export default function EditorPreview({ sceneRef, suspended = false, ...scenePro
                 gl={{
                     antialias: quality !== 'performance',
                     toneMapping: ACESFilmicToneMapping,
-                    toneMappingExposure: sceneProps.designed ? 1.04 : 0.84,
+                    toneMappingExposure: 1.04,
                     alpha: false,
                     powerPreference: 'high-performance',
                     stencil: true,

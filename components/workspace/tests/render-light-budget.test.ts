@@ -40,3 +40,10 @@ test('a full building cannot multiply pixel work by four on a retina screen', ()
     expect(renderResolution('high', false)).toEqual([1, 2])
     expect(renderResolution('performance', true)).toBe(1)
 })
+
+test('decorative fixtures cannot exhaust the budget before general illumination', () => {
+    const source = floors(1)
+    source[0].state.lights.slice(0, 20).forEach(light => { light.type = 'floor_lamp' })
+    const ids = resolveRealLightIds(source, 'floor-0', 'performance')
+    expect([...ids]).toEqual(['0-light-20', '0-light-21', '0-light-22', '0-light-23'])
+})

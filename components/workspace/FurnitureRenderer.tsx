@@ -3,7 +3,7 @@ import { Suspense, useContext } from 'react'
 import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
 import { customFurnitureSize, PlacedFurniture } from './lib/furniture-constants'
 import { FURNITURE_MODELS } from './mesh/furniture-model-registry'
-import { FurnitureMesh } from './mesh/furnitureMesh'
+import { FurnitureMesh, useTextureMaterialProps } from './mesh/furnitureMesh'
 import { GLTFFurnitureMesh } from './mesh/GLTFFurnitureMesh'
 import { GLTFErrorBoundary } from './GTLFErrorBoundary'
 import { Billboard, useTexture } from '@react-three/drei'
@@ -51,7 +51,8 @@ function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactiv
         {parts.map((part, index) => <mesh key={index} position={part.position} scale={part.size}
             rotation={[part.pitch ?? 0, part.yaw ?? 0, 0]} castShadow={part.alpha === 1} receiveShadow>
             {part.shape === 'cylinder' ? <cylinderGeometry args={[.5, .5, 1, part.sides ?? 24]} /> : <boxGeometry args={[1, 1, 1]} />}
-            <meshStandardMaterial color={part.color} metalness={part.metalness} roughness={0.65}
+            <meshStandardMaterial color={part.color} metalness={part.metalness}
+                roughness={part.alpha < 1 ? .12 : part.metalness >= .5 ? .28 : .65}
                 emissive={part.glow ? part.color : '#000000'} emissiveIntensity={part.glow ?? 0}
                 opacity={part.alpha * opacity} transparent={part.alpha * opacity < 1} depthWrite={part.alpha === 1} />
         </mesh>)}
@@ -83,8 +84,11 @@ function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<type
 }
 
 function RugMaterial({ material, opacity }: { material: typeof MATERIAL_REGISTRY[string]; opacity: number }) {
-    const [map, normalMap, roughnessMap] = useTexture([material.textureUrl!, material.normalMapUrl!, material.roughnessMapUrl!])
-    return <meshStandardMaterial map={map} normalMap={normalMap} roughnessMap={roughnessMap} roughness={material.roughness}
+    const { textures } = useTextureMaterialProps(material.textureUrl ? { map: material.textureUrl,
+        ...(material.normalMapUrl && { normalMap: material.normalMapUrl }),
+        ...(material.roughnessMapUrl && { roughnessMap: material.roughnessMapUrl }) } : null, 1, 1)
+    return <meshStandardMaterial {...textures} color={textures.map ? '#FFFFFF' : material.color}
+        roughness={textures.roughnessMap ? 1 : material.roughness}
         side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />
 }
 

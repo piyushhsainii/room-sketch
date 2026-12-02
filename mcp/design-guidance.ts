@@ -18,6 +18,8 @@ export const DESIGN_GUIDANCE = {
     'If editor_review_render is available, use render_editor_review on the same draft and check the proposal hash, images and asset fallbacks. Use cutaway, exterior and eye-level views for handoffs.',
   ],
   objects: [
+    'For a clean architectural interior, use a consistent family of beds, sofas, tables, cabinetry and chairs with realistic metre dimensions. Reserve a small set of wood, upholstery and metal finishes across rooms. Preserve glass, plants and light diffusers as separate surfaces; one material applied to every part loses the distinction between fabric, joinery and hardware.',
+    'Bedrooms: align a bed with its headboard wall, keep bedside tables and sconces paired where space permits, and leave wardrobe doors and the path to the bed clear. Living rooms: anchor a seating group with a rug, face the seating toward its focal point, leave usable space around the coffee table and preserve the through-route. Dining chairs need pull-back space separate from circulation.',
     'Focused work: pair work surfaces with task chairs and reachable storage. Keep monitors near side light, away from direct glare. Use dividers for visual privacy while preserving routes.',
     'Meetings, training and studios: choose movable chairs and tables around the activity. Leave a clear presentation or production zone. Use open shelving for accessible supplies and enclosed storage to reduce visual clutter.',
     'Retail, reception and hospitality: position counters where staff can see the entrance and check queue space separately from circulation. Put displays where customers can approach them. Keep product, seating and service footprints distinct.',
@@ -31,11 +33,14 @@ export const DESIGN_GUIDANCE = {
     'Clear glazing supports daylight and sightlines. Frosted glazing suits visual privacy where daylight is still useful. Use smoked glazing for deliberate tint and review its effect in the scene.',
   ],
   textures: [
+    'Use normal and roughness maps where the material catalog supplies them. Fabric should stay matte, wood should have a broad satin highlight, and metal hardware should have controlled sharper reflections. Avoid making every surface glossy to imitate a render. Preview a close eye-level view to check grain scale and a cutaway to check furniture spacing.',
     'Use texture scale and direction to support the actual material. Check plank, tile and slat repetition against opening sizes and normal viewing distance. Pair a strong texture with quieter neighboring surfaces.',
     'Prefer a low-sheen visual for work surfaces and display backdrops when reflections compete with the task. Use reflective finishes sparingly to emphasize a deliberate feature.',
     'The textured flag indicates a visual map. Roughness controls the appearance of reflections. Real-world abrasion, acoustics, hygiene and slip resistance require separate verification.',
   ],
   lighting: [
+    'For an architectural presentation like a courtyard-house cutaway, balance cool-neutral daylight with warm sconces, bedside lamps and restrained cabinet or cove strips. Keep general room lighting present even when decorative strips exist. Use a small number of shadow-casting focal fixtures; emissive geometry alone does not illuminate nearby furniture.',
+    'Inspect the same draft in cutaway and eye-level views, by day and evening. Check that beds, sofas, wardrobes, dining settings, kitchen counters, glazing and plants remain readable with distinct finishes. Preserve highlight detail on pale upholstery, avoid pools of blown-out light on counters, and keep dark corridors usable. Reflections are environment-based in the realtime editor; do not promise offline ray-traced mirror or global-illumination quality.',
     'Start with existing daylight and low-level ambient fill. Layer general, task and accent light as needed. Use the scene sun controls to check daylight direction and compare daytime and evening appearance.',
     'Recessed fixtures provide general coverage without a low-hanging object. Pendants belong above a defined table, counter or focal point. Use floor lamps near chairs, and check fixture and cable footprints against the route.',
     'Use sconces for wall light and vertical rhythm, shelf strips for linear display or task lighting, track for flexible coverage and spots for focal accents. Use outdoor bollards along paths where low fixtures make sense.',

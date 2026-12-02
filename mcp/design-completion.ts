@@ -203,9 +203,12 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
       const roomLights = fp.lights.filter(light => light.roomId === room.id || (light.x !== undefined && light.z !== undefined &&
         light.x >= room.x && light.x < room.x + room.width && light.z >= room.z && light.z < room.z + room.depth))
       const fixtureLimit = () => availableSlots(floor) <= 0 || fp.lights.length >= 80
-      if (!roomLights.length && fixtureLimit()) {
+      // A decorative strip or sconce does not replace general room illumination.
+      const hasGeneralLight = roomLights.some(light =>
+        ['ceiling_recessed', 'ceiling_pendant', 'track_lighting', 'chandelier'].includes(light.type))
+      if (!hasGeneralLight && fixtureLimit()) {
         skip(`general light in ${room.label}`, 'the floor entity or fixture limit was reached')
-      } else if (!roomLights.length) {
+      } else if (!hasGeneralLight) {
         const table = social && fp.furniture.find(item => item.type === 'dining_table' &&
           item.x > room.x + .4 && item.x < room.x + room.width - .4 &&
           item.z > room.z + .4 && item.z < room.z + room.depth - .4)

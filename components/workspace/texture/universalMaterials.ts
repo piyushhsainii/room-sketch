@@ -41,6 +41,11 @@ function buildCatalog(): UniversalMaterial[] {
       swatch: def.color,
       thumbnail,
       textureUrl: def.textureUrl ?? thumbnail,
+      normalMapUrl: def.normalMapUrl,
+      roughnessMapUrl: def.roughnessMapUrl,
+      roughness: def.roughness,
+      metalness: def.metalness,
+      repeatScale: def.repeatScale,
       category: def.category,
       appliesTo: domains,
     });

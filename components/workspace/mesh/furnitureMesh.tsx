@@ -6,6 +6,7 @@ import { getMaterialsFor } from '../texture/universalMaterials'
 import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 import { SceneTextures } from '../texture/scene-textures'
+import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -45,15 +46,6 @@ function loadTextureSafe(url: string): THREE.Texture | null {
                 clearTimeout(timeout)
                 _pending.delete(url)
 
-                // JPG/PNG used as a color/diffuse texture.
-                if (
-                    url.toLowerCase().endsWith('.jpg') ||
-                    url.toLowerCase().endsWith('.jpeg') ||
-                    url.toLowerCase().endsWith('.png')
-                ) {
-                    tex.colorSpace = THREE.SRGBColorSpace
-                }
-
                 tex.needsUpdate = true
 
                 _texCache.set(url, tex)
@@ -78,20 +70,15 @@ function loadTextureSafe(url: string): THREE.Texture | null {
 export function useTextureMaterialProps(
     requestedUrls: Record<string, string> | null,
     repeatX = 2,
-    repeatY = 2
+    repeatY = 2,
+    flipY = true
 ) {
-    const urls = React.useContext(SceneTextures) ? requestedUrls : null
+    const texturesEnabled = React.useContext(SceneTextures)
     const [tick, forceTick] = React.useState(0)
 
-    const key = React.useMemo(
-        () => urls
-            ? Object.entries(urls)
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([k, v]) => `${k}:${v}`)
-                .join('|')
-            : '',
-        [urls]
-    )
+    const key = texturesEnabled && requestedUrls
+        ? JSON.stringify(Object.entries(requestedUrls).sort(([a], [b]) => a.localeCompare(b))) : ''
+    const urls = React.useMemo(() => key ? Object.fromEntries(JSON.parse(key)) as Record<string, string> : null, [key])
 
     const { textures, status } = React.useMemo(() => {
         if (!urls) {
@@ -136,7 +123,9 @@ export function useTextureMaterialProps(
         }
 
         return { textures: out, status }
-    }, [key, tick])
+        // Texture loads update the module cache; tick is its subscription revision.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urls, tick])
 
     React.useEffect(() => {
         if (!urls) return
@@ -162,18 +151,13 @@ export function useTextureMaterialProps(
             cancelled = true
             unsubs.forEach(unsub => unsub())
         }
-    }, [key])
+    }, [urls])
 
-    React.useMemo(() => {
-        Object.values(textures).forEach((texture) => {
-            texture.wrapS = THREE.RepeatWrapping
-            texture.wrapT = THREE.RepeatWrapping
-            texture.repeat.set(repeatX, repeatY)
-            texture.needsUpdate = true
-        })
-    }, [textures, repeatX, repeatY])
+    const views = React.useMemo(() => Object.fromEntries(Object.entries(textures).map(([role, source]) =>
+        [role, furnitureTextureView(source, role, repeatX, repeatY, flipY)])), [textures, repeatX, repeatY, flipY])
+    React.useEffect(() => () => Object.values(views).forEach(texture => texture.dispose()), [views])
 
-    return { textures, status }
+    return { textures: views, status }
 }
 
 const _subscribers = new Map<string, Set<() => void>>()
@@ -240,7 +224,8 @@ export function FurnitureMesh({
     const { textures: overrideTex, status: overrideStatus } =
         useTextureMaterialProps(
             overrideMat?.textureUrl
-                ? { map: overrideMat.textureUrl }
+                ? { map: overrideMat.textureUrl, ...(overrideMat.normalMapUrl && { normalMap: overrideMat.normalMapUrl }),
+                    ...(overrideMat.roughnessMapUrl && { roughnessMap: overrideMat.roughnessMapUrl }) }
                 : null,
             2.4,
             2.4
@@ -248,21 +233,24 @@ export function FurnitureMesh({
     const overrideReady = overrideStatus === 'loaded' || overrideStatus === 'failed' || overrideStatus === 'none'
     const useOverride = overrideMat && overrideReady
 
-    // No materialId selected → flat white, no texture at all.
+    const bodySurface = furnitureBodySurface(f.type)
+    const defaultBodyColor = f.finishPalette?.[bodySurface] ?? FURNITURE_SURFACES[bodySurface].color
+    const defaultCushionColor = f.finishPalette?.upholstery ?? FURNITURE_SURFACES.upholstery.color
     const bodyColor = !f.materialId
-        ? '#FFFFFF'
+        ? defaultBodyColor
         : useOverride
             ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
-            : '#FFFFFF' // still resolving — show white rather than flashing fabric
+            : defaultBodyColor
 
     const cushionColorResolved = !f.materialId
-        ? '#FFFFFF'
+        ? defaultCushionColor
         : useOverride
             ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
-            : '#FFFFFF'
+            : defaultCushionColor
 
-    const bodyMaterialProps = useOverride ? normalizeMaterialProps(overrideTex) : normalizeMaterialProps({})
-    const cushionMaterialProps = useOverride ? normalizeMaterialProps(overrideTex) : normalizeMaterialProps({})
+    const bodyMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: bodySurface } }
+    const cushionMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: 'upholstery' } }
+    const showTextures = React.useContext(SceneTextures)
 
     const handleClick = (e: any) => {
         if (!interactive) return
@@ -311,6 +299,13 @@ export function FurnitureMesh({
             for (const mat of mats) {
                 if (mat instanceof THREE.MeshBasicMaterial) continue // outlines — leave alone
                 if (mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshPhysicalMaterial) {
+                    const surface = mat.userData.furnitureSurface
+                    if (surface) {
+                        if (useOverride) {
+                            mat.roughness = overrideTex.roughnessMap ? 1 : overrideMat.roughness ?? .7
+                            mat.metalness = overrideMat.metalness ?? 0
+                        } else applyFurnitureSurface(mat, surface, undefined, showTextures)
+                    }
                     if (mat.userData.__baseOpacity === undefined) {
                         mat.userData.__baseOpacity = mat.opacity
                     }
@@ -320,7 +315,7 @@ export function FurnitureMesh({
                 }
             }
         })
-    }, [opacity, itemTransparent, f.type, f.variant, f.materialId])
+    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
 
     return (
         <group
@@ -679,7 +674,7 @@ export function FurnitureMesh({
                     </RoundedBox>
                     <mesh position={[0, 0, 0.023 * s]}>
                         <boxGeometry args={[0.64 * s, 0.84 * s, 0.01 * s]} />
-                        <meshStandardMaterial color="#C8DCE8" roughness={0.02} metalness={0.65} />
+                        <meshStandardMaterial color="#EDF4F8" roughness={0.015} metalness={1} />
                     </mesh>
                 </group>
             )}

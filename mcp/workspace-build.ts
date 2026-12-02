@@ -1,5 +1,6 @@
 import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
 import { z } from 'zod';
+import { publicSummary, sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import type { DesignDocument } from './document';
 import { designBriefSchema, completeBatchDesign } from './design-completion';
 import { requestedRequirementsSchema, inspectRequirements } from './design-requirements';
@@ -168,11 +169,11 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
 
   server.registerTool('preview_workspace_build', {
     description: 'Stage a complete private workspace and inspect a native image of the draft before creating a project. Read get_build_schema before writing operations. Pass the same build arguments and the returned preview_token to save_workspace_build, omitting preview_view and preview_floor.',
-    inputSchema: { ...buildFields, preview_floor: z.string().min(1).max(100).optional().describe('Floor ID or build ref. Defaults to the active floor.'),
+    inputSchema: { ...buildFields, decision_summary: z.string().trim().min(1).max(600).optional().describe('Brief public rationale for an important design decision.'), preview_floor: z.string().min(1).max(100).optional().describe('Floor ID or build ref. Defaults to the active floor.'),
       preview_view: z.enum(['none', 'plan_2d', 'cutaway', 'front', 'exterior', 'eye_level', 'review']).optional()
         .describe('Defaults to a cutaway image. Exterior and eye_level use the editor renderer where available.') },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ preview_floor, preview_view, ...input }) => {
+  }, async ({ preview_floor, preview_view, decision_summary, ...input }) => {
     let run: BuildRunContext | undefined;
     try {
       checkTarget(input, 'projects:read');
@@ -197,7 +198,14 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       })() : await renderDraft(result.document, target, view);
       const strict = parseWorkspaceBuild(input.build_json).handoff === 'reference_verified';
       const ready = result.ready && (!strict || nativeReviewed);
-      await run?.emit(ready ? 'preview_ready' : 'needs_attention');
+      await run?.emit(ready ? 'preview_ready' : 'needs_attention', {
+        key: ready ? 'preview_ready' : 'preview_needs_attention',
+        decision: decision_summary && publicSummary(decision_summary),
+        summary: sanitizeObservedSummary({ checks: [{
+          code: 'workspace_readiness', status: ready ? 'passed' : 'failed',
+          summary: ready ? 'Draft meets its save requirements.' : 'Draft has unresolved save requirements.',
+        }] }),
+      });
       const response = toolResult({ ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
         readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
         ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview,

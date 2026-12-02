@@ -2,6 +2,7 @@ import 'server-only';
 import { adminClient, authorize, type McpPrincipal } from '@/mcp/auth';
 import type { DesignDocument } from '@/mcp/document';
 import { payloadHash } from '@/mcp/payload-hash';
+import type { ObservedSummary } from './continuity-validation';
 import type { RunPhase } from './types';
 import { createCheckpointBatchHook } from './checkpoints.server';
 export const liveAgentEnabled = () => process.env.LIVE_AGENT_SYNC === 'true';
@@ -17,7 +18,7 @@ async function optionalHook(task: () => Promise<void>) {
 }
 export function registerCompletedBatchHook(hook: CompletedBatchHook) { batchHooks.add(hook); return () => batchHooks.delete(hook); }
 registerCompletedBatchHook(createCheckpointBatchHook());
-export type RunDetail = { key?: string; checkpointVersion?: number; revision?: string; projectId?: string };
+export type RunDetail = { key?: string; checkpointVersion?: number; revision?: string; projectId?: string; summary?: ObservedSummary; decision?: string };
 export type BuildRunContext = { id: string; emit: (phase: RunPhase, detail?: RunDetail) => Promise<void>;
  bindSave: (hash: string) => Promise<void>; completedBatch: (batch: Pick<CompletedBatch,'document'|'batchIndex'|'final'>) => Promise<void> };
 // Each optional dependency is isolated, including admin-client construction. No user payloads in logs/events.
@@ -41,8 +42,8 @@ export async function beginBuildRun(principal: McpPrincipal, input: { requestId:
   if (!data) return;
   const id = data.id as string;
   const context: BuildRunContext = { id,
-   async emit(phase, detail={}) { try { await db.rpc('agent_run_event',{p_run:id,p_owner:principal.userId,p_phase:phase,
-    p_key:detail.key ?? phase,p_checkpoint:detail.checkpointVersion ?? null,p_revision:detail.revision ?? null,p_project:detail.projectId ?? null}).abortSignal(AbortSignal.timeout(600)); } catch { /* Polling and receipts recover. */ } },
+   async emit(phase, detail={}) { try { const summary = detail.summary && process.env.LIVE_AGENT_CONTINUITY === 'true'; await db.rpc(summary ? 'agent_run_event_with_summary' : 'agent_run_event',{p_run:id,p_owner:principal.userId,p_phase:phase,
+    p_key:detail.key ?? phase,p_checkpoint:detail.checkpointVersion ?? null,p_revision:detail.revision ?? null,p_project:detail.projectId ?? null,...(summary && {p_summary:detail.summary,p_decision:detail.decision ?? null})}).abortSignal(AbortSignal.timeout(600)); } catch { /* Polling and receipts recover. */ } },
    async bindSave(hash) { try { await db.from('agent_runs').update({save_hash:hash}).eq('id',id).eq('owner_id',principal.userId).abortSignal(AbortSignal.timeout(600)); } catch {} },
    async completedBatch(batch) { for (const hook of [...batchHooks,...(extensions.completedBatch ? [extensions.completedBatch] : [])]) { try { await optionalHook(()=>hook({ ...batch,runId:id,ownerId:principal.userId,
     projectId:input.projectId,baseRevision:input.baseRevision,document:structuredClone(batch.document) })); } catch { /* Checkpoints never change build outcome. */ } } },

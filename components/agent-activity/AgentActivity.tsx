@@ -62,7 +62,8 @@ function AgentRunActivity({runId, timeline}:{runId:string; timeline:boolean}){
    sequence: event.sequence,
    stage: phaseLabel(event.phase),
    confirmedAt: event.created_at,
-   observed: sanitizeObservedSummary({
+   agentSummary: event.decision_summary ?? undefined,
+   observed: event.observed_summary ?? sanitizeObservedSummary({
     effects: event.phase === 'preview_ready' ? ['Draft preview is ready.'] : [],
    }),
    committedRevision: event.committed_revision ?? undefined,

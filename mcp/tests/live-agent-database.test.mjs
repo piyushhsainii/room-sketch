@@ -22,6 +22,7 @@ before(async()=>{
  alter table realtime.messages enable row level security;
  insert into auth.users values('${owner}'),('${other}');insert into public.projects values('${project}','${owner}');`);
  await db.exec(await readFile(new URL('../../supabase/migrations/202612010001_live_agent_runs.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../../supabase/migrations/202612020002_live_agent_event_summaries.sql',import.meta.url),'utf8'));
  run=(await db.query(`insert into public.agent_runs(owner_id,token_id,request_id,request_key)values($1,$2,$3,'identity')returning id`,[owner,token,request])).rows[0].id;
 });
 after(()=>db.close());
@@ -72,4 +73,21 @@ test('expired runs become inactive and old runs/events are removed',async()=>{
  assert.equal((await db.query('select phase from public.agent_runs where id=$1',[id])).rows[0].phase,'inactive');
  await db.query(`update public.agent_runs set expires_at=now()-interval '8 days' where id=$1`,[id]);await db.exec('select public.agent_cleanup_runs()');
  assert.equal((await db.query('select * from public.agent_runs where id=$1',[id])).rows.length,0);
+});
+
+test('decision summaries are owner-only, excluded from broadcast and stable on retry',async()=>{
+ const id=(await db.query("insert into public.agent_runs(owner_id,token_id,request_id,request_key) values($1,$2,$3,'summary') returning id",[owner,token,request])).rows[0].id;
+ const record = (account, decision) => db.query("select public.agent_run_event_with_summary($1,$2,'preview_ready','preview_ready',null,null,null,$3,$4)",[id,account,JSON.stringify({checks:[{code:'workspace_readiness',status:'passed'}]}),decision]);
+ await assert.rejects(record(other,'Wrong owner'),/run_not_found/);
+ await record(owner,'Keep entrance clear');
+ await record(owner,'Changed retry');
+ const deliveries=(await db.query("select payload from realtime.deliveries where payload->>'run_id'=$1",[id])).rows;
+ assert.equal(deliveries.length,1);
+ assert.deepEqual(Object.keys(deliveries[0].payload).sort(),['phase','run_id','sequence']);
+ await db.exec("set role authenticated;set test.uid='"+other+"'");
+ assert.equal((await db.query('select decision_summary from public.agent_run_events where run_id=$1',[id])).rows.length,0);
+ await assert.rejects(record(owner,'Forbidden client write'),/permission denied/);
+ await db.exec("set test.uid='"+owner+"'");
+ assert.deepEqual((await db.query('select decision_summary from public.agent_run_events where run_id=$1',[id])).rows,[{decision_summary:'Keep entrance clear'}]);
+ await db.exec('reset role');
 });

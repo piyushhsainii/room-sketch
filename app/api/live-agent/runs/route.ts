@@ -23,7 +23,8 @@ export async function GET(request: Request) {
   const {data:run,error}=await db.from('agent_runs').select(columns).eq('id',query.data.run_id).maybeSingle();
   if(error) throw error;
   if(!run) return Response.json({error:'Run unavailable'},{status:404,headers});
-  const {data:events,error:eventError}=await db.from('agent_run_events').select('run_id,sequence,phase,checkpoint_version,committed_revision,created_at')
+  const summaryColumns = process.env.LIVE_AGENT_CONTINUITY === 'true' ? ',observed_summary,decision_summary' : '';
+  const {data:events,error:eventError}=await db.from('agent_run_events').select('run_id,sequence,phase,checkpoint_version,committed_revision,created_at' + summaryColumns)
     .eq('run_id',run.id).gt('sequence',query.data.after).order('sequence').limit(101);
   if(eventError) throw eventError;
   return Response.json({run:expire(run),events:(events ?? []).slice(0,100),has_more:(events?.length ?? 0)>100},{headers});

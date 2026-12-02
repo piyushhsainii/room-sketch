@@ -3,12 +3,39 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
-import { DenoiseMaterial, GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { DenoiseMaterial, ProceduralEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import type { Scene3DHandle } from './3DScene'
 
 type Source = ReturnType<Scene3DHandle['pathTracingSource']>
-const samples = 24
+const samples = 48
+const firstPreviewSamples = 4
+const settleDelay = 240
+
+function matrixChanged(previous: THREE.Matrix4, next: THREE.Matrix4) {
+    return previous.elements.some((value, i) => Math.abs(value - next.elements[i]) > 0.00001)
+}
+
+function makeEnvironment() {
+    const environment = new ProceduralEquirectTexture(256, 128)
+    const ground = new THREE.Color('#807568')
+    const horizon = new THREE.Color('#e5e0d8')
+    const sky = new THREE.Color('#a5c7ee')
+    const cool = new THREE.Color('#dbeaff')
+    const warm = new THREE.Color('#ffefd9')
+    const highlight = new THREE.Color()
+    const direction = new THREE.Vector3()
+    const key = new THREE.Vector3(0.45, 0.75, 0.5).normalize()
+    const fill = new THREE.Vector3(-0.84, 0.43, -0.3).normalize()
+    environment.generationCallback = (polar, _uv, _resolution, color) => {
+        direction.setFromSpherical(polar)
+        color.copy(horizon).lerp(direction.y < 0 ? ground : sky, Math.abs(direction.y))
+        color.add(highlight.copy(cool).multiplyScalar(2.2 * Math.max(0, direction.dot(key)) ** 35))
+        color.add(highlight.copy(warm).multiplyScalar(0.75 * Math.max(0, direction.dot(fill)) ** 20))
+    }
+    environment.update()
+    return environment
+}
 const maxEdge = 900
 
 function makeScene({ world, model, stage }: Source, environment: THREE.Texture) {
@@ -58,12 +85,16 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
 }
 
 
-export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
+export default function PhotorealisticPreview({ sceneRef, revision, loadingAssets, onExit }: {
     sceneRef: RefObject<Scene3DHandle | null>
     revision: readonly unknown[]
+    loadingAssets: boolean
     onExit?: () => void
 }) {
     const host = useRef<HTMLDivElement>(null)
+    const assetsPending = useRef(loadingAssets)
+    useEffect(() => { assetsPending.current = loadingAssets }, [loadingAssets])
+    const [progress, setProgress] = useState<number | null>(null)
     const [status, setStatus] = useState('Preparing path tracing...')
 
     useEffect(() => {
@@ -71,7 +102,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         let gl: WebGL2RenderingContext | undefined
         let tracer: WebGLPathTracer | undefined
         let worker: (GenerateMeshBVHWorker & { dispose(): void }) | undefined
-        let environment: GradientEquirectTexture | undefined
+        let environment: ProceduralEquirectTexture | undefined
         let denoiser: DenoiseMaterial | undefined
         let quad: FullScreenQuad | undefined
         let materials: Map<THREE.Material, THREE.Material> | undefined
@@ -82,6 +113,10 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         let width = 0
         let height = 0
         let settled = false
+        let lastMotion = 0
+        let cameraDirty = true
+        let displayedSamples = 0
+        let reportedSamples = -1
         let lastStatus = ''
         const worldMatrix = new THREE.Matrix4()
         const projectionMatrix = new THREE.Matrix4()
@@ -112,6 +147,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         function fail(message: string) {
             if (released) return
             release()
+            setProgress(null)
             report(message)
         }
 
@@ -140,33 +176,52 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 const nextWidth = Math.max(1, Math.round(maxEdge * Math.min(1, aspect)))
                 const nextHeight = Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect)))
                 const resized = nextWidth !== width || nextHeight !== height
-                if (resized || !worldMatrix.equals(source.camera.matrixWorld) ||
-                    !projectionMatrix.equals(source.camera.projectionMatrix)) {
+                if (resized || matrixChanged(worldMatrix, source.camera.matrixWorld) ||
+                    matrixChanged(projectionMatrix, source.camera.projectionMatrix)) {
                     worldMatrix.copy(source.camera.matrixWorld)
                     projectionMatrix.copy(source.camera.projectionMatrix)
-                    camera.copy(source.camera, false)
-                    worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
-                    camera.updateMatrixWorld(true)
+                    lastMotion = performance.now()
+                    cameraDirty = true
+                    renderer.domElement.style.visibility = 'hidden'
+                    report('Navigating in Standard preview')
+                    setProgress(null)
                     if (resized) {
                         width = nextWidth
                         height = nextHeight
                         renderer.setSize(width, height, false)
                     }
-                    tracer.updateCamera()
-                    settled = false
                 }
 
+                if (cameraDirty) {
+                    if (performance.now() - lastMotion < settleDelay) return
+                    camera.copy(source.camera, false)
+                    worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
+                    camera.updateMatrixWorld(true)
+                    tracer.updateCamera()
+                    cameraDirty = false
+                    settled = false
+                    displayedSamples = 0
+                    reportedSamples = -1
+                }
                 if (settled) return
-                if (tracer.samples >= samples - 0.00001 && denoiser && quad) {
+
+                tracer.renderSample()
+                const count = Math.min(samples, Math.floor(tracer.samples + 0.00001))
+                if (count !== reportedSamples) {
+                    reportedSamples = count
+                    setProgress(count)
+                    report(count === samples ? 'Sample target reached' : 'Refining lighting')
+                }
+                // Publish only complete, denoised passes. The raw accumulation buffer
+                // may contain incomplete tiles and bright isolated samples.
+                if (denoiser && quad && count >= firstPreviewSamples &&
+                    (displayedSamples === 0 || count - displayedSamples >= 4 || count === samples)) {
                     denoiser.map = tracer.target.texture
                     quad.render(renderer)
-                    settled = true
-                    report('Path tracing active')
-                } else {
-                    tracer.renderSample()
-                    if (tracer.samples > 0) renderer.domElement.style.visibility = 'visible'
-                    report(tracer.samples >= 1 ? 'Refining lighting...' : 'Path tracing live')
+                    renderer.domElement.style.visibility = 'visible'
+                    displayedSamples = count
                 }
+                settled = count === samples
 
                 // Keep one submission in flight so camera controls can share the GPU.
                 fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
@@ -181,7 +236,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
             const source = sceneRef.current?.pathTracingSource()
             const element = host.current
             if (released || !element) return
-            if (!source?.model) {
+            if (!source?.model || assetsPending.current) {
                 frame = requestAnimationFrame(() => void start())
                 return
             }
@@ -211,10 +266,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 canvas.style.visibility = 'hidden'
                 element.appendChild(canvas)
 
-                environment = new GradientEquirectTexture(128)
-                environment.topColor.set('#dae8ff')
-                environment.bottomColor.set('#78706a')
-                environment.update()
+                environment = makeEnvironment()
                 const snapshot = makeScene(source, environment)
                 materials = snapshot.materials
                 worker = new GenerateMeshBVHWorker() as GenerateMeshBVHWorker & { dispose(): void }
@@ -224,13 +276,12 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 tracer.bounces = 4
                 tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
+                tracer.filterGlossyFactor = 0.25
                 tracer.rasterizeScene = false
-                tracer.rasterizeSceneCallback = () => {}
-                tracer.dynamicLowRes = true
-                tracer.lowResScale = 0.25
-                tracer.renderDelay = 160
-                tracer.fadeDuration = 100
-                denoiser = new DenoiseMaterial({ sigma: 2.5, threshold: 0.15 })
+                tracer.dynamicLowRes = false
+                tracer.renderToCanvas = false
+                tracer.renderDelay = 0
+                denoiser = new DenoiseMaterial({ sigma: 3, threshold: 0.35 })
                 quad = new FullScreenQuad(denoiser)
                 await tracer.setSceneAsync(snapshot.scene, camera)
                 if (!released) frame = requestAnimationFrame(tick)
@@ -240,6 +291,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
         }
 
         report('Preparing path tracing...')
+        setProgress(null)
         const buildTimer = window.setTimeout(() => void start(), 150)
         return () => {
             window.clearTimeout(buildTimer)
@@ -250,7 +302,11 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
     return <>
         <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
         <div className="absolute bottom-3 right-3 z-20 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs shadow-md">
-            <span role="status">{status}</span>
+            <div className="grid gap-1">
+                <span role="status">{status}{progress !== null ? ` · ${progress} / ${samples} samples` : ''}</span>
+                {progress !== null && <progress aria-label="Path tracing sample progress" value={progress} max={samples}
+                    className="h-1.5 w-full accent-indigo-700" />}
+            </div>
             <button type="button" onClick={onExit}
                 className="rounded-lg border border-neutral-200 px-3 py-1.5 font-medium hover:bg-neutral-100">
                 Return to Standard

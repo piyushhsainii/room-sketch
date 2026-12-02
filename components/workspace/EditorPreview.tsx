@@ -46,10 +46,16 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     const frameLoop = sceneProps.walkMode || sceneProps.interactiveMode || process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === '0' ? "always" : "demand";
     const height = sceneProps.activeFp.roomHeight;
     const multipleFloors = sceneProps.viewMode !== 'single' && sceneProps.floors.filter(f => f.visible).length > 1;
-    const { activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof } = sceneProps
-    const traceRevision = useMemo(() => [activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof],
-        [activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof])
-    const canTrace = rendered && !loadingAssets && !suspended && !sceneProps.interactiveMode &&
+    const { activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed } = sceneProps
+    // Only committed scene inputs belong in the tracer revision. Inspection overrides
+    // and pointer guides affect the editor, but do not change the Solid geometry.
+    const traceRevision = useMemo(() => [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality],
+        [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality])
+    const cameraOptions = useMemo(() => ({
+        position: [height * 3, height * 4, height * 4] as [number, number, number],
+        fov: 45, near: 0.1, far: 500,
+    }), [height])
+    const canTrace = rendered && !suspended && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
         <div className="relative size-full">
@@ -68,14 +74,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
                     preserveDrawingBuffer: false
                 }}
                 dpr={sceneProps.walkMode && quality === 'balanced' ? 1 : renderResolution(quality, optimize && multipleFloors)}
-                camera={{
-                    position: [
-                        height * 3,
-                        height * 4,
-                        height * 4
-                    ],
-                    fov: 45, near: 0.1, far: 500
-                }}
+                camera={cameraOptions}
                 style={{ width: '100%', height: '100%', background: '#EFEFEC', display: 'block' }}
                 onWheel={e => e.stopPropagation()}
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
@@ -86,7 +85,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
                 </Suspense>
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
-                <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} onExit={onExitPhotorealistic} />}
+                <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
             {(!rendered || loadingAssets) && <WorkspaceLoading label={loadingAssets ? 'Loading scene assets…' : 'Preparing 3D preview…'} />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}

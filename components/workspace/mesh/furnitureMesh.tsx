@@ -679,7 +679,7 @@ export function FurnitureMesh({
                     </RoundedBox>
                     <mesh position={[0, 0, 0.023 * s]}>
                         <boxGeometry args={[0.64 * s, 0.84 * s, 0.01 * s]} />
-                        <meshStandardMaterial color="#C8DCE8" roughness={0.02} metalness={0.65} />
+                        <meshStandardMaterial color="#EDF4F8" roughness={0.015} metalness={1} />
                     </mesh>
                 </group>
             )}

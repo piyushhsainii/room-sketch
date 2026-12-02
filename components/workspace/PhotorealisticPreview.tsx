@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
 import { DenoiseMaterial, GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
@@ -8,7 +8,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import type { Scene3DHandle } from './3DScene'
 
 type Source = ReturnType<Scene3DHandle['pathTracingSource']>
-const samples = 32
+const samples = 24
 const maxEdge = 900
 
 function makeScene({ world, model, stage }: Source, environment: THREE.Texture) {
@@ -58,16 +58,17 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
 }
 
 
-export default function PhotorealisticPreview({ sceneRef, onExit }: {
+export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
     sceneRef: RefObject<Scene3DHandle | null>
+    revision: readonly unknown[]
     onExit?: () => void
 }) {
-    const [status, setStatus] = useState('Preparing renderâ€¦')
-    const [image, setImage] = useState<string>()
-    const [showImage, setShowImage] = useState(false)
-    const [failed, setFailed] = useState(false)
+    const host = useRef<HTMLDivElement>(null)
+    const [status, setStatus] = useState('Preparing path tracing…')
 
     useEffect(() => {
+        const element = host.current
+        if (!element) return
         let renderer: THREE.WebGLRenderer | undefined
         let gl: WebGL2RenderingContext | undefined
         let tracer: WebGLPathTracer | undefined
@@ -77,11 +78,21 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
         let quad: FullScreenQuad | undefined
         let materials: Map<THREE.Material, THREE.Material> | undefined
         let frame = 0
-        let stopped = false
         let released = false
-        let imageUrl: string | undefined
         let fence: WebGLSync | null = null
-        let progress = -1
+        let camera: THREE.PerspectiveCamera | undefined
+        let width = 0
+        let height = 0
+        let settled = false
+        let lastStatus = ''
+        const worldMatrix = new THREE.Matrix4()
+        const projectionMatrix = new THREE.Matrix4()
+
+        function report(message: string) {
+            if (lastStatus === message) return
+            lastStatus = message
+            setStatus(message)
+        }
 
         function release() {
             if (released) return
@@ -89,6 +100,7 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
             cancelAnimationFrame(frame)
             if (fence) gl?.deleteSync(fence)
             renderer?.domElement.removeEventListener('webglcontextlost', onLost)
+            renderer?.domElement.remove()
             worker?.dispose()
             tracer?.dispose()
             quad?.dispose()
@@ -100,75 +112,82 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
         }
 
         function fail(message: string) {
-            if (stopped || released) return
+            if (released) return
             release()
-            setFailed(true)
-            setStatus(message)
+            report(message)
         }
 
         function onLost(event: Event) {
             event.preventDefault()
-            fail('The GPU stopped responding. You can continue editing.')
+            fail('Path tracing stopped. Standard preview is active.')
         }
 
         function tick() {
-            if (released || !renderer || !tracer || !gl) return
+            if (released || !renderer || !tracer || !gl || !camera) return
+            frame = requestAnimationFrame(tick)
+            if (document.hidden) return
             try {
                 if (fence) {
                     const result = gl.clientWaitSync(fence, 0, 0)
-                    if (result === gl.TIMEOUT_EXPIRED) {
-                        frame = requestAnimationFrame(tick)
-                        return
-                    }
+                    if (result === gl.TIMEOUT_EXPIRED) return
                     if (result === gl.WAIT_FAILED) throw new Error('GPU work did not finish')
                     gl.deleteSync(fence)
                     fence = null
                 }
-                if (tracer.samples >= samples - 0.00001) {
-                    if (!denoiser || !quad) return
-                    setStatus('Finishing imageâ€¦')
+
+                const source = sceneRef.current?.pathTracingSource()
+                if (!source) return
+                source.camera.updateWorldMatrix(true, false)
+                const aspect = source.camera.aspect
+                const nextWidth = Math.max(1, Math.round(maxEdge * Math.min(1, aspect)))
+                const nextHeight = Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect)))
+                const resized = nextWidth !== width || nextHeight !== height
+                if (resized || !worldMatrix.equals(source.camera.matrixWorld) ||
+                    !projectionMatrix.equals(source.camera.projectionMatrix)) {
+                    worldMatrix.copy(source.camera.matrixWorld)
+                    projectionMatrix.copy(source.camera.projectionMatrix)
+                    camera.copy(source.camera, false)
+                    worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
+                    camera.updateMatrixWorld(true)
+                    if (resized) {
+                        width = nextWidth
+                        height = nextHeight
+                        renderer.setSize(width, height, false)
+                    }
+                    tracer.updateCamera()
+                    settled = false
+                }
+
+                if (settled) return
+                if (tracer.samples >= samples - 0.00001 && denoiser && quad) {
                     denoiser.map = tracer.target.texture
                     quad.render(renderer)
-                    if (released) return
-                    renderer.domElement.toBlob(blob => {
-                        if (stopped || released) return
-                        if (!blob) {
-                            fail('The render could not be saved.')
-                            return
-                        }
-                        imageUrl = URL.createObjectURL(blob)
-                        setImage(imageUrl)
-                        setStatus('Photorealistic render ready')
-                        release()
-                    })
-                    return
+                    settled = true
+                    report('Path tracing active')
+                } else {
+                    tracer.renderSample()
+                    if (tracer.samples > 0) renderer.domElement.style.visibility = 'visible'
+                    report(tracer.samples >= 1 ? 'Refining lighting…' : 'Path tracing live')
                 }
-                tracer.renderSample()
-                if (released) return
-                // Submit one tile at a time. Leave the GPU available to the editor
-                // while a tile is in flight and never block waiting on the fence.
+
+                // Keep one submission in flight so camera controls can share the GPU.
                 fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
                 if (!fence) throw new Error('GPU fence unavailable')
                 gl.flush()
-                const percent = Math.floor(tracer.samples / samples * 10) * 10
-                if (percent !== progress) {
-                    progress = percent
-                    setStatus(percent ? `Rendering imageâ€¦ ${percent}%` : 'Rendering imageâ€¦')
-                }
-                frame = requestAnimationFrame(tick)
             } catch {
-                fail('This device could not finish the photorealistic render.')
+                fail('Path tracing stopped. Standard preview is active.')
             }
         }
 
         async function start() {
             const source = sceneRef.current?.pathTracingSource()
+            if (released) return
             if (!source?.model) {
                 frame = requestAnimationFrame(() => void start())
                 return
             }
             try {
-                const camera = source.camera.clone()
+                camera = source.camera.clone()
                 source.camera.getWorldPosition(camera.position)
                 source.camera.getWorldQuaternion(camera.quaternion)
                 camera.updateMatrixWorld()
@@ -189,9 +208,9 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
                     return
                 }
                 renderer.toneMapping = THREE.ACESFilmicToneMapping
-                const aspect = camera.aspect
-                renderer.setSize(Math.max(1, Math.round(maxEdge * Math.min(1, aspect))),
-                    Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect))), false)
+                canvas.className = 'block size-full'
+                canvas.style.visibility = 'hidden'
+                element.appendChild(canvas)
 
                 environment = new GradientEquirectTexture(128)
                 environment.topColor.set('#dae8ff')
@@ -207,9 +226,11 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
                 tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
                 tracer.rasterizeScene = false
-                tracer.dynamicLowRes = false
-                tracer.renderToCanvas = false
-                tracer.renderDelay = 0
+                tracer.rasterizeSceneCallback = () => {}
+                tracer.dynamicLowRes = true
+                tracer.lowResScale = 0.25
+                tracer.renderDelay = 160
+                tracer.fadeDuration = 100
                 denoiser = new DenoiseMaterial({ sigma: 2.5, threshold: 0.15 })
                 quad = new FullScreenQuad(denoiser)
                 await tracer.setSceneAsync(snapshot.scene, camera)
@@ -219,31 +240,22 @@ export default function PhotorealisticPreview({ sceneRef, onExit }: {
             }
         }
 
-        frame = requestAnimationFrame(() => void start())
+        report('Preparing path tracing…')
+        const buildTimer = window.setTimeout(() => void start(), 150)
         return () => {
-            stopped = true
+            window.clearTimeout(buildTimer)
             release()
-            if (imageUrl) URL.revokeObjectURL(imageUrl)
         }
-    }, [sceneRef])
+    }, [revision, sceneRef])
 
-    const button = 'rounded-lg border border-neutral-200 px-3 py-2 font-medium text-neutral-800 hover:bg-neutral-100'
     return <>
-        {showImage && image && <div className="absolute inset-0 z-10 flex items-center justify-center bg-neutral-100">
-            {/* eslint-disable-next-line @next/next/no-img-element -- Local Blob URL from the renderer. */}
-            <img src={image} alt="Photorealistic render from the captured camera" className="max-h-full max-w-full object-contain" />
-        </div>}
-        <section aria-label="Photorealistic render" className="absolute bottom-3 right-3 z-20 grid max-w-[calc(100%-1.5rem)] gap-2 rounded-xl border border-neutral-200 bg-white p-3 text-xs shadow-md">
-            <p role="status" className="font-medium">{status}</p>
-            <div className="flex flex-wrap gap-2">
-                {image && <>
-                    <button type="button" className={button} onClick={() => setShowImage(value => !value)}>
-                        {showImage ? 'Back to editor' : 'View render'}
-                    </button>
-                    <a className={button} href={image} download="photorealistic-render.png">Save PNG</a>
-                </>}
-                <button type="button" className={button} onClick={onExit}>{image || failed ? 'Dismiss' : 'Cancel render'}</button>
-            </div>
-        </section>
+        <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+        <div className="absolute bottom-3 right-3 z-20 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs shadow-md">
+            <span role="status">{status}</span>
+            <button type="button" onClick={onExit}
+                className="rounded-lg border border-neutral-200 px-3 py-1.5 font-medium hover:bg-neutral-100">
+                Return to Standard
+            </button>
+        </div>
     </>
 }

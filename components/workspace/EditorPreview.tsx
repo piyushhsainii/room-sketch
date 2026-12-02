@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { ACESFilmicToneMapping } from 'three';
 
-import { Suspense, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type Ref } from "react";
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from "react";
 import { useFrame } from '@react-three/fiber';
 import { useProgress } from '@react-three/drei';
 import { WorkspaceLoading } from './WorkspaceLoading';
@@ -46,6 +46,11 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     const frameLoop = sceneProps.walkMode || sceneProps.interactiveMode || process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === '0' ? "always" : "demand";
     const height = sceneProps.activeFp.roomHeight;
     const multipleFloors = sceneProps.viewMode !== 'single' && sceneProps.floors.filter(f => f.visible).length > 1;
+    const { activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof } = sceneProps
+    const traceRevision = useMemo(() => [activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof],
+        [activeFp, floors, sceneConfig, viewMode, activeFloorId, inspectionFloors, floorSpacing, showTextures, roof])
+    const canTrace = rendered && !loadingAssets && !suspended && !sceneProps.interactiveMode &&
+        !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
         <div className="relative size-full">
             <ResilientCanvas
@@ -80,8 +85,8 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                 </Suspense>
             </ResilientCanvas>
-            {photorealistic && typeof sceneRef === 'object' && sceneRef &&
-                <PhotorealisticPreview sceneRef={sceneRef} onExit={onExitPhotorealistic} />}
+            {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
+                <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} onExit={onExitPhotorealistic} />}
             {(!rendered || loadingAssets) && <WorkspaceLoading label={loadingAssets ? 'Loading scene assets…' : 'Preparing 3D preview…'} />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}

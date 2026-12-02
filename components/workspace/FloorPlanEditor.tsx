@@ -4072,7 +4072,7 @@ export default function FloorPlanEditor({
                         <FloatingMenu
                             photorealistic={photorealistic}
                             photorealisticUnavailable={!previewOpen || inspection !== 'solid' || interactiveMode || cutoutArmed}
-                            onTogglePhotorealistic={() => setPhotorealistic(true)}
+                            onTogglePhotorealistic={() => setPhotorealistic(value => !value)}
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}
                             onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}

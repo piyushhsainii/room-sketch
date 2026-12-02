@@ -93,14 +93,14 @@ export function FloatingMenu({
                         <QualityControl />
                         {onTogglePhotorealistic && process.env.NEXT_PUBLIC_PHOTOREALISTIC !== '0' &&
                             <div className="border-t border-neutral-200 px-2 py-2">
-                                <button type="button" disabled={photorealistic || photorealisticUnavailable}
+                                <button type="button" aria-pressed={photorealistic} disabled={!photorealistic && photorealisticUnavailable}
                                     onClick={() => { setDisplayOpen(false); onTogglePhotorealistic() }}
                                     className={cn(menuRow, "w-full bg-neutral-100 text-left font-medium disabled:opacity-50")}>
-                                    {photorealistic ? "Photorealistic render active" : "Render photorealistic image"}
+                                    {photorealistic ? "Return to Standard" : "Enable real-time path tracing"}
                                 </button>
                                 <p className="px-2 pt-1 text-xs text-neutral-600">
-                                    {photorealisticUnavailable ? "Open the Solid preview and exit 3D editing to render." :
-                                        "Captures this view while you keep editing. A powerful GPU is recommended."}
+                                    {photorealisticUnavailable ? "Open the Solid preview and exit 3D editing to enable path tracing." :
+                                        "Explore with path-traced lighting. A powerful GPU is recommended."}
                                 </p>
                             </div>}
                         {onOpenProjectTools && <button type="button" className={cn(menuRow, "text-left text-neutral-700 hover:bg-neutral-100")}

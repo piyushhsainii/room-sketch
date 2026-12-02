@@ -100,7 +100,7 @@ export function FloatingMenu({
                                 </button>
                                 <p className="px-2 pt-1 text-xs text-neutral-600">
                                     {photorealisticUnavailable ? "Open the Solid preview and exit 3D editing to enable path tracing." :
-                                        "Path-traced lighting refines when you stop moving. A powerful GPU is recommended."}
+                                        "Path tracing stays on as you move and refines when you stop. A powerful GPU is recommended."}
                                 </p>
                             </div>}
                         {onOpenProjectTools && <button type="button" className={cn(menuRow, "text-left text-neutral-700 hover:bg-neutral-100")}

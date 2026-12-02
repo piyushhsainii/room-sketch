@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
-import { DenoiseMaterial, ProceduralEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { ProceduralEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { createTraceDisplay } from './lib/trace-display'
 import type { Scene3DHandle } from './3DScene'
 
 type Source = ReturnType<Scene3DHandle['pathTracingSource']>
 const samples = 48
-const firstPreviewSamples = 4
 const settleDelay = 240
 
 function matrixChanged(previous: THREE.Matrix4, next: THREE.Matrix4) {
@@ -103,8 +102,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
         let tracer: WebGLPathTracer | undefined
         let worker: (GenerateMeshBVHWorker & { dispose(): void }) | undefined
         let environment: ProceduralEquirectTexture | undefined
-        let denoiser: DenoiseMaterial | undefined
-        let quad: FullScreenQuad | undefined
+        let display: ReturnType<typeof createTraceDisplay> | undefined
         let materials: Map<THREE.Material, THREE.Material> | undefined
         let frame = 0
         let released = false
@@ -114,7 +112,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
         let height = 0
         let settled = false
         let lastMotion = 0
-        let cameraDirty = true
+        let moving = false
         let displayedSamples = 0
         let reportedSamples = -1
         let lastStatus = ''
@@ -136,8 +134,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
             renderer?.domElement.remove()
             worker?.dispose()
             tracer?.dispose()
-            quad?.dispose()
-            denoiser?.dispose()
+            display?.dispose()
             materials?.forEach(material => material.dispose())
             environment?.dispose()
             renderer?.dispose()
@@ -176,48 +173,52 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 const nextWidth = Math.max(1, Math.round(maxEdge * Math.min(1, aspect)))
                 const nextHeight = Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect)))
                 const resized = nextWidth !== width || nextHeight !== height
-                if (resized || matrixChanged(worldMatrix, source.camera.matrixWorld) ||
-                    matrixChanged(projectionMatrix, source.camera.projectionMatrix)) {
+                const changed = resized || matrixChanged(worldMatrix, source.camera.matrixWorld) ||
+                    matrixChanged(projectionMatrix, source.camera.projectionMatrix)
+                if (changed) {
                     worldMatrix.copy(source.camera.matrixWorld)
                     projectionMatrix.copy(source.camera.projectionMatrix)
-                    lastMotion = performance.now()
-                    cameraDirty = true
-                    renderer.domElement.style.visibility = 'hidden'
-                    report('Navigating in Standard preview')
-                    setProgress(null)
+                    if (width !== 0) lastMotion = performance.now()
+                    camera.copy(source.camera, false)
+                    worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
+                    camera.updateMatrixWorld(true)
                     if (resized) {
                         width = nextWidth
                         height = nextHeight
                         renderer.setSize(width, height, false)
+                        display?.resize(width, height)
                     }
                 }
 
-                if (cameraDirty) {
-                    if (performance.now() - lastMotion < settleDelay) return
-                    camera.copy(source.camera, false)
-                    worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
-                    camera.updateMatrixWorld(true)
+                const navigating = lastMotion !== 0 && performance.now() - lastMotion < settleDelay
+                const scaleChanged = navigating !== moving
+                if (scaleChanged) {
+                    moving = navigating
+                    tracer.renderScale = moving ? 0.22 : 1
+                    tracer.tiles.setScalar(moving ? 1 : 6)
+                }
+                if (changed || scaleChanged) {
                     tracer.updateCamera()
-                    cameraDirty = false
                     settled = false
                     displayedSamples = 0
                     reportedSamples = -1
                 }
-                if (settled) return
+                if (settled || moving && displayedSamples > 0) return
 
                 tracer.renderSample()
                 const count = Math.min(samples, Math.floor(tracer.samples + 0.00001))
                 if (count !== reportedSamples) {
                     reportedSamples = count
-                    setProgress(count)
-                    report(count === samples ? 'Sample target reached' : 'Refining lighting')
+                    if (moving) {
+                        setProgress(null)
+                        report('Path tracing while moving')
+                    } else {
+                        setProgress(count)
+                        report(count === samples ? 'Sample target reached' : 'Refining lighting')
+                    }
                 }
-                // Publish only complete, denoised passes. The raw accumulation buffer
-                // may contain incomplete tiles and bright isolated samples.
-                if (denoiser && quad && count >= firstPreviewSamples &&
-                    (displayedSamples === 0 || count - displayedSamples >= 4 || count === samples)) {
-                    denoiser.map = tracer.target.texture
-                    quad.render(renderer)
+                if (display && count > 0 && (displayedSamples === 0 || count - displayedSamples >= 4 || count === samples)) {
+                    display.present(camera, tracer.target, count, moving)
                     renderer.domElement.style.visibility = 'visible'
                     displayedSamples = count
                 }
@@ -277,12 +278,12 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
                 tracer.filterGlossyFactor = 0.25
+                tracer.stableNoise = false
                 tracer.rasterizeScene = false
                 tracer.dynamicLowRes = false
                 tracer.renderToCanvas = false
                 tracer.renderDelay = 0
-                denoiser = new DenoiseMaterial({ sigma: 3, threshold: 0.35 })
-                quad = new FullScreenQuad(denoiser)
+                display = createTraceDisplay(renderer, snapshot.scene)
                 await tracer.setSceneAsync(snapshot.scene, camera)
                 if (!released) frame = requestAnimationFrame(tick)
             } catch {

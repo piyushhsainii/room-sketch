@@ -254,7 +254,9 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 }
                 renderer = new THREE.WebGLRenderer({ canvas, context: gl })
                 renderer.domElement.addEventListener('webglcontextlost', onLost)
-                renderer.debug.onShaderError = () => {
+                renderer.debug.onShaderError = (context, program, vertex, fragment) => {
+                    console.error('Path tracing shader compilation failed', context.getProgramInfoLog(program),
+                        context.getShaderInfoLog(vertex), context.getShaderInfoLog(fragment))
                     // Allow the WebGL call to unwind before releasing its context.
                     queueMicrotask(() => fail('This GPU could not compile the photorealistic renderer.'))
                 }

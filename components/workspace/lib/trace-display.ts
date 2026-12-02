@@ -16,7 +16,7 @@ const fragmentShader = /* glsl */`
     uniform vec2 texel;
     uniform float historyWeight, radius;
 
-    float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+    float traceLuma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
     void main() {
         vec3 center = texture2D(sampleMap, uvScreen).rgb;
@@ -28,7 +28,7 @@ const fragmentShader = /* glsl */`
         // A neighborhood median gives isolated HDR fireflies limited influence.
         for (int y = -1; y <= 1; ++y) {
             for (int x = -1; x <= 1; ++x) {
-                float v = luminance(texture2D(sampleMap, uvScreen + vec2(float(x), float(y)) * texel).rgb);
+                float v = traceLuma(texture2D(sampleMap, uvScreen + vec2(float(x), float(y)) * texel).rgb);
                 float swapValue = max(low1, v); low1 = min(low1, v); v = swapValue;
                 swapValue = max(low2, v); low2 = min(low2, v); v = swapValue;
                 swapValue = max(low3, v); low3 = min(low3, v); v = swapValue;
@@ -38,7 +38,7 @@ const fragmentShader = /* glsl */`
         }
 
         float ceiling = low5 * 3.0 + 0.08;
-        center *= min(1.0, ceiling / max(0.0001, luminance(center)));
+        center *= min(1.0, ceiling / max(0.0001, traceLuma(center)));
         float centerDepth = texture2D(currentDepth, uvScreen).r;
         vec3 total = vec3(0.0);
         vec3 localMin = center;
@@ -49,9 +49,9 @@ const fragmentShader = /* glsl */`
                 vec2 stepSize = vec2(float(x), float(y));
                 vec2 coord = uvScreen + stepSize * texel * radius;
                 vec3 c = texture2D(sampleMap, coord).rgb;
-                c *= min(1.0, ceiling / max(0.0001, luminance(c)));
+                c *= min(1.0, ceiling / max(0.0001, traceLuma(c)));
                 float d = abs(texture2D(currentDepth, coord).r - centerDepth);
-                float l = abs(log2(luminance(c) + 0.035) - log2(low5 + 0.035));
+                float l = abs(log2(traceLuma(c) + 0.035) - log2(low5 + 0.035));
                 float weight = exp(-0.25 * dot(stepSize, stepSize) - 1.0 * l - 7000.0 * d);
                 total += c * weight;
                 totalWeight += weight;
@@ -109,12 +109,12 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
     })
     const presentMaterial = new THREE.ShaderMaterial({
         vertexShader, depthTest: false, depthWrite: false,
-        uniforms: { image: { value: null } },
+        uniforms: { tracedColor: { value: null } },
         fragmentShader: /* glsl */`
             varying vec2 uvScreen;
-            uniform sampler2D image;
+            uniform sampler2D tracedColor;
             void main() {
-                gl_FragColor = texture2D(image, uvScreen);
+                gl_FragColor = texture2D(tracedColor, uvScreen);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
@@ -158,7 +158,7 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
                 renderer.setRenderTarget(null)
             }
 
-            presentMaterial.uniforms.image.value = next.color.texture
+            presentMaterial.uniforms.tracedColor.value = next.color.texture
             quad.material = presentMaterial
             quad.render(renderer)
             previousViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)

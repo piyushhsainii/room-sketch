@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { RunTimelinePanel } from '@/components/live-agent/RunTimelinePanel';
+import { sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import {useEffect,useState} from 'react';
 import {useAgentActivity} from '@/lib/live-agent/client';
 import {liveAgentClientEnabled,phaseLabel,type AgentRun,type RunEvent} from '@/lib/live-agent/types';
@@ -22,7 +24,10 @@ export function AgentProjectBadge({projectId}:{projectId:string}){
  if(!liveAgentClientEnabled||!run)return null;
  return <span className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-900" aria-label="AI build status">AI · {phaseLabel(run.phase)}</span>;
 }
-export function AgentRunWatch({runId}:{runId:string}){
+export function AgentRunWatch({runId, timeline = false}:{runId:string; timeline?:boolean}){
+ return <AgentRunActivity key={runId} runId={runId} timeline={timeline}/>;
+}
+function AgentRunActivity({runId, timeline}:{runId:string; timeline:boolean}){
  const {runs,connected}=useAgentActivity();
  const latest=runs.find(run=>run.id===runId);
  const [run,setRun]=useState<AgentRun>();
@@ -51,6 +56,22 @@ export function AgentRunWatch({runId}:{runId:string}){
   return ()=>{abort.abort();window.clearInterval(timer);};
  },[runId,latest?.sequence,connected]);
  if(!liveAgentClientEnabled)return <p>Live activity is unavailable.</p>;
+ if (timeline) {
+  const entries = events.flatMap(event => event.created_at ? [{
+   runId: event.run_id,
+   sequence: event.sequence,
+   stage: phaseLabel(event.phase),
+   confirmedAt: event.created_at,
+   observed: sanitizeObservedSummary({
+    effects: event.phase === 'preview_ready' ? ['Draft preview is ready.'] : [],
+   }),
+   committedRevision: event.committed_revision ?? undefined,
+  }] : []);
+  return <div className="text-slate-900">
+   {error && <p role="status" className="px-4 pt-4">{error}</p>}
+   <RunTimelinePanel runId={runId} entries={entries} connection={connected && !error ? 'live' : 'reconnecting'}/>
+  </div>;
+ }
  return <main className="mx-auto max-w-4xl p-6 text-slate-900"><Link href="/dashboard" className="underline">Back to dashboard</Link>
   <h1 className="mt-4 text-2xl font-semibold">Watch build</h1>
   {error&&<p role="status">{error}</p>}

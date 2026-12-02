@@ -10,5 +10,6 @@ export default async function WatchRunPage({params}:{params:Promise<{runId:strin
  const db=await createServerSupabaseClient();
  const {data:{user}}=await db.auth.getUser();
  if(!user)redirect('/login');
- return liveCheckpointsEnabled() ? <AgentCheckpointWatch runId={runId}/> : <AgentRunWatch runId={runId}/>;
+ const timeline = process.env.LIVE_AGENT_CONTINUITY === 'true';
+ return liveCheckpointsEnabled() ? <AgentCheckpointWatch runId={runId} timeline={timeline}/> : <AgentRunWatch runId={runId}/>;
 }

@@ -483,6 +483,7 @@ export default function FloorPlanEditor({
     const lastCanvasSizeRef = useRef({ w: 0, h: 0 })
     const groupAnchorsRef = useRef<Record<string, HTMLDivElement | null>>({})
     const [furnitureAnchorRect, setFurnitureAnchorRect] = useState<DOMRect | null>(null)
+    const [photorealistic, setPhotorealistic] = useState(false)
     const scene3DRef = useRef<Scene3DHandle>(null)
     const hoverHitTestRafRef = useRef<number | null>(null)
     const pendingHoverPosRef = useRef<{ wx: number; wz: number; clientX: number; clientY: number } | null>(null)
@@ -4008,6 +4009,8 @@ export default function FloorPlanEditor({
                                 <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#EFEFEC' }}>
                                     <EditorPreview
                                         sceneRef={scene3DRef}
+                                        photorealistic={photorealistic}
+                                        onExitPhotorealistic={() => setPhotorealistic(false)}
                                         exportRootRef={exportRootRef}
                                         floors={floors}
                                         activeFloorId={activeFloorId}
@@ -4067,6 +4070,8 @@ export default function FloorPlanEditor({
                 {!walkMode && portalReady && createPortal(
                     <div style={{ position: 'fixed', top: 64, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
+                            photorealistic={photorealistic}
+                            onTogglePhotorealistic={() => { setPhotorealistic(value => !value); setPreviewOpen(true) }}
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}
                             onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}

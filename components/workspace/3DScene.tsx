@@ -45,6 +45,7 @@ const STAGE_COLOR = '#EEEEEC'
 const FOG_COLOR = '#E2E2E0'
 
 export type Scene3DHandle = {
+    pathTracingSource: () => { world: THREE.Scene; model: THREE.Group | null; stage: THREE.Mesh | null; camera: THREE.PerspectiveCamera };
     flyTo: (view: CameraView) => void
     frameInspection: (preset: 'preset-top' | 'preset-iso') => void
     getCurrentView: () => { position: [number, number, number]; target: [number, number, number] } | null
@@ -117,6 +118,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const cfg = sceneConfig ?? DEFAULT_SCENE_CONFIG
     const optimize = useContext(SceneRenderOptimizations)
     const controlsRef = useRef<any>(null)
+    const stageRef = useRef<THREE.Mesh>(null)
     const geometryRef = useRef<THREE.Group>(null)
     const activeFloorRef = useRef<THREE.Group>(null)
     const hasFramed = useRef(false)
@@ -190,6 +192,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     }, [perspective, maxOrbitDistance, overview.span, invalidate])
 
     useImperativeHandle(ref, () => ({
+        pathTracingSource: () => ({ world: scene, model: geometryRef.current, stage: stageRef.current, camera: perspective }),
         flyTo: (view: CameraView) => {
             const apply = () => {
                 const controls = controlsRef.current
@@ -402,6 +405,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 (already enabled below), giving the grounded, staged look
                 instead of the model floating in an infinite void. */}
             <mesh
+                ref={stageRef}
                 position={[sunCx, groundPlaneY, sunCz]}
                 rotation={[-Math.PI / 2, 0, 0]}
                 receiveShadow

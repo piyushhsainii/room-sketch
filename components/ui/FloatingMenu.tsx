@@ -30,11 +30,14 @@ function ToggleRow({ icon, label, checked, onChange }: {
 }
 
 export function FloatingMenu({
+    photorealistic, onTogglePhotorealistic,
     walkMode, onToggleWalkMode, interactiveMode, onToggleInteractive,
     showFurniture, onToggleShowFurniture, showLabels, onToggleShowLabels,
     showTextures, onToggleShowTextures,
     previewOpen, onTogglePreview, cameraViewPickerSlot, practicalToolsSlot, onOpenProjectTools,
 }: {
+    photorealistic?: boolean;
+    onTogglePhotorealistic?: () => void;
     walkMode: boolean;
     onToggleWalkMode: () => void;
     interactiveMode: boolean;
@@ -87,6 +90,15 @@ export function FloatingMenu({
                         <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Notebook size={16} aria-hidden="true" />Floor plan annotations</div>
                         {practicalToolsSlot}
                         <QualityControl />
+                        {onTogglePhotorealistic && process.env.NEXT_PUBLIC_PHOTOREALISTIC !== '0' &&
+                            <fieldset className="border-t border-neutral-200 px-3 py-2">
+                                <legend className="text-sm font-medium">Rendering</legend>
+                                <button type="button" aria-pressed={photorealistic} onClick={onTogglePhotorealistic}
+                                    className={cn(menuRow, "w-full text-left", photorealistic && menuSelected)}>
+                                    {photorealistic ? "Return to Standard" : "Enable Photorealistic · Beta"}
+                                </button>
+                                <p className="text-xs text-neutral-600">Path tracing works best on powerful GPUs. The image refines when the camera stops.</p>
+                            </fieldset>}
                         {onOpenProjectTools && <button type="button" className={cn(menuRow, "text-left text-neutral-700 hover:bg-neutral-100")}
                             onClick={() => { setDisplayOpen(false); onOpenProjectTools() }}>Project tools</button>}
                     </div>

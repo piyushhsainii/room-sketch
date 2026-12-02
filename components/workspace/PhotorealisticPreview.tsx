@@ -67,8 +67,6 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
     const [status, setStatus] = useState('Preparing path tracing…')
 
     useEffect(() => {
-        const element = host.current
-        if (!element) return
         let renderer: THREE.WebGLRenderer | undefined
         let gl: WebGL2RenderingContext | undefined
         let tracer: WebGLPathTracer | undefined
@@ -181,7 +179,8 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
 
         async function start() {
             const source = sceneRef.current?.pathTracingSource()
-            if (released) return
+            const element = host.current
+            if (released || !element) return
             if (!source?.model) {
                 frame = requestAnimationFrame(() => void start())
                 return

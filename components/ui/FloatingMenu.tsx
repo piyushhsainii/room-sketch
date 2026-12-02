@@ -30,13 +30,14 @@ function ToggleRow({ icon, label, checked, onChange }: {
 }
 
 export function FloatingMenu({
-    photorealistic, onTogglePhotorealistic,
+    photorealistic, photorealisticUnavailable, onTogglePhotorealistic,
     walkMode, onToggleWalkMode, interactiveMode, onToggleInteractive,
     showFurniture, onToggleShowFurniture, showLabels, onToggleShowLabels,
     showTextures, onToggleShowTextures,
     previewOpen, onTogglePreview, cameraViewPickerSlot, practicalToolsSlot, onOpenProjectTools,
 }: {
     photorealistic?: boolean;
+    photorealisticUnavailable?: boolean;
     onTogglePhotorealistic?: () => void;
     walkMode: boolean;
     onToggleWalkMode: () => void;
@@ -91,14 +92,17 @@ export function FloatingMenu({
                         {practicalToolsSlot}
                         <QualityControl />
                         {onTogglePhotorealistic && process.env.NEXT_PUBLIC_PHOTOREALISTIC !== '0' &&
-                            <fieldset className="border-t border-neutral-200 px-3 py-2">
-                                <legend className="text-sm font-medium">Rendering</legend>
-                                <button type="button" aria-pressed={photorealistic} onClick={onTogglePhotorealistic}
-                                    className={cn(menuRow, "w-full text-left", photorealistic && menuSelected)}>
-                                    {photorealistic ? "Return to Standard" : "Enable Photorealistic · Beta"}
+                            <div className="border-t border-neutral-200 px-2 py-2">
+                                <button type="button" disabled={photorealistic || photorealisticUnavailable}
+                                    onClick={() => { setDisplayOpen(false); onTogglePhotorealistic() }}
+                                    className={cn(menuRow, "w-full bg-neutral-100 text-left font-medium disabled:opacity-50")}>
+                                    {photorealistic ? "Photorealistic render active" : "Render photorealistic image"}
                                 </button>
-                                <p className="text-xs text-neutral-600">Path tracing works best on powerful GPUs. The image refines when the camera stops.</p>
-                            </fieldset>}
+                                <p className="px-2 pt-1 text-xs text-neutral-600">
+                                    {photorealisticUnavailable ? "Open the Solid preview and exit 3D editing to render." :
+                                        "Captures this view while you keep editing. A powerful GPU is recommended."}
+                                </p>
+                            </div>}
                         {onOpenProjectTools && <button type="button" className={cn(menuRow, "text-left text-neutral-700 hover:bg-neutral-100")}
                             onClick={() => { setDisplayOpen(false); onOpenProjectTools() }}>Project tools</button>}
                     </div>

@@ -4071,7 +4071,8 @@ export default function FloorPlanEditor({
                     <div style={{ position: 'fixed', top: 64, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
                             photorealistic={photorealistic}
-                            onTogglePhotorealistic={() => { setPhotorealistic(value => !value); setPreviewOpen(true) }}
+                            photorealisticUnavailable={!previewOpen || inspection !== 'solid' || interactiveMode || cutoutArmed}
+                            onTogglePhotorealistic={() => setPhotorealistic(true)}
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}
                             onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}
@@ -4088,7 +4089,7 @@ export default function FloorPlanEditor({
                             showTextures={showTextures}
                             onToggleShowTextures={() => setShowTextures(value => !value)}
                             previewOpen={previewOpen}
-                            onTogglePreview={() => setPreviewOpen(o => !o)}
+                            onTogglePreview={() => { if (previewOpen) setPhotorealistic(false); setPreviewOpen(o => !o) }}
                             cameraViewPickerSlot={
                                 scene3DRef && onSave !== undefined ? (
                                     <CameraViewPickerV2

@@ -80,17 +80,8 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                 </Suspense>
             </ResilientCanvas>
-            {photorealistic && !suspended && rendered && !loadingAssets && !sceneProps.walkMode && !sceneProps.interactiveMode
-                && (sceneProps.inspection ?? 'solid') === 'solid' && !sceneProps.cutoutDrawInProgress
-                && typeof sceneRef === 'object' && sceneRef && <PhotorealisticPreview
-                    sceneRef={sceneRef} onExit={onExitPhotorealistic}
-                    revision={[sceneProps.activeFp, sceneProps.floors, sceneProps.sceneConfig, sceneProps.viewMode,
-                        sceneProps.activeFloorId, sceneProps.inspectionFloors, sceneProps.floorSpacing, sceneProps.showTextures,
-                        sceneProps.roof, quality]} />}
-            {photorealistic && !sceneProps.walkMode && (sceneProps.interactiveMode || sceneProps.cutoutDrawInProgress ||
-                (sceneProps.inspection ?? 'solid') !== 'solid') && <p role="status" className="pointer-events-none absolute bottom-3 left-3 rounded bg-white px-3 py-2 text-xs">
-                    Standard rendering is active. Return to Solid view and exit editing to resume path tracing.
-                </p>}
+            {photorealistic && typeof sceneRef === 'object' && sceneRef &&
+                <PhotorealisticPreview sceneRef={sceneRef} onExit={onExitPhotorealistic} />}
             {(!rendered || loadingAssets) && <WorkspaceLoading label={loadingAssets ? 'Loading scene assets…' : 'Preparing 3D preview…'} />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}

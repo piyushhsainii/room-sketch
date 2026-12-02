@@ -165,7 +165,11 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
   const materials = materialCatalog(fullMaterials)
   const choose = (domain: 'floor' | 'wall', ...choices: string[]) =>
     choices.find(id => materials.some(material => material.id === id && material.domains.includes(domain)))
-  const facade = choose('wall', ...(/timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
+  const historicMasonry = /\b(?:fortress|castle|medieval|historic masonry|ashlar)\b/i.test([input.brief, profile.style].join(' '))
+  const marbleRequested = /\bmarble\b/i.test([input.brief, profile.style].join(' '))
+  const marbleFloor = marbleRequested && choose('floor', 'marble')
+  if (marbleRequested && !marbleFloor) skip('marble flooring', 'textured marble is unavailable in the current material catalog')
+  const facade = choose('wall', ...(historicMasonry ? ['stone-weathered-masonry', 'paint'] : /timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
     /industrial|cafe|warm/i.test(profile.style) ? ['brick-red', 'wood'] : ['painted-bricks-001', 'paint'])) as WallMaterial
   const ground = choose('floor', 'concrete', 'solid-gray', 'plain') as FloorMaterial
   if (!finishesOnly && !scene.groundMaterial) {
@@ -189,7 +193,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
       if (!config) { config = { roomId: room.id }; scene.rooms.push(config) }
       config.floorMaterial ??= (wet ? choose('floor', 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
         prep || /\bgarage\b/i.test(room.label) ? choose('floor', 'concrete-smooth', 'concrete', 'solid-gray', 'plain') :
-          choose('floor', 'wood-floor-herringbone', 'wood', 'plain')) as FloorMaterial
+          (marbleFloor && /\b(?:great hall|entrance hall|foyer|gallery|lobby)\b/i.test(room.label) ? marbleFloor : choose('floor', 'wood-floor-herringbone', 'wood', 'plain'))) as FloorMaterial
       config.wallMaterial ??= room.wallMaterial ?? (wet ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') : 'paint') as WallMaterial
       config.wallColor ??= wet || prep ? '#F8F5ED' : profile.palette.dominant
       config.exteriorWallMaterial ??= room.exteriorWallMaterial ?? facade

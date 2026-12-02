@@ -62,14 +62,20 @@ export function furnishingOperations(archetype: Archetype, { floorId: floor_id, 
   if (bounds.width < archetype.min_width || bounds.depth < archetype.min_depth)
     throw new McpToolError('room_too_small', `This layout needs at least ${archetype.min_width} × ${archetype.min_depth} m.`,
       { min_width: archetype.min_width, min_depth: archetype.min_depth });
-  const assets = new Set(furnitureCatalog().map(asset => asset.id));
+  const assets = new Map(furnitureCatalog().map(asset => [asset.id, asset]));
   const operations: Operation[] = [];
   archetype.zones.forEach((zone, zoneIndex) => {
     zone.required.forEach((item, itemIndex) => {
-      if (!assets.has(item.asset_id)) throw new McpToolError('unsupported_asset', `Catalog asset unavailable: ${item.asset_id}.`);
+      const asset = assets.get(item.asset_id);
+      if (!asset) throw new McpToolError('unsupported_asset', `Catalog asset unavailable: ${item.asset_id}.`);
+      if (asset.width > bounds.width || asset.depth > bounds.depth) {
+        throw new McpToolError('room_too_small', `${asset.label} does not fit within this room at its catalog size.`,
+          { asset_id: asset.id, min_width: asset.width, min_depth: asset.depth });
+      }
       operations.push({ op: 'place_furniture', floor_id, ref: `archetype-${zoneIndex}-${itemIndex}`, asset_id: item.asset_id,
         rotation: item.asset_id === 'gaming_bean_bag' ? 180 : 0,
-        x: bounds.x + item.x * bounds.width, z: bounds.z + item.z * bounds.depth,
+        x: bounds.x + Math.max(asset.width / 2, Math.min(bounds.width - asset.width / 2, item.x * bounds.width)),
+        z: bounds.z + Math.max(asset.depth / 2, Math.min(bounds.depth - asset.depth / 2, item.z * bounds.depth)),
         height_offset: item.height_offset, rug_finish: item.rug_finish });
     });
     const point = zone.required[0];

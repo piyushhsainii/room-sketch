@@ -64,7 +64,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
     onExit?: () => void
 }) {
     const host = useRef<HTMLDivElement>(null)
-    const [status, setStatus] = useState('Preparing path tracing…')
+    const [status, setStatus] = useState('Preparing path tracing...')
 
     useEffect(() => {
         let renderer: THREE.WebGLRenderer | undefined
@@ -165,7 +165,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
                 } else {
                     tracer.renderSample()
                     if (tracer.samples > 0) renderer.domElement.style.visibility = 'visible'
-                    report(tracer.samples >= 1 ? 'Refining lighting…' : 'Path tracing live')
+                    report(tracer.samples >= 1 ? 'Refining lighting...' : 'Path tracing live')
                 }
 
                 // Keep one submission in flight so camera controls can share the GPU.
@@ -239,7 +239,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, onExit }: {
             }
         }
 
-        report('Preparing path tracing…')
+        report('Preparing path tracing...')
         const buildTimer = window.setTimeout(() => void start(), 150)
         return () => {
             window.clearTimeout(buildTimer)

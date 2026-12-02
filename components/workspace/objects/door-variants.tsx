@@ -375,7 +375,7 @@ export function DoorVariant3D({
     const variant = op.variant ?? 'door-swing-single'
     const dirX = Math.cos(angle), dirZ = Math.sin(angle)
     const perpX = -dirZ, perpZ = dirX
-    const baseHingeSign: 1 | -1 = (op as any).flipped ? 1 : -1
+    const baseHingeSign: 1 | -1 = op.flipped ? 1 : -1
     const itemOpacity = opacity
     const itemTransparent = transparent || opacity < 1
     const isOpen = !!op.isOpen

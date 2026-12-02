@@ -4360,6 +4360,7 @@ export default function FloorPlanEditor({
 
                 {propertiesRendered && (
                     <div
+                        className="rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-lg"
                         data-panel="right-sidebar"
                         style={{
                             position: 'absolute',
@@ -4371,10 +4372,7 @@ export default function FloorPlanEditor({
                             transformOrigin: 'bottom right',
                             pointerEvents: sheetOpen && rightTab === 'properties' ? 'auto' : 'none',
                             height: '75vh',
-                            width: 320,
-                            background: THEME.bg ?? '#fff',
-                            border: `1px solid ${THEME.border}`,
-                            borderRadius: 8,
+                            width: 'min(320px, calc(100% - 24px))',
                             display: 'flex',
                             flexDirection: 'column',
                             zIndex: 20,
@@ -4385,19 +4383,17 @@ export default function FloorPlanEditor({
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                             padding: '8px 12px', borderBottom: `1px solid ${THEME.border}`, flexShrink: 0,
                         }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: THEME.textMuted }}>PROPERTIES</span>
+                            <span className="text-sm font-semibold text-neutral-900">Properties</span>
                             <button
+                                type="button" aria-label="Close properties"
                                 onClick={() => setSheetOpen(false)}
                                 style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: THEME.textMuted, fontSize: 14, lineHeight: 1 }}
                             >
                                 ✕
                             </button>
                         </div>
-                        <ScrollableList maxHeight={1200}>
                             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} onWheel={(e) => e.stopPropagation()} onWheelCapture={(e) => e.stopPropagation()}
                             >
-                                {/* <SceneGraphPanel fp={fp} selectedId={selectedId} onSelect={setSelectedId} /> */}
-                                <div style={{ height: 1, background: THEME.border, margin: '4px 0' }} />
                                 <PropsPanel
                                     fp={fp}
                                     selectedId={selectedId}
@@ -4409,7 +4405,6 @@ export default function FloorPlanEditor({
                                     onMirror={handleMirrorSelected}
                                 />
                             </div>
-                        </ScrollableList>
                     </div>
                 )}
                 {sceneRendered && (

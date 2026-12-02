@@ -346,6 +346,7 @@ export interface EditorOpening {
     sillHeight: number
     archRise?: number
     swingDirection: 'inward' | 'outward'
+    flipped?: boolean
     segmentNodeIds?: string[]
     segmentT?: number
     material?: DoorStyle
@@ -1086,6 +1087,9 @@ export const OPENING_VARIANT_LABELS: Record<string, string> = {
     'door-swing-single': 'Single Swing Door',
     'door-swing-double': 'Double Swing Door',
     'door-sliding': 'Sliding Door',
+    'door-sliding-double': 'Double Sliding Door',
+    'door-sliding-quad': 'Four-panel Sliding Door',
+    'door-sliding-panorama': 'Panoramic Sliding Door',
     'door-pocket': 'Pocket Door',
     'door-folding': 'Bi-fold Door',
     'door-garage': 'Garage Door',

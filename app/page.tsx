@@ -1,5 +1,4 @@
 import { inter } from "./fonts/inter";
-import BenchStrip from "@/components/landing/BenchStrip";
 import Capabilities from "@/components/landing/Capabilities";
 import ComparisonStrip from "@/components/landing/ComparisonStrip";
 import Faq from "@/components/landing/FAQ";
@@ -23,7 +22,6 @@ export default function Home() {
         <ScrollReveal />
         <Nav />
         <Hero2 />
-        <BenchStrip />
         <AudienceStrip />
         <VideoShowcase />
         <HowItWorks />

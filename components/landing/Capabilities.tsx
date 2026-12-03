@@ -22,7 +22,7 @@ const ITEMS: Item[] = [
     title: "Snapshot exports",
     desc: "Capture top-down, isometric, front, and side views. Export individual snapshots or a complete presentation set.",
     tags: ["2D + 3D export", "Any angle", "Per floor/room"],
-    image: "/preview-assets/workspace-exports.webp",
+    image: "/preview-assets/snapshot-exports.webp",
   },
   {
     code: "A-401",

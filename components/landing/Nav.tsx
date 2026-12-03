@@ -9,21 +9,21 @@ import { isWaitlistMode } from "@/lib/flags";
 
 const menus = {
   Product: [
-    { title: "How it works", description: "From your first sketch to a finished space", href: "#how-it-works" },
-    { title: "Agents", description: "Build and edit with AI over MCP", href: "#mcp" },
+    { title: "How it works", description: "From your first sketch to a finished space", href: "/#how-it-works" },
+    { title: "Agents", description: "Build and edit with AI over MCP", href: "/#mcp" },
     { title: "Editor", description: "Your floor plan, brought to life in 3D", href: "/projects/new" },
-    { title: "Editor demo", description: "Take a look around, right here", href: "#walk-mode" },
-    { title: "Every perspective", description: "Explore six ways to see a home", href: "#views" },
+    { title: "Editor demo", description: "Take a look around, right here", href: "/#walk-mode" },
+    { title: "Every perspective", description: "Explore four ways to see your space", href: "/#views" },
     { title: "MCP guide", description: "Connect your favourite AI assistant", href: "/docs/mcp" },
   ],
   "Use cases": [
-    { title: "Home design", description: "Make room for your next idea", href: "#use-cases", image: "/landing/home.webp" },
-    { title: "Commercial", description: "Plan spaces for the way you work", href: "#capabilities", image: "/landing/commercial.webp" },
+    { title: "Home design", description: "Make room for your next idea", href: "/#use-cases", image: "/landing/home.webp" },
+    { title: "Commercial", description: "Plan spaces for the way you work", href: "/#capabilities", image: "/landing/commercial.webp" },
   ],
   Company: [
     { title: "Community", description: "See what others are creating", href: "/community" },
-    { title: "Questions & answers", description: "A little more about RoomSketch", href: "#faq" },
-    { title: "Contact", description: "We’d love to hear from you", href: "mailto:hello@roomsketch.com" },
+    { title: "Questions & answers", description: "A little more about RoomSketch", href: "/#faq" },
+    { title: "Contact", description: "We’d love to hear from you", href: "/contact" },
   ],
 };
 type MenuName = keyof typeof menus;
@@ -97,8 +97,8 @@ export default function Nav() {
             </div>
           </div>
         ))}
-        {!isWaitlistMode && <a className="nav-pricing" href="#pricing" onClick={close}>Pricing</a>}
-        <Link className="nav-cta" href={isWaitlistMode ? "#waitlist" : "/dashboard"} onClick={close}>{isWaitlistMode ? "Join waitlist" : "Get started"}</Link>
+        {!isWaitlistMode && <Link className="nav-pricing" href="/#pricing" onClick={close}>Pricing</Link>}
+        <Link className="nav-cta" href={isWaitlistMode ? "/#waitlist" : "/dashboard"} onClick={close}>{isWaitlistMode ? "Join waitlist" : "Get started"}</Link>
       </div>
     </nav>
   );

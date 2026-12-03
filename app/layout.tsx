@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   creator: APP.name,
   publisher: APP.name,
   alternates: {
-    canonical: "/room-sketch-hero2.png",
+    canonical: "/",
   },
   robots: {
     index: true,
@@ -49,10 +49,10 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/brand/roomsketch-social.jpg",
+        url: "/brand/roomsketch-live-preview.jpg",
         width: 1200,
         height: 630,
-        alt: `${APP.name} — sketch a floor plan, walk it in 3D`,
+        alt: `${APP.name} — live 3D preview of a furnished courtyard home`,
       },
     ],
   },
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: APP.name,
     description: APP.description,
-    images: ["/brand/roomsketch-social.jpg"],
+    images: ["/brand/roomsketch-live-preview.jpg"],
   },
 };
 

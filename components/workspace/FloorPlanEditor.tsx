@@ -3692,7 +3692,6 @@ export default function FloorPlanEditor({
                 {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
                 <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0, position: 'relative' }}>
-                    {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
 
                     {/* ── Left tool panel ────────────────────────────────── */}
                     <div
@@ -3872,7 +3871,8 @@ export default function FloorPlanEditor({
                     </div>
 
                     <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
-                    {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 8, zIndex: 35 }}>
+                    {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
+                    {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 60, zIndex: 35 }}>
                         <WorkspaceViewTabs value={workspaceView} onChange={setWorkspaceView} />
                     </div>}
                     {/* Keep both panes mounted so changing views preserves draft and camera state. */}

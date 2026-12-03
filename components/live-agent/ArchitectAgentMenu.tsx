@@ -21,7 +21,7 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
  useEffect(()=>{if(open)heading.current?.focus();},[open]);
  function close(){setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());}
  const panel=open&&<aside id={id} role="dialog" aria-modal="false" aria-label="Architect agent activity"
-  className={editor?'':styles.backdropPanel} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}>
+  className={editor?styles.editorPanel:styles.backdropPanel} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}>
   <div className={styles.panel}>
    <header className={styles.heading}><h2 ref={heading} tabIndex={-1} className={styles.title}><Sparkles size={16} aria-hidden="true"/>Architect</h2>
     <button type="button" className={styles.close} aria-label="Close Architect" onClick={close}><X size={16}/></button></header>
@@ -37,8 +37,8 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
   </div>
  </aside>;
  return <div className={editor?`${styles.dock} ${open?styles.dockOpen:styles.dockClosed}`:undefined}>
-  <button ref={trigger} type="button" style={{display:editor&&open?'none':undefined}} className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():setOpen(true)}>
-   <Sparkles size={16} aria-hidden="true"/>{(!editor||open)&&<>Architect{active&&<span className={styles.dot} aria-label="Build in progress"/>}</>}
+  <button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():setOpen(true)}>
+   <Sparkles size={16} aria-hidden="true"/>{!editor&&<>Architect{active&&<span className={styles.dot} aria-label="Build in progress"/>}</>}
   </button>{panel}
  </div>;
 }

@@ -68,3 +68,50 @@ test('existing-project runs are bound before the first activity event',async()=>
  expect(query.upsert).toHaveBeenCalledWith(expect.objectContaining({project_id:'project',base_revision:'revision'}),expect.anything());
  expect(rpc).toHaveBeenCalledWith('agent_run_event',expect.objectContaining({p_phase:'preparing'}));
 });
+
+test('a healthy ownership lookup slower than 600 ms still records a project-bound run',async()=>{
+ jest.useFakeTimers();
+ const signals:AbortSignal[]=[];
+ const timeout=jest.spyOn(AbortSignal,'timeout').mockImplementation(ms=>{
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),ms);
+  return controller.signal;
+ });
+ try {
+  const {query,rpc}=storage();
+  query.abortSignal.mockImplementation(signal=>{signals.push(signal);return query;});
+  query.maybeSingle.mockImplementation(()=>new Promise(resolve=>{
+   const signal=signals.at(-1)!;
+   signal.addEventListener('abort',()=>resolve({data:null,error:{message:'TimeoutError: request aborted'}}),{once:true});
+   setTimeout(()=>resolve({data:{id:'project'},error:null}),900);
+  }));
+  const pending=beginBuildRun(principal,{requestId:'request',identityHash:'identity',projectId:'project'});
+  await jest.advanceTimersByTimeAsync(900);
+  expect((await pending)?.id).toBe('run');
+  expect(rpc).toHaveBeenCalledWith('agent_run_event',expect.objectContaining({p_phase:'preparing'}));
+  expect(timeout.mock.calls.every(([ms])=>ms===5000)).toBe(true);
+ } finally {timeout.mockRestore();jest.clearAllTimers();jest.useRealTimers();}
+});
+
+test('a stalled ownership lookup remains bounded and reports a timeout without private error text',async()=>{
+ jest.useFakeTimers();
+ const warn=jest.spyOn(console,'warn').mockImplementation(()=>{});
+ const timeout=jest.spyOn(AbortSignal,'timeout').mockImplementation(ms=>{
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal;
+ });
+ try {
+  const {query}=storage();let signal:AbortSignal;
+  query.abortSignal.mockImplementation(value=>{signal=value;return query;});
+  query.maybeSingle.mockImplementation(()=>new Promise(resolve=>{
+   signal.addEventListener('abort',()=>resolve({data:null,error:{message:'TimeoutError: secret=private'}}),{once:true});
+  }));
+  const pending=beginBuildRun(principal,{requestId:'request',identityHash:'identity',projectId:'project'});
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(await pending).toBeUndefined();
+  expect(query.upsert).not.toHaveBeenCalled();
+  expect(JSON.parse(warn.mock.calls[0][0])).toEqual({event:'live_agent_delivery_failed',stage:'project_lookup',code:'timeout'});
+  expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret|private/);
+ } finally {timeout.mockRestore();warn.mockRestore();jest.clearAllTimers();jest.useRealTimers();}
+});

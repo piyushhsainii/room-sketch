@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu'
+import { WorkspaceViewTabs, type WorkspaceView } from './WorkspaceViewTabs'
 import { WorkspaceLoading } from './WorkspaceLoading'
 import { useWorkspaceTransition } from './hooks/useWorkspaceTransition'
 import { inter } from '@/app/fonts/inter'
@@ -3363,7 +3365,14 @@ export default function FloorPlanEditor({
     useEffect(() => { sceneConfigRef.current = sceneConfig }, [sceneConfig])
 
 
-    const [previewOpen, setPreviewOpen] = useState(true)
+    const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('split')
+    const previewOpen = workspaceView !== '2d'
+    const setPreviewOpen = useCallback((value: boolean | ((open: boolean) => boolean)) => {
+        setWorkspaceView(current => {
+            const next = typeof value === 'function' ? value(current !== '2d') : value
+            return next ? current === '3d' ? '3d' : 'split' : '2d'
+        })
+    }, [])
     const [showTextures, setShowTextures] = useState(true)
     const [inspection, setInspection] = useState<InspectionMode>('solid')
     const [xrayOpacity, setXrayOpacity] = useState(0.3)
@@ -3682,7 +3691,8 @@ export default function FloorPlanEditor({
                 </div>
                 {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
-                <div ref={splitContainerRef} style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+                <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0, position: 'relative' }}>
+                    {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
 
                     {/* ── Left tool panel ────────────────────────────────── */}
                     <div
@@ -3692,6 +3702,7 @@ export default function FloorPlanEditor({
                             borderRight: `1px solid ${THEME.border}`,
                             display: 'flex', flexDirection: 'column',
                             alignItems: 'center', padding: '10px 0', gap: 4,
+                            ...(workspaceView === '3d' && { display: 'none' }),
                             overflow: 'hidden',
                             animation: 'dockSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1)',
                             willChange: 'transform, opacity',
@@ -3860,11 +3871,17 @@ export default function FloorPlanEditor({
 
                     </div>
 
+                    <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
+                    {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 8, zIndex: 35 }}>
+                        <WorkspaceViewTabs value={workspaceView} onChange={setWorkspaceView} />
+                    </div>}
+                    {/* Keep both panes mounted so changing views preserves draft and camera state. */}
                     {/* 2D canvas */}
                     <div
                         ref={canvasDivRef}
                         style={{
                             cursor: canvasCursor, flex: 1, minWidth: 0, position: 'relative',
+                            display: workspaceView === '3d' ? 'none' : undefined,
                             overflow: 'hidden', alignSelf: 'stretch', background: THEME.bgCanvas,
                             animation: 'canvasFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
@@ -3982,16 +3999,16 @@ export default function FloorPlanEditor({
                             {hoverTooltip.text}
                         </div>
                     )}
-                    <div style={{ width: 1, background: THEME.border, flexShrink: 0 }} />
+                    {workspaceView === 'split' && <div style={{ width: 1, background: THEME.border, flexShrink: 0 }} />}
 
                     {/* ── Right: 3D preview + collapsible dock ─────────────────────── */}
-                    <div style={{ width: 1, background: THEME.border, flexShrink: 0 }} />
-                    {(previewOpen || walkMode) && (
-                        <>
+                    {workspaceView === 'split' && <div style={{ width: 1, background: THEME.border, flexShrink: 0 }} />}
+                    <>
                             <div
                                 onMouseDown={handleDividerMouseDown}
                                 style={{
                                     width: 6, flexShrink: 0, cursor: 'col-resize', position: 'relative', zIndex: 20,
+                                    display: workspaceView === 'split' && !walkMode ? 'block' : 'none',
                                     background: 'transparent',
                                 }}
                             >
@@ -4000,13 +4017,15 @@ export default function FloorPlanEditor({
 
                             {/* 3D pane */}
                             <div
-                                style={walkMode ? { position: 'absolute', inset: 0, zIndex: 900, display: 'flex', flexDirection: 'column', background: THEME.bgPanel } : {
-                                    width: `${splitRatio * 100}%`, flexShrink: 0, display: 'flex', flexDirection: 'column',
+                                style={walkMode ? { position: 'fixed', inset: 0, zIndex: 900, display: 'flex', flexDirection: 'column', background: THEME.bgPanel } : {
+                                    width: workspaceView === '3d' ? '100%' : `${splitRatio * 100}%`, flexShrink: 0, display: workspaceView === '2d' ? 'none' : 'flex', flexDirection: 'column',
                                     overflow: 'hidden', background: THEME.bgPanel, minWidth: 260, position: 'relative',
                                 }}
                             >
                                 <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#EFEFEC' }}>
                                     <EditorPreview
+                                        suspended={!previewOpen && !walkMode}
+                                        preserveCamera
                                         sceneRef={scene3DRef}
                                         exportRootRef={exportRootRef}
                                         floors={floors}
@@ -4061,11 +4080,11 @@ export default function FloorPlanEditor({
                                     )}
                                 </div>
                             </div>
-                        </>
-                    )}
+                    </>
+                    </div>
                 </div>
                 {!walkMode && portalReady && createPortal(
-                    <div style={{ position: 'fixed', top: 64, right: 16, zIndex: 1000 }}>
+                    <div style={{ position: 'fixed', bottom: 80, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}

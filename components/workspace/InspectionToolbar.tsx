@@ -1,3 +1,4 @@
+import { CompactInspectionModes } from './CompactInspectionModes'
 import { Box, Layers, ScanLine, SquareSplitHorizontal, X } from 'lucide-react'
 import type { Floor } from './lib/floor-data'
 import type { InspectionMode } from './mesh/inspection-wall'
@@ -23,11 +24,7 @@ export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolate
 }) {
     return <div className="pointer-events-none absolute inset-x-2 top-16 z-10 flex flex-wrap items-start gap-2 text-neutral-900">
         <div className="pointer-events-auto relative">
-            <div role="group" aria-label="3D view mode" className="flex flex-wrap gap-0.5 rounded-xl border border-neutral-300 bg-white p-0.5 shadow-sm">
-                {inspectionModes.map(({ mode: value, label, icon: Icon }) => <button key={value} type="button"
-                    aria-pressed={mode === value} title={`${label} · X to cycle views`} className={`${button} ${mode === value ? active : inactive}`}
-                    onClick={() => onMode(value)}><Icon size={15} aria-hidden="true" />{label}</button>)}
-            </div>
+            <CompactInspectionModes mode={mode} onMode={onMode} />
             {(coach || nudge) && mode === 'solid' && <div className="absolute top-full left-0 mt-2 flex w-max max-w-[240px] items-center gap-1 rounded-lg border border-indigo-300 bg-white p-1 text-xs shadow-md">
                 <button type="button" className={`${button} ${inactive}`} onClick={() => onMode('cutaway')}>
                     {coach ? 'See inside · Try Cutaway' : 'Hide walls'}

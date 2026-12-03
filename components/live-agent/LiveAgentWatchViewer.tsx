@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import {WorkspaceViewTabs,type WorkspaceView} from '@/components/workspace/WorkspaceViewTabs';
+import {CompactInspectionModes} from '@/components/workspace/CompactInspectionModes';
 import Link from 'next/link';
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Scene3DHandle } from '@/components/workspace/3DScene';
@@ -30,8 +32,8 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
   const [checkpoint, setCheckpoint] = useState(initialCheckpoint);
   const [following, setFollowing] = useState(true);
   const [selectedFloor, setSelectedFloor] = useState<string | null>(null);
-  const [mode, setMode] = useState<'2d' | '3d'>('3d');
-  const [inspection, setInspection] = useState<'solid' | 'cutaway'>('solid');
+  const [mode, setMode] = useState<WorkspaceView>('3d');
+  const [inspection, setInspection] = useState<'solid' | 'cutaway' | 'xray'>('solid');
   const [unavailable3d, setUnavailable3d] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [expiredHighlightVersion, setExpiredHighlightVersion] = useState(0);
@@ -115,30 +117,27 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
       </aside>
       <section ref={canvasHost} aria-label="Draft canvas" className="relative flex min-h-0 flex-1 flex-col">
         <nav aria-label="Draft view controls" className="flex flex-wrap items-center gap-2 border-b border-black/10 px-4 py-2 text-sm">
-          <button type="button" aria-pressed={mode === '3d'} disabled={unavailable3d} onClick={() => setMode('3d')}>3D</button>
-          <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>2D</button>
+          <WorkspaceViewTabs value={mode} onChange={setMode} unavailable3D={unavailable3d}/>
           {plan && <select aria-label="Floor" value={floor?.id ?? ''} onChange={event => { pause(); setSelectedFloor(event.target.value); }}>
             {plan.floors.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>}
-          <select aria-label="Inspection" value={inspection} onChange={event => { pause(); setInspection(event.target.value as typeof inspection); }}>
-            <option value="cutaway">Cutaway</option><option value="solid">Solid</option>
-          </select>
+          {mode !== '2d' && <CompactInspectionModes mode={inspection} onMode={value=>{pause();setInspection(value);}}/>}
           <button type="button" onClick={() => { pause(); scene.current?.frameInspection('preset-iso'); }}>Frame view</button>
           <span className="ml-auto text-xs text-neutral-500" role="status">{highlighted.length ? 'Updated geometry highlighted' : 'Read-only draft'}</span>
         </nav>
         {!checkpoint || !floor || !plan ? <div role="status" className="m-auto p-8 text-sm text-neutral-500">Waiting for the first completed build batch…</div> :
           <div className="relative min-h-0 flex-1">
-            <div className="absolute inset-0" style={{ visibility: mode === '3d' && !unavailable3d ? 'visible' : 'hidden' }}
+            <div className="absolute inset-y-0 right-0" style={{width:mode==='split'?'50%':'100%',visibility:mode!=='2d'&&!unavailable3d?'visible':'hidden'}}
               onContextMenu={event => event.preventDefault()}>
               <DraftSceneBoundary onFailure={() => { setUnavailable3d(true); setMode('2d'); }}>
                 <EditorPreview sceneRef={scene} exportRootRef={root} floors={plan.floors} activeFloorId={floor.id}
                   activeFp={floor.state} sceneConfig={checkpoint.document.sceneConfig} viewMode="single" showUnderlay={false}
                   inspection={inspection} roof={plan.roof} designed={!!plan.styleProfile} cutoutDrawInProgress={false}
-                  suspended={hidden || mode !== '3d' || unavailable3d}
+                  suspended={hidden || mode === '2d' || unavailable3d}
                   preserveCamera onCameraInteraction={pause} revisionHighlights={highlights} />
               </DraftSceneBoundary>
             </div>
-            <div className="absolute inset-0" hidden={mode !== '2d'} onPointerDown={pause} onWheel={pause}>{twoD}</div>
+            <div className="absolute inset-y-0 left-0 border-r border-black/10" style={{width:mode==='split'?'50%':'100%'}} hidden={mode === '3d'} onPointerDown={pause} onWheel={pause}>{twoD}</div>
           </div>}
       </section>
     </div>

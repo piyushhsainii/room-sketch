@@ -1,0 +1,7 @@
+.control{display:inline-flex;align-items:center;max-width:calc(100vw - 24px);padding:3px;border:1px solid #d4d4d4;border-radius:12px;background:#fff;box-shadow:0 1px 3px #0000000a}
+.active,.option{display:inline-flex;height:34px;flex-shrink:0;align-items:center;justify-content:center;gap:6px;border:0;border-radius:8px;padding:0 11px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.active{color:#fff;background:#262626}.option{color:#404040;background:transparent}.option:hover{background:#f5f5f5}
+.active:focus-visible,.option:focus-visible{outline:2px solid #4338ca;outline-offset:2px}
+.options{display:grid;grid-template-columns:0fr;opacity:0;transition:grid-template-columns 200ms ease,opacity 160ms ease;overflow:hidden}
+.expanded{grid-template-columns:1fr;opacity:1}.clip{min-width:0;overflow:hidden}.row{display:flex;gap:2px;padding-left:3px}
+@media(prefers-reduced-motion:reduce){.options{transition:none}}

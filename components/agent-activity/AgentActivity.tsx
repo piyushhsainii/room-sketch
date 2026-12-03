@@ -1,22 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu';
 import { RunTimelinePanel } from '@/components/live-agent/RunTimelinePanel';
 import { sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import {useEffect,useState} from 'react';
 import {useAgentActivity} from '@/lib/live-agent/client';
 import {liveAgentClientEnabled,phaseLabel,type AgentRun,type RunEvent} from '@/lib/live-agent/types';
 export function AgentActivity(){
- const {runs,loaded,error,connected}=useAgentActivity();
- if(!liveAgentClientEnabled)return null;
- return <section aria-label="AI Activity" className="mx-4 my-4 rounded-xl border border-black/10 bg-white p-4 text-slate-900 sm:mx-9">
-  <h2 className="font-semibold">AI Activity</h2>
-  <p className="text-xs text-slate-600">{error?'Activity is reconnecting':connected?'Live updates':'Checking for updates'}</p>
-  {loaded&&!runs.length&&<p className="mt-2 text-sm">Agent builds will appear here.</p>}
-  <ul className="mt-2 grid gap-2">{runs.slice(0,8).map(run=><li key={run.id} className="flex flex-wrap justify-between gap-2 text-sm">
-   <Link className="underline" href={'/agent/runs/'+run.id}>Watch build · {run.id.slice(0,8)}</Link>
-   <span>{phaseLabel(run.phase)}</span>
-  </li>)}</ul>
- </section>;
+ return <div className="mx-4 mt-5 flex items-center gap-3 sm:mx-9"><ArchitectAgentMenu/><span className="text-xs text-neutral-500">Build steps, decisions & checks</span></div>;
 }
 export function AgentProjectBadge({projectId}:{projectId:string}){
  const {runs}=useAgentActivity();

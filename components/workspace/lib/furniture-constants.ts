@@ -65,6 +65,8 @@ export type PlacedFurniture = {
   rotation: number;
   scale: number;
   materialId?: string;
+  /** Base-color replacement that retains the selected finish's grain/roughness maps. */
+  materialTint?: string;
   variant?: FurnitureVariant;
   orientation?: FurnitureOrientation;
   heightOffset?: number;

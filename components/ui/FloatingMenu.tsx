@@ -79,7 +79,7 @@ export function FloatingMenu({
                 <DockButton active={displayOpen} expanded={displayOpen} onClick={() => setDisplayOpen(open => !open)}
                     label="Display" icon={<Grid2X2 size={16} aria-hidden="true" />} />
                 {displayOpen && (
-                    <div role="group" aria-label="Display options" className={cn(menuSurface, "absolute top-full right-0 z-10 mt-2 grid w-56 gap-1")}>
+                    <div role="group" aria-label="Display options" className={cn(menuSurface, "absolute bottom-full right-0 z-10 mb-2 grid max-h-[calc(100dvh-11rem)] w-56 max-w-[calc(100vw-2rem)] gap-1 overflow-y-auto overscroll-contain")}>
                         <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Grid2X2 size={16} aria-hidden="true" />Grid</div>
                         <ToggleRow label="Furniture" checked={showFurniture} onChange={onToggleShowFurniture} icon={<Armchair size={16} aria-hidden="true" />} />
                         <ToggleRow label="Textures" checked={showTextures} onChange={onToggleShowTextures} icon={<Layers size={16} aria-hidden="true" />} />

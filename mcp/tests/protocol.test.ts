@@ -121,6 +121,33 @@ test('workspace guidance and suitability search guide fixture and surface select
   expect(materials.entries.every((entry: { domains: string[]; roughness: number }) => entry.domains.includes('floor') && typeof entry.roughness === 'number')).toBe(true);
 });
 
+test('MCP discovers and previews a grey leather sofa using the published furnishing workflow', async () => {
+  const { ProjectService } = jest.requireMock('../service');
+  const plan = jest.spyOn(ProjectService.prototype, 'plan').mockResolvedValue({ id: 'pro', features: new Set(['fullMaterials']) });
+  try {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  expect(await call('get_capabilities', {})).toMatchObject({ features: { furniture_material_editing: true, furniture_material_tint: true },
+    furniture_finishes: { guidance_topic: 'furniture_finishes', prompt: 'restyle_furniture' } });
+  const schema = await call('get_build_schema', { operations: 'place_furniture,move_furniture' });
+  for (const operation of schema.schemas) {
+    expect(operation.fields.material_id).toBeDefined();
+    expect(operation.fields.material_tint).toBeDefined();
+  }
+  const guidance = await call('get_design_guidance', { topic: 'furniture_finishes' });
+  expect(guidance.furniture_finishes.join(' ')).toContain('material_tint');
+  const prompt = await rpc('prompts/get', { name: 'restyle_furniture', arguments: { brief: 'Bigger grey leather sofas' } });
+  expect(prompt.body.result.messages[0].content.text).toContain('Bigger grey leather sofas');
+  const preview = await call('preview_workspace_build', { name: 'Grey leather furnishing preview',
+    request_id: '00000000-0000-4000-8000-000000001917', preview_view: 'none', build_json: JSON.stringify({ batches: [[
+      { op: 'add_room', floor_id: 'ground', ref: 'lounge', label: 'Lounge', x: 0, z: 0, width: 8, depth: 6 },
+      { op: 'place_furniture', floor_id: 'ground', ref: 'sofa', asset_id: 'sofa', x: 4, z: 3,
+        width: 3.6, depth: 1.15, material_id: 'leather-012', material_tint: '#8C8F93' },
+    ]], requested_requirements: [{ item: 'leather-012', kind: 'catalog' }] }) });
+  expect(preview.error).toBeUndefined();
+  expect(preview.requirements).toEqual(expect.arrayContaining([expect.objectContaining({ item: 'leather-012', status: 'placed' })]));
+  } finally { plan.mockRestore(); }
+});
+
 test('catalog tools expose alias reasons, cursor paging and account-plan filtering', async () => {
   const lookup = value(await rpc('tools/call', { name: 'search_catalog', arguments: { query: 'gaming system' } }, 'test-read'));
   expect(lookup.entries).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'gaming_console', match_reason: 'alias' })]));

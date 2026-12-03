@@ -107,6 +107,12 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 
 The `roomsketch://guide` resource includes the design guidance and edit workflow. Start any brief with `design_workspace`. Existing clients can continue to use `design_house`.
 
+### Furniture textures and colors
+
+Use the `restyle_furniture` prompt or `get_design_guidance` with topic `furniture_finishes` for the furnishing workflow. Search materials with `domain: "furniture"`, then set `material_id` on `place_furniture` or `move_furniture`. For example, `material_id: "leather-012", material_tint: "#8C8F93"` gives supported sofa upholstery a grey base color while retaining its leather normal and roughness maps. The tint replaces the color map rather than multiplying grey by the original brown leather image. Identified metal, wood, glass and light-emitting slots stay distinct.
+
+Both fields persist through revisions and scene exports. Set `material_id: null` to restore the model's authored material, or `material_tint: null` to restore the selected finish's original color. Use `finish_palette` for custom presets and `rug_finish` for rugs; those objects do not support this model-material override. Resize in metres, check the whole seating group and routes, preview, save using the returned token, then verify the saved revision. Schematic previews cannot verify leather grain or sheen.
+
 ### Batch example
 
 Use actual project/floor IDs from the tools. `ref` is a batch-local alias for a newly created entity. Later operations can refer to it. Preview-generated IDs are not durable; use the IDs returned by the successful apply call.

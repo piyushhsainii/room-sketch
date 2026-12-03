@@ -54,7 +54,7 @@ function start(){
  void refresh();void connect().catch(()=>{});
  const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_OUT'){epoch++;sessionOwner=undefined;publish(empty);if(channel)void db.removeChannel(channel);channel=undefined;}
-  if(event==='SIGNED_IN'&&sessionOwner&&session&&sessionOwner!==session.user.id){
+  if(event==='SIGNED_IN'&&session&&sessionOwner!==session.user.id){
    epoch++;sessionOwner=session.user.id;publish(empty);if(channel)void db.removeChannel(channel);channel=undefined;void connect().catch(()=>{});void refresh();
   }
   if(event==='TOKEN_REFRESHED'&&session)void db.realtime.setAuth(session.access_token);

@@ -6,7 +6,7 @@ import { getMaterialsFor } from '../texture/universalMaterials'
 import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 import { SceneTextures } from '../texture/scene-textures'
-import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, FURNITURE_SURFACES } from '../lib/furniture-surface'
+import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -223,10 +223,7 @@ export function FurnitureMesh({
 
     const { textures: overrideTex, status: overrideStatus } =
         useTextureMaterialProps(
-            overrideMat?.textureUrl
-                ? { map: overrideMat.textureUrl, ...(overrideMat.normalMapUrl && { normalMap: overrideMat.normalMapUrl }),
-                    ...(overrideMat.roughnessMapUrl && { roughnessMap: overrideMat.roughnessMapUrl }) }
-                : null,
+            furnitureMaterialUrls(overrideMat, f.materialTint),
             2.4,
             2.4
         );
@@ -239,13 +236,13 @@ export function FurnitureMesh({
     const bodyColor = !f.materialId
         ? defaultBodyColor
         : useOverride
-            ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
+            ? furnitureMaterialColor(overrideMat, !!overrideTex.map, f.materialTint)
             : defaultBodyColor
 
     const cushionColorResolved = !f.materialId
         ? defaultCushionColor
         : useOverride
-            ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
+            ? furnitureMaterialColor(overrideMat, !!overrideTex.map, f.materialTint)
             : defaultCushionColor
 
     const bodyMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: bodySurface } }
@@ -271,7 +268,7 @@ export function FurnitureMesh({
         setHovered(false)
         document.body.style.cursor = 'auto'
     }
-    const materialKey = useOverride ? `override:${f.materialId}:${overrideStatus}` : 'default'
+    const materialKey = useOverride ? `override:${f.materialId}:${f.materialTint}:${overrideStatus}` : 'default'
     const highlightH = f.type === 'wardrobe' ? 1.9 * s
         : f.type === 'led_strip' || f.type === 'painting' || f.type === 'wall_panel_pvc' || f.type === 'mirror' ? 0
             : 1.0 * s
@@ -315,7 +312,7 @@ export function FurnitureMesh({
                 }
             }
         })
-    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
+    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.materialTint, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
 
     return (
         <group

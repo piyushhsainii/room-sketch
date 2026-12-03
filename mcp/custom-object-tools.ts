@@ -80,7 +80,7 @@ export async function resolveApprovedObjectPlacements(projectId: string, princip
   return operations.map(operation => {
     if (operation.op !== 'place_furniture' || !operation.asset_id.startsWith('custom-')) return operation;
     if ([operation.width, operation.height, operation.depth, operation.finish_palette, operation.model_parts,
-      operation.model_label, operation.rug_finish].some(value => value !== undefined)) {
+      operation.model_label, operation.rug_finish, operation.material_id, operation.material_tint].some(value => value !== undefined)) {
       throw new McpToolError('invalid_input', 'Place the approved spec as reviewed. Submit a new proposal to modify its parts, dimensions, or finishes.');
     }
     const spec = specs.get(operation.asset_id.slice(7));

@@ -16,7 +16,7 @@ import { staticFurnitureTemplate } from '../lib/static-furniture-template'
 import { SceneRenderOptimizations } from '../lib/render-policy'
 import { CheapPreviewGlass } from '../PreviewGlassMaterial'
 import { previewGlassParameters } from '../lib/preview-glass'
-import { applyFurnitureGlazing, applyFurnitureSurface, furnitureSurface, furnitureOverrideAllowed } from '../lib/furniture-surface'
+import { applyFurnitureGlazing, applyFurnitureSurface, furnitureSurface, furnitureOverrideAllowed, furnitureMaterialUrls, furnitureMaterialColor } from '../lib/furniture-surface'
 
 const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
@@ -156,25 +156,7 @@ export function GLTFFurnitureMesh({
      *
      * Only add a URL when it actually exists.
      */
-    const textureUrls = useMemo(() => {
-        if (!overrideMat?.textureUrl) {
-            return null
-        }
-
-        const urls: Record<string, string> = {
-            map: overrideMat.textureUrl,
-        }
-
-        if (overrideMat.normalMapUrl) {
-            urls.normalMap = overrideMat.normalMapUrl
-        }
-
-        if (overrideMat.roughnessMapUrl) {
-            urls.roughnessMap = overrideMat.roughnessMapUrl
-        }
-
-        return urls
-    }, [overrideMat])
+    const textureUrls = useMemo(() => furnitureMaterialUrls(overrideMat, f.materialTint), [overrideMat, f.materialTint])
 
     // -------------------------------------------------------------------------
     // TEXTURE SCALE
@@ -306,7 +288,7 @@ export function GLTFFurnitureMesh({
 
                 const matName = srcMaterial.name
 
-                const eligible = furnitureOverrideAllowed(matName, def.materialSlots)
+                const eligible = furnitureOverrideAllowed(matName, def.materialSlots, overrideMat?.category)
 
                 /*
                  * Material slots that aren't intended for furniture
@@ -332,7 +314,7 @@ export function GLTFFurnitureMesh({
                         mat.metalnessMap = null
                         mat.aoMap = null
                         mat.vertexColors = false
-                        mat.color.set(textures.map ? '#FFFFFF' : overrideMat.swatch)
+                        mat.color.set(furnitureMaterialColor(overrideMat, !!textures.map, f.materialTint))
                         mat.roughness = textures.roughnessMap ? 1 : overrideMat.roughness ?? .7
                         mat.metalness = overrideMat.metalness ?? 0
                         for (const texture of Object.values(textures)) {
@@ -393,6 +375,7 @@ export function GLTFFurnitureMesh({
         cloned,
         overrideMat,
         f.finishPalette,
+        f.materialTint,
         f.type,
         def,
         opacity,

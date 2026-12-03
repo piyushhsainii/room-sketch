@@ -11,7 +11,6 @@ import { computeTopDownView, getFloorContentBounds } from "@/lib/helpers"
 import * as THREE from "three"
 import { sunIntensity, sunLightColor, sunPosition, sunVectorFromAngles } from "./lib/sunPosition"
 import type { SceneQuality } from './hooks/useSceneQuality'
-import { roomRgbEnabled, stripLightingBudget } from './lib/rgb-lighting'
 import type { RoofConfig } from './lib/floor-data'
 import type { InspectionMode } from './mesh/inspection-wall'
 import { BuildingRoof } from './mesh/building-shell'
@@ -382,9 +381,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         [floorsToRender, activeFloorId, activeFp, quality, realLightIds, optimize])
     const shadowRevision = useMemo(() => ({ previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds }),
         [previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds])
-    const stripRealLightIds = useMemo(() => roomRgbEnabled()
-        ? stripLightingBudget(floorsToRender.map(floor => floor.id === activeFloorId ? activeFp : floor.state), quality)
-        : undefined, [floorsToRender, activeFloorId, activeFp, quality])
+    const stripRealLightIds = realLightIds
     const shadowMapSize = quality === 'high' ? 2048 : 1024
     const shadowExtent = Math.max(sunSpan * 1.15, 4)
     useEffect(() => {

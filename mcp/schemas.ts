@@ -41,6 +41,10 @@ export const indoorAnchorSchema = z.union([
 ]);
 const modelFields = { model_parts: modelPartsSchema.optional().describe('Shape assembly for custom_model only.'), model_label: label.optional() };
 const rugFields = { rug_finish: z.enum(Object.keys(RUG_FINISHES) as RugFinish[]).optional() };
+const furnitureMaterialFields = {
+  material_id: id.nullable().optional().describe('Furniture-domain catalog finish for built-in model furniture. Null restores its authored material. Use rug_finish for rugs.'),
+  material_tint: color.nullable().optional().describe('Replace the finish base color while keeping its normal and roughness texture maps, for example grey leather. Requires a material_id on the object. Null restores the material color.'),
+};
 export const furnitureModelSchema = z.object({ asset_id: z.enum(Object.keys(CUSTOM_ASSETS) as CustomAssetId[]),
   width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(),
   model_parts: modelFields.model_parts }).strict();
@@ -94,14 +98,14 @@ const operations = [
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
     x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),
-    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields }).strict(),
+    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
     delta_x: coordinate.optional(), delta_z: coordinate.optional(),
     expected_position: z.object({ x: coordinate, z: coordinate }).strict().optional(),
     if_unmoved: z.boolean().optional().describe('Require expected_position to match before editing.'),
     expected_hash: entityHash,
     rotation: rotation.optional(), height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
-    height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields }).strict().refine(
+    height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict().refine(
     input => (input.x === undefined && input.z === undefined || input.delta_x === undefined && input.delta_z === undefined) &&
       (!input.if_unmoved || input.expected_position !== undefined),
     'Use absolute or relative coordinates. if_unmoved requires expected_position.'),

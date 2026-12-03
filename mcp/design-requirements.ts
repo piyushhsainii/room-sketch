@@ -80,7 +80,10 @@ function inspectUnscopedRequirements(document: DesignDocument, text?: string, re
     evidence.set(key, found);
   };
   if (enhanced) {
-    furniture.forEach(piece => record('furniture', piece.type, piece.id));
+    furniture.forEach(piece => {
+      record('furniture', piece.type, piece.id);
+      record('materials', piece.materialId, piece.id);
+    });
     lights.filter(light => light.intensity > 0 && light.mode !== 'music_reactive').forEach(light => record('lights', light.type, light.id));
     floors.forEach(({ state }) => {
       state.openings.forEach(opening => record('openings', opening.variant, opening.id));

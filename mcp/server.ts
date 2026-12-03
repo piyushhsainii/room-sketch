@@ -85,12 +85,14 @@ export function createServer(principal: McpPrincipal, origin: string) {
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true, roofs: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
         editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
-        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
+        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), furniture_material_editing: true, furniture_material_tint: true, stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       stairs: { types: stairTypes, railing_styles: railingStyles, railing_sides: ['left', 'right', 'both', 'none'], tread_modes: ['closed', 'floating'], per_flight_railing: true, operations: ['add_stair', 'update_stair'], catalog_kinds: ['stairs', 'stair_railings'] },
       roofs: { types: ['none', 'flat', 'gable', 'hip', 'shed'], pitch_unit: 'degrees', ridge_axes: ['x', 'z'], max_sections: 32,
         per_floor_visibility: true, visibility_field: 'floorVisibility', operation: 'set_roof' },
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
+      furniture_finishes: { operations: ['place_furniture', 'move_furniture'], material_domain: 'furniture',
+        fields: ['material_id', 'material_tint', 'finish_palette'], guidance_topic: 'furniture_finishes', prompt: 'restyle_furniture' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Stair and railing details render in the editor WebGL view. Schematic previews simplify non-straight stairs; elevator meshes do not use railings. Spiral stairs use one outer railing; side none hides it.',
@@ -543,5 +545,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
     server.registerPrompt(name, { description: 'Start a RoomSketch design brief.', argsSchema: { brief: z.string().min(1).max(4000) } },
       async ({ brief }) => ({ messages: [{ role: 'user', content: { type: 'text', text: `Design this in RoomSketch: ${brief}\n${WORKSPACE_BRIEF}` } }] }));
   }
+  server.registerPrompt('restyle_furniture', { description: 'Resize and restyle existing furniture with supported textures and colors.',
+    argsSchema: { brief: z.string().min(1).max(4000) } }, async ({ brief }) => ({ messages: [{ role: 'user',
+      content: { type: 'text', text: `Restyle furniture in RoomSketch: ${brief}\nRead get_capabilities, get_project, get_build_schema and get_design_guidance with topic furniture_finishes.\n${DESIGN_GUIDANCE.furniture_finishes.join('\n')}` } }] }));
   return server;
 }

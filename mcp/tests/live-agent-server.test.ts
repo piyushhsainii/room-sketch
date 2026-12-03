@@ -43,3 +43,28 @@ test('restricted credentials never create account-wide runs',async()=>{
  storage();expect(await beginBuildRun({...principal,projectIds:['project']},{requestId:'request',identityHash:'identity'})).toBeUndefined();
  expect(adminClient).not.toHaveBeenCalled();
 });
+
+test('returned storage errors are diagnosed without exposing database messages or failing the build',async()=>{
+ const warn=jest.spyOn(console,'warn').mockImplementation(()=>{});
+ try {
+  const {query}=storage();
+  query.then.mockImplementation(resolve=>Promise.resolve({error:{code:'42P01',message:'secret=private project payload'}}).then(resolve));
+  expect(await beginBuildRun(principal,{requestId:'request',identityHash:'identity'})).toBeUndefined();
+  expect(JSON.parse(warn.mock.calls[0][0])).toEqual({event:'live_agent_delivery_failed',stage:'run_insert',code:'42P01'});
+  query.then.mockImplementation(resolve=>Promise.resolve({error:null}).then(resolve));
+  const run=await beginBuildRun(principal,{requestId:'request',identityHash:'identity'});
+  query.then.mockImplementation(resolve=>Promise.resolve({error:{code:'PGRST202',message:'secret=private'}}).then(resolve));
+  await expect(run!.emit('building')).resolves.toBeUndefined();
+  await expect(run!.bindSave('private-hash')).resolves.toBeUndefined();
+  expect(warn.mock.calls.map(([line])=>JSON.parse(line).stage)).toEqual(['run_insert','event_write','save_binding']);
+  expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret|private/);
+ } finally {warn.mockRestore();}
+});
+
+test('existing-project runs are bound before the first activity event',async()=>{
+ const {query,rpc}=storage();
+ const run=await beginBuildRun(principal,{requestId:'request',identityHash:'identity',projectId:'project',baseRevision:'revision'});
+ expect(run?.id).toBe('run');
+ expect(query.upsert).toHaveBeenCalledWith(expect.objectContaining({project_id:'project',base_revision:'revision'}),expect.anything());
+ expect(rpc).toHaveBeenCalledWith('agent_run_event',expect.objectContaining({p_phase:'preparing'}));
+});

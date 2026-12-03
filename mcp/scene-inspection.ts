@@ -22,7 +22,7 @@ type Side = EditorOpening['wall'];
 type Edge = { a: Point; b: Point };
 type Zone = { id: string; name: string; polygon: Point[]; rect?: EditorRoom; floorMaterial?: string; wallMaterial?: string;
   wallOverrides?: Record<string, { material?: string }> };
-type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; anchor?: string };
+type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; materialTint?: string; anchor?: string };
 export type Issue = { rule: Rule; severity: 'warning' | 'error'; floor_id: string; entity_ids: string[]; fix_hint: string };
 const SIDES = ['north', 'east', 'south', 'west'] as const;
 const EPSILON = .02;
@@ -83,7 +83,7 @@ export function furniture(fp: FloorPlanState): Item[] {
     const bottom = item.heightOffset ?? 0;
     const height = isCustomAsset(item.type) ? customFurnitureSize(item, item.type)[1] : furnitureHeight(item);
     return { id: item.id, type: item.type, box: furnitureToRect(item.x, item.z, item.rotation, getFurnitureFootprintFor(item)),
-      bottom, top: bottom + height, material: item.materialId, anchor: raw.indoorAnchor?.targetId };
+      bottom, top: bottom + height, material: item.materialId, materialTint: item.materialTint, anchor: raw.indoorAnchor?.targetId };
   });
 }
 
@@ -159,7 +159,7 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
   if (selected.has('furniture')) for (const item of furniture(fp)) {
     all.push({ field: 'furniture', id: item.id, type: item.type, ...center(item.box), y: item.bottom, width: item.box.hw * 2,
       depth: item.box.hd * 2, height: item.top - item.bottom, rotation: round(item.box.rotation * 180 / Math.PI),
-      material_id: item.material, anchor_id: item.anchor });
+      material_id: item.material, material_tint: item.materialTint, anchor_id: item.anchor });
   }
   if (selected.has('lights')) for (const light of fp.lights) {
     const transform = light.type === 'string_lights' ? undefined : resolveLightTransform(light, fp);

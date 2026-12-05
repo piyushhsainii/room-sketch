@@ -43,7 +43,6 @@ import { DragKindEntry, DragOrigin, pastThreshold, runActiveDrag } from '@/lib/d
 import { FloatingMenu } from '../ui/FloatingMenu'
 import { CameraViewPickerV2 } from '../ui/CameraViewPicker'
 import { deriveFlatPlan2D } from './lib/export/flatten2d'
-import { SunScenePanel } from '../ui/SunCompassPanel'
 import { WeatherControl } from '../ui/WeatherControl'
 import { PlacedStairs, StairsType } from './lib/stairs-constants'
 import { checkPlacementValidity, findNearestWallPoint } from './lib/lights-drag-utils'
@@ -343,7 +342,7 @@ export default function FloorPlanEditor({
     const [isFullscreen, setIsFullscreen] = useState(false)
     const [sheetOpen, setSheetOpen] = useState(false)
     const [rightPanelOpen, setRightPanelOpen] = useState(true)
-    const [rightTab, setRightTab] = useState<'properties' | 'scene' | 'materials' | 'sun'>('properties')
+    const [rightTab, setRightTab] = useState<'properties' | 'scene' | 'materials'>('properties')
     const [hoverTooltip, setHoverTooltip] = useState<{ text: string; x: number; y: number } | null>(null)
     const [moveArmedForId, setMoveArmedForId] = useState<string | null>(null)  // QuickActionMenu click-to-relocate, unrelated to marquee
 
@@ -4134,7 +4133,7 @@ export default function FloorPlanEditor({
                         if (layersOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeFloorView()
                     }}
                 >
-                    <FloatingDock
+                    <FloatingDock compact
                         activeId={layersOpen ? 'layers' : sheetOpen ? rightTab : null}
                         shortcutsEnabled={!walkMode}
                         items={[
@@ -4193,14 +4192,9 @@ export default function FloorPlanEditor({
                             },
                         ]}
                     />
-                    <WeatherControl time={sceneConfig.sunTimeOfDay??12} heading={sceneConfig.sunCompassHeading??180}
-                        open={sheetOpen&&rightTab==='sun'} shortcutsEnabled={!walkMode}
-                        onToggle={()=>{closeFloorView();if(sheetOpen&&rightTab==='sun')setSheetOpen(false);else{setRightTab('sun');setSheetOpen(true)}}}
-                        onOpenCompass={()=>{closeFloorView();setRightTab('sun');setSheetOpen(true)}}
-                        onClose={()=>setSheetOpen(false)}>
-                        <SunScenePanel sceneConfig={sceneConfig}
-                            onChange={patch=>workspaceTransition.run('Updating weather and time…',()=>setSceneConfig(prev=>({...prev,...patch})))} theme={THEME}/>
-                    </WeatherControl>
+                    <WeatherControl config={sceneConfig} shortcutsEnabled={!walkMode}
+                        onInteract={()=>{closeFloorView();setSheetOpen(false)}}
+                        onChange={patch=>workspaceTransition.run('Updating sunlight and weather…',()=>setSceneConfig(prev=>({...prev,...patch})))}/>
                     {layersOpen && (
                         <ViewModeControl
                             id={floorViewId}

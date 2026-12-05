@@ -1,3 +1,5 @@
+import {WeatherEffects} from './WeatherEffects'
+import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-weather'
 import {SceneBatch,useScenePreparing} from './ScenePreparation'
 import { stairCutoutFootprint } from './lib/stairs-constants'
 import { forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef } from "react"
@@ -10,7 +12,7 @@ import { CameraView } from "./lib/camera"
 import { useThree } from "@react-three/fiber"
 import { computeTopDownView, getFloorContentBounds } from "@/lib/helpers"
 import * as THREE from "three"
-import { sunIntensity, sunLightColor, sunPosition, sunVectorFromAngles } from "./lib/sunPosition"
+import { sunIntensity, sunPosition, sunVectorFromAngles } from "./lib/sunPosition"
 import type { SceneQuality } from './hooks/useSceneQuality'
 import type { RoofConfig } from './lib/floor-data'
 import type { InspectionMode } from './mesh/inspection-wall'
@@ -118,6 +120,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const cfg = sceneConfig ?? DEFAULT_SCENE_CONFIG
     const optimize = useContext(SceneRenderOptimizations)
     const controlsRef = useRef<any>(null)
+    const sunTarget=useMemo(()=>new THREE.Object3D(),[])
     const stageRef = useRef<THREE.Mesh>(null)
     const geometryRef = useRef<THREE.Group>(null)
     const activeFloorRef = useRef<THREE.Group>(null)
@@ -371,7 +374,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
 
     const { azimuth, elevation } = sunPosition(sunTimeOfDay, sunCompassHeading)
     const sunVec = sunVectorFromAngles(azimuth, elevation, sunSpan * 2.5)
-    const sunColor = sunEnabled ? sunLightColor(sunTimeOfDay) : '#FFF5E8'
+    const sunColor = sceneSunlightColor(cfg,sunTimeOfDay,sunEnabled)
     const sunIntensityVal = sunEnabled ? sunIntensity(sunTimeOfDay) * 2.2 : 1.5
 
     const sunAzRad = (azimuth * Math.PI) / 180
@@ -380,6 +383,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const sunDirY = Math.sin(sunElRad)
     const sunDirZ = -Math.cos(sunElRad) * Math.cos(sunAzRad)
     const isNight = sunEnabled && (sunTimeOfDay < 6 || sunTimeOfDay > 19.5)
+    const weather=sceneWeather(cfg.weather)
+    const atmosphere=weatherAppearance(weather,isNight)
 
     const lowestGroupY = floorsToRender.length > 0
         ? Math.min(...floorsToRender.map(floorY), ...incomingStairs.map(connection => connection.source.elevation - activeElevation))
@@ -414,7 +419,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         <CheapPreviewGlass.Provider value={optimize && (floorsToRender.length > 1 || quality !== 'high')}>
         <SceneTextures.Provider value={showTextures}>
             {optimize && <SceneShadowCache revision={shadowRevision} lightingRevision={cfg} transforming={shadowTransforming} />}
-            <color attach="background" args={[SCENE_BG]} />
+            <color attach="background" args={[weather==='fair'?SCENE_BG:atmosphere.sky]} />
 
             {/* Visible staging platform — a circular disc the model sits on,
                 sized to the active floor(s)' content bounds with margin.
@@ -433,10 +438,15 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     : <meshStandardMaterial color={STAGE_COLOR} roughness={0.95} />}
             </mesh>
 
-            {cfg.fogEnabled && <fog attach="fog" args={[FOG_COLOR, overview.fogNear, overview.fogFar]} />}
+            {(cfg.fogEnabled||weather!=='fair') && <fog attach="fog" args={[weather==='fair'?FOG_COLOR:atmosphere.sky, overview.fogNear*(1-atmosphere.fog), overview.fogFar*(1-atmosphere.fog*.7)]} />}
+            <WeatherEffects weather={weather} quality={quality}
+                radius={visibleBounds.isEmpty()?8:Math.max(stageRadius,Math.hypot(visibleBounds.max.x-visibleBounds.min.x,visibleBounds.max.z-visibleBounds.min.z)/2+2)}
+                height={Math.max(12,sunSpan*.5)}
+                width={visibleBounds.isEmpty()?6:visibleBounds.max.x-visibleBounds.min.x} depth={visibleBounds.isEmpty()?6:visibleBounds.max.z-visibleBounds.min.z}
+                position={visibleBounds.isEmpty()?[0,groundPlaneY,0]:[(visibleBounds.min.x+visibleBounds.max.x)/2,groundPlaneY,(visibleBounds.min.z+visibleBounds.max.z)/2]}/>
 
             <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
-                frames={1} background={false} environmentIntensity={isNight ? .19 : .45}>
+                frames={1} background={false} environmentIntensity={(isNight ? .19 : .45)*atmosphere.environment}>
                 <Lightformer form="rect" color={sunEnabled && isNight ? '#93B1E5' : '#EDF4FF'}
                     intensity={1.5} position={[0, 7, 1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
                 <Lightformer form="rect" color="#FFE7CC" intensity={.78} position={[-7, 2, -3]} scale={[4, 5, 1]} target={[0, 0, 0]} />
@@ -444,11 +454,12 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             </Environment>
             <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, isNight ? .18 : .45)} />
 
+            <primitive object={sunTarget} position={sunEnabled?[sunCx,0,sunCz]:[0,0,0]}/>
             <directionalLight
+                target={sunTarget}
                 color={sunColor}
-                intensity={sunIntensityVal}
+                intensity={sunIntensityVal*atmosphere.sun}
                 position={sunEnabled ? [sunCx + sunVec.x, Math.max(sunVec.y, 1), sunCz + sunVec.z] : [10, 15, 10]}
-                target-position={[sunCx, 0, sunCz]}
                 castShadow={quality !== 'performance'}
                 shadow-mapSize={[shadowMapSize, shadowMapSize]}
                 shadow-camera-left={-shadowExtent}
@@ -461,7 +472,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 shadow-normalBias={0.02}
                 shadow-radius={2.5}
             />
-                <group visible={sunEnabled}><Sky
+                <group visible={sunEnabled&&weather==='fair'}><Sky
                     distance={450000}
                     sunPosition={[sunDirX, Math.max(sunDirY, -0.05), sunDirZ]}
                     turbidity={8}

@@ -58,8 +58,8 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
         [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality])
     // Adding/removing a floor changes the shared light shader topology. Existing
     // batches need warming too, before the next full draw (not just new meshes).
-    const shaderRevision=useMemo(()=>[floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures],
-        [floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures])
+    const shaderRevision=useMemo(()=>[floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather],
+        [floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather])
     const cameraOptions = useMemo(() => ({
         position: [height * 3, height * 4, height * 4] as [number, number, number],
         fov: 45, near: 0.1, far: 500,
@@ -67,7 +67,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     const canTrace = !suspended && !preparation.busy && rendered && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
-        <div className="relative size-full" aria-busy={preparation.busy||loadingAssets} data-scene-batches={preparation.completed} data-scene-pending={preparation.pending} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded}>
+        <div className="relative size-full" aria-busy={preparation.busy||loadingAssets} data-scene-batches={preparation.completed} data-scene-pending={preparation.pending} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
             <ResilientCanvas
                 onContextLoss={onContextLoss}
                 // ANGLE's info-log query can synchronize the GPU for seconds even

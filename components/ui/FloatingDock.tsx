@@ -13,8 +13,8 @@ type DockItem = {
     buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function FloatingDock({ items, activeId, shortcutsEnabled = true }: {
-    items: DockItem[]; activeId?: string | null; shortcutsEnabled?: boolean;
+export function FloatingDock({ items, activeId, shortcutsEnabled = true, compact=false }: {
+    items: DockItem[]; activeId?: string | null; shortcutsEnabled?: boolean; compact?:boolean;
 }) {
     const tooltipId = useId();
     const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -54,7 +54,8 @@ export function FloatingDock({ items, activeId, shortcutsEnabled = true }: {
                         aria-controls={item.controls}
                         onClick={item.onClick}
                         className={cn(
-                            "group relative inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2.5 xl:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900",
+                            "group relative inline-flex h-11 items-center justify-center gap-2 rounded-xl xl:px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900",
+                            compact ? "min-w-9 px-2 sm:min-w-11 sm:px-2.5" : "min-w-11 px-2.5",
                             active ? "bg-neutral-900 text-white" : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950",
                         )}
                     >

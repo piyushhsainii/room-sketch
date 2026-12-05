@@ -238,7 +238,7 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
             />
             {saveError && <p role="alert" className="fixed bottom-16 left-4 z-[110] max-w-md rounded-lg bg-white p-3 text-sm text-red-700 shadow">{saveError}</p>}
             {storageStatus && (
-                <p role="status" className="pointer-events-none fixed right-3 bottom-3 z-[110] max-w-32 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-700 sm:max-w-none">
+                <p role="status" className="pointer-events-none fixed right-3 bottom-36 sm:bottom-3 z-[110] max-w-32 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-700 sm:max-w-none">
                     {storageStatus === "saved" ? "Draft saved on this device" : "Local draft storage unavailable"}
                 </p>
             )}

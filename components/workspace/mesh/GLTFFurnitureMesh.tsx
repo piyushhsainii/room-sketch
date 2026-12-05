@@ -1,4 +1,5 @@
 'use client'
+import {acquireSceneMaterial,releaseSceneMaterial} from '../lib/scene-material-cache'
 import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -50,7 +51,7 @@ export function GLTFFurnitureMesh({
 
     const [hovered, setHovered] = useState(false)
 
-    const { gl } = useThree()
+    const gl = useThree(state=>state.gl)
 
     // -------------------------------------------------------------------------
     // LOAD GLB
@@ -83,7 +84,7 @@ export function GLTFFurnitureMesh({
     }, [cloned])
 
     useEffect(() => {
-        if (process.env.NODE_ENV !== 'development') return
+        if (process.env.NEXT_PUBLIC_DEBUG_GLTF !== '1') return
         console.log('[REAL SIZE]', def.url, {
             x: measuredSize[0],
             y: measuredSize[1],
@@ -194,7 +195,7 @@ export function GLTFFurnitureMesh({
     // -------------------------------------------------------------------------
 
     useEffect(() => {
-        if (process.env.NODE_ENV !== 'development') return
+        if (process.env.NEXT_PUBLIC_DEBUG_GLTF !== '1') return
         const found: string[] = []
 
         cloned.traverse((obj) => {
@@ -246,6 +247,9 @@ export function GLTFFurnitureMesh({
 
     useEffect(() => {
         const restored: { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; materials: THREE.Material[] }[] = []
+        const signature=JSON.stringify([f.finishPalette,f.materialTint,f.type,def.materialSlots,overrideMat,
+            opacity,itemTransparent,showTextures,cheapGlass,textureScale,
+            Object.entries(textures).map(([name,texture])=>[name,texture?.uuid])])
         cloned.traverse((obj) => {
             const mesh = obj as THREE.Mesh
 
@@ -264,7 +268,7 @@ export function GLTFFurnitureMesh({
                 ? mesh.material
                 : [mesh.material]
 
-            const newMaterials = sourceMaterials.map((srcMaterial) => {
+            const newMaterials = sourceMaterials.map((srcMaterial) => acquireSceneMaterial(gl,srcMaterial,signature,() => {
                 /*
                  * We expect GLB furniture materials to normally be
                  * MeshStandardMaterial / MeshPhysicalMaterial.
@@ -346,7 +350,7 @@ export function GLTFFurnitureMesh({
                 }
 
                 return mat
-            })
+            }))
 
             /*
              * Preserve the original GLB's multi-material structure.
@@ -361,7 +365,7 @@ export function GLTFFurnitureMesh({
         return () => {
             for (const { mesh, original, materials } of restored) {
                 mesh.material = original
-                materials.forEach(material => material.dispose())
+                materials.forEach(releaseSceneMaterial)
             }
         }
         /*
@@ -436,7 +440,7 @@ export function GLTFFurnitureMesh({
     // -------------------------------------------------------------------------
     const clickHandlers = useClickVsDrag(handleClick)
 
-    if (process.env.NODE_ENV === 'development') console.log('[GLTFFurnitureMesh]', {
+    if (process.env.NEXT_PUBLIC_DEBUG_GLTF === '1') console.log('[GLTFFurnitureMesh]', {
         type: f.type,
         materialId: f.materialId,
         material: overrideMat,

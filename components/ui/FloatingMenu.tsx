@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Armchair, Check, Eye, Grid2X2, Layers, MousePointer2, Notebook, Tag, PersonStanding } from "lucide-react";
+import { Armchair, Check, Eye, Grid2X2, Layers, MousePointer2, Tag, PersonStanding, ChevronDown, Gauge, Monitor, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { editorMenuTheme, menuButton, menuRow, menuSelected, menuSurface } from "./editor-menu-theme";
 import { QualityControl } from '../workspace/QualityControl';
@@ -29,12 +29,25 @@ function ToggleRow({ icon, label, checked, onChange }: {
     );
 }
 
+function DisplaySection({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}) {
+    return <details className="group border-b border-neutral-100 last:border-0">
+        <summary className={cn(menuRow,"flex cursor-pointer list-none items-center gap-2 font-medium text-neutral-800 hover:bg-neutral-50 [&::-webkit-details-marker]:hidden")}>
+            {icon}<span className="flex-1">{title}</span><ChevronDown size={14} aria-hidden="true" className="text-neutral-400 transition-transform group-open:rotate-180"/>
+        </summary>
+        <div className="pb-2 pt-1">{children}</div>
+    </details>;
+}
+
 export function FloatingMenu({
+    photorealistic, photorealisticUnavailable, onTogglePhotorealistic,
     walkMode, onToggleWalkMode, interactiveMode, onToggleInteractive,
     showFurniture, onToggleShowFurniture, showLabels, onToggleShowLabels,
     showTextures, onToggleShowTextures,
     previewOpen, onTogglePreview, cameraViewPickerSlot, practicalToolsSlot, onOpenProjectTools,
 }: {
+    photorealistic?: boolean;
+    photorealisticUnavailable?: boolean;
+    onTogglePhotorealistic?: () => void;
     walkMode: boolean;
     onToggleWalkMode: () => void;
     interactiveMode: boolean;
@@ -79,14 +92,30 @@ export function FloatingMenu({
                 <DockButton active={displayOpen} expanded={displayOpen} onClick={() => setDisplayOpen(open => !open)}
                     label="Display" icon={<Grid2X2 size={16} aria-hidden="true" />} />
                 {displayOpen && (
-                    <div role="group" aria-label="Display options" className={cn(menuSurface, "absolute bottom-full right-0 z-10 mb-2 grid max-h-[calc(100dvh-11rem)] w-56 max-w-[calc(100vw-2rem)] gap-1 overflow-y-auto overscroll-contain")}>
-                        <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Grid2X2 size={16} aria-hidden="true" />Grid</div>
-                        <ToggleRow label="Furniture" checked={showFurniture} onChange={onToggleShowFurniture} icon={<Armchair size={16} aria-hidden="true" />} />
-                        <ToggleRow label="Textures" checked={showTextures} onChange={onToggleShowTextures} icon={<Layers size={16} aria-hidden="true" />} />
-                        <ToggleRow label="Labels" checked={showLabels} onChange={onToggleShowLabels} icon={<Tag size={16} aria-hidden="true" />} />
-                        <div className={cn(menuRow, "flex items-center gap-2 text-neutral-500")}><Notebook size={16} aria-hidden="true" />Floor plan annotations</div>
-                        {practicalToolsSlot}
-                        <QualityControl />
+                    <div role="group" aria-label="Display options" className={cn(menuSurface, "absolute bottom-full right-0 z-10 mb-2 grid max-h-[calc(100dvh-11rem)] w-64 max-w-[calc(100vw-2rem)] gap-1 overflow-y-auto overscroll-contain")}>
+                        <DisplaySection title="Grid" icon={<Grid2X2 size={16} aria-hidden="true"/>}>
+                            <ToggleRow label="Furniture" checked={showFurniture} onChange={onToggleShowFurniture} icon={<Armchair size={16} aria-hidden="true" />} />
+                            <ToggleRow label="Textures" checked={showTextures} onChange={onToggleShowTextures} icon={<Layers size={16} aria-hidden="true" />} />
+                            <ToggleRow label="Labels" checked={showLabels} onChange={onToggleShowLabels} icon={<Tag size={16} aria-hidden="true" />} />
+                            {practicalToolsSlot}
+                        </DisplaySection>
+                        <DisplaySection title="Scene Quality" icon={<Gauge size={16} aria-hidden="true"/>}>
+                            <QualityControl hideLabel />
+                        </DisplaySection>
+                        <DisplaySection title="Display Mode" icon={<Monitor size={16} aria-hidden="true"/>}>
+                            <ToggleRow label="Standard" checked={!photorealistic}
+                                onChange={()=>{if(photorealistic)onTogglePhotorealistic?.()}} icon={<Monitor size={16} aria-hidden="true"/>}/>
+                            {onTogglePhotorealistic && process.env.NEXT_PUBLIC_PHOTOREALISTIC !== '0' && <>
+                                <button type="button" aria-pressed={!!photorealistic} disabled={!photorealistic&&photorealisticUnavailable}
+                                    onClick={()=>{if(!photorealistic)onTogglePhotorealistic()}}
+                                    className={cn(menuRow,"flex w-full items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-40",photorealistic?menuSelected:"text-neutral-700 hover:bg-neutral-50")}>
+                                    <Sparkles size={16} aria-hidden="true"/><span className="flex-1">Photorealistic</span>{photorealistic&&<Check size={16} aria-hidden="true"/>}
+                                </button>
+                                <p className="px-3 pt-1 text-xs leading-relaxed text-neutral-500">{photorealisticUnavailable
+                                    ? "Available in Solid preview when 3D editing is off."
+                                    : "Refines the lighting and reflections while you pause."}</p>
+                            </>}
+                        </DisplaySection>
                         {onOpenProjectTools && <button type="button" className={cn(menuRow, "text-left text-neutral-700 hover:bg-neutral-100")}
                             onClick={() => { setDisplayOpen(false); onOpenProjectTools() }}>Project tools</button>}
                     </div>

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {createPortal} from 'react-dom';
 import {useEffect,useId,useRef,useState} from 'react';
 import {ArrowUpRight, Check, CircleAlert, Loader2, Sparkles, X} from 'lucide-react';
 import {useAgentActivity} from '@/lib/live-agent/client';
@@ -12,6 +13,7 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
  const {runs,connected,error}=useAgentActivity();
  const [open,setOpen]=useState(false);
  const [selection,setSelection]=useState('');
+ const [anchor,setAnchor]=useState({left:12,top:80});
  const trigger=useRef<HTMLButtonElement>(null);
  const heading=useRef<HTMLHeadingElement>(null);
  const id=useId();
@@ -19,9 +21,20 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
  const selected=scoped.find(run=>run.id===selection)??scoped[0];
  const active=scoped.some(run=>!['saved','inactive','needs_attention','conflict','preview_ready'].includes(run.phase));
  useEffect(()=>{if(open)heading.current?.focus();},[open]);
+ function positionPanel(){
+  const rect=trigger.current?.getBoundingClientRect();if(!rect)return;
+  const width=Math.min(352,window.innerWidth-24);
+  setAnchor({left:window.innerWidth<900?12:Math.max(12,Math.min(rect.right+8,window.innerWidth-width-12)),top:Math.max(12,Math.min(window.innerWidth<900?rect.bottom+8:rect.top,window.innerHeight-280))});
+ }
+ useEffect(()=>{
+  if(!open||!editor)return;
+  window.addEventListener('resize',positionPanel);
+  return ()=>window.removeEventListener('resize',positionPanel);
+ },[open,editor]);
+ function show(){positionPanel();setOpen(true);}
  function close(){setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());}
  const panel=open&&<aside id={id} role="dialog" aria-modal="false" aria-label="Architect agent activity"
-  className={editor?styles.editorPanel:styles.backdropPanel} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}>
+  style={editor?{position:'fixed',left:anchor.left,top:anchor.top}:undefined} className={editor?styles.editorPanel:styles.backdropPanel} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}>
   <div className={styles.panel}>
    <header className={styles.heading}><h2 ref={heading} tabIndex={-1} className={styles.title}><Sparkles size={16} aria-hidden="true"/>Architect</h2>
     <button type="button" className={styles.close} aria-label="Close Architect" onClick={close}><X size={16}/></button></header>
@@ -36,10 +49,10 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
     <Link href={selected?'/agent/runs/'+selected.id:'/mcp'}>{selected?'Watch this build':'Agent connections'}<ArrowUpRight size={13}/></Link></footer>
   </div>
  </aside>;
- return <div className={editor?`${styles.dock} ${open?styles.dockOpen:styles.dockClosed}`:undefined}>
-  <button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():setOpen(true)}>
+ return <div style={editor?{position:'absolute',left:12,top:12,width:40,height:40,zIndex:45,border:0,background:'transparent'}:undefined} className={editor?styles.dock:undefined}>
+  <button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():show()}>
    <Sparkles size={16} aria-hidden="true"/>{!editor&&<>Architect{active&&<span className={styles.dot} aria-label="Build in progress"/>}</>}
-  </button>{panel}
+  </button>{editor&&panel?createPortal(panel,document.body):panel}
  </div>;
 }
 function ArchitectSession({run,connected}:{run:AgentRun;connected:boolean}){

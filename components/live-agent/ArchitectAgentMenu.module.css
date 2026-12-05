@@ -1,7 +1,7 @@
 /* The launcher and panel are overlays; neither consumes canvas width. */
 .dock{position:absolute;inset:12px auto auto 12px;z-index:45;width:40px;height:40px}
-.dockClosed,.dockOpen{width:40px}
-.editorPanel{position:absolute;left:48px;top:0;width:min(352px,calc(100vw - 80px));height:min(720px,calc(100dvh - 160px));min-height:260px;overflow:hidden;border:1px solid #30322f;border-radius:16px;box-shadow:0 18px 60px #0005}
+
+.editorPanel{position:fixed;z-index:1100;width:min(352px,calc(100vw - 24px));height:min(720px,calc(100dvh - 160px));min-height:260px;overflow:hidden;border:1px solid #30322f;border-radius:16px;box-shadow:0 18px 60px #0005}
 .launch{display:flex;align-items:center;gap:9px;border:1px solid #d9d9d3;border-radius:10px;padding:9px 12px;background:#fff;color:#262626;font-size:13px;font-weight:600;cursor:pointer}.launch:hover{background:#f5f5f1}.launch:focus-visible,.panel button:focus-visible,.panel a:focus-visible{outline:2px solid #a5b4fc;outline-offset:3px}
 .dock>.launch{width:40px;height:40px;margin:0;padding:9px;justify-content:center}
 .backdropPanel{position:fixed;left:236px;top:76px;bottom:24px;width:352px;z-index:120;border:1px solid #30322f;border-radius:18px;box-shadow:0 20px 80px #0004;overflow:hidden}

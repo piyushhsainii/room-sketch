@@ -6,6 +6,12 @@ import { SceneTextures } from './scene-textures'
 const loader = new THREE.TextureLoader()
 const cache = new Map<string, THREE.Texture | null>()
 const listeners = new Map<string, Set<() => void>>()
+const waiting:(()=>void)[]=[]
+let activeLoads=0
+export const TEXTURE_LOAD_CONCURRENCY=4
+function startTextureLoad(load:()=>void){waiting.push(load);pumpTextures()}
+function pumpTextures(){while(activeLoads<TEXTURE_LOAD_CONCURRENCY&&waiting.length){activeLoads++;waiting.shift()!()}}
+function finishedTextureLoad(){activeLoads--;pumpTextures()}
 
 function subscribe(url: string, listener: () => void): () => void {
     const pending = listeners.get(url)
@@ -25,11 +31,11 @@ function subscribe(url: string, listener: () => void): () => void {
         listeners.delete(url)
         subscribers.forEach(callback => callback())
     }
-    try {
-        loader.load(url, finish, undefined, () => finish(null))
-    } catch {
-        finish(null)
-    }
+    startTextureLoad(()=>{
+        const complete=(texture:THREE.Texture|null)=>{finish(texture);finishedTextureLoad()}
+        try {loader.load(url,complete,undefined,()=>complete(null))}
+        catch {complete(null)}
+    })
     return () => subscribers.delete(listener)
 }
 

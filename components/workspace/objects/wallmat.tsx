@@ -24,7 +24,10 @@ interface WallMatProps {
 }
 
 
+const proceduralSources=new Map<WallMaterial,THREE.CanvasTexture>()
 export function createProceduralTexture(mat: WallMaterial): THREE.CanvasTexture | null {
+    const cached=proceduralSources.get(mat)
+    if(cached)return cached.clone()
     if (mat === 'paint' || mat === 'pvc-panel-groove') return null
 
     const canvas = document.createElement('canvas')
@@ -98,7 +101,8 @@ export function createProceduralTexture(mat: WallMaterial): THREE.CanvasTexture 
 
     const tex = new THREE.CanvasTexture(canvas)
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-    return tex
+    proceduralSources.set(mat,tex)
+    return tex.clone()
 }
 
 export function RealTextureWallMat({

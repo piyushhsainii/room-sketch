@@ -44,6 +44,7 @@ import { FloatingMenu } from '../ui/FloatingMenu'
 import { CameraViewPickerV2 } from '../ui/CameraViewPicker'
 import { deriveFlatPlan2D } from './lib/export/flatten2d'
 import { SunScenePanel } from '../ui/SunCompassPanel'
+import { WeatherControl } from '../ui/WeatherControl'
 import { PlacedStairs, StairsType } from './lib/stairs-constants'
 import { checkPlacementValidity, findNearestWallPoint } from './lib/lights-drag-utils'
 import { migrateToMultiFloor, recomputeFloorElevations } from './lib/migrateToMultiFloor'
@@ -359,7 +360,6 @@ export default function FloorPlanEditor({
     // 
     const propertiesRendered = useAnimatedMount(sheetOpen && rightTab === 'properties')
     const sceneRendered = useAnimatedMount(sheetOpen && rightTab === 'scene')
-    const sunRendered = useAnimatedMount(sheetOpen && rightTab === 'sun')
 
 
     const handleArmMove = useCallback(() => {
@@ -485,6 +485,7 @@ export default function FloorPlanEditor({
     const lastCanvasSizeRef = useRef({ w: 0, h: 0 })
     const groupAnchorsRef = useRef<Record<string, HTMLDivElement | null>>({})
     const [furnitureAnchorRect, setFurnitureAnchorRect] = useState<DOMRect | null>(null)
+    const [photorealistic, setPhotorealistic] = useState(false)
     const scene3DRef = useRef<Scene3DHandle>(null)
     const hoverHitTestRafRef = useRef<number | null>(null)
     const pendingHoverPosRef = useRef<{ wx: number; wz: number; clientX: number; clientY: number } | null>(null)
@@ -4027,6 +4028,8 @@ export default function FloorPlanEditor({
                                         suspended={!previewOpen && !walkMode}
                                         preserveCamera
                                         sceneRef={scene3DRef}
+                                        photorealistic={photorealistic}
+                                        onExitPhotorealistic={() => setPhotorealistic(false)}
                                         exportRootRef={exportRootRef}
                                         floors={floors}
                                         activeFloorId={activeFloorId}
@@ -4086,6 +4089,9 @@ export default function FloorPlanEditor({
                 {!walkMode && portalReady && createPortal(
                     <div style={{ position: 'fixed', bottom: 80, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
+                            photorealistic={photorealistic}
+                            photorealisticUnavailable={!previewOpen || inspection !== 'solid' || interactiveMode || cutoutArmed}
+                            onTogglePhotorealistic={() => setPhotorealistic(value => !value)}
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
                             walkMode={walkMode}
                             onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}
@@ -4102,7 +4108,7 @@ export default function FloorPlanEditor({
                             showTextures={showTextures}
                             onToggleShowTextures={() => setShowTextures(value => !value)}
                             previewOpen={previewOpen}
-                            onTogglePreview={() => setPreviewOpen(o => !o)}
+                            onTogglePreview={() => { if (previewOpen) setPhotorealistic(false); setPreviewOpen(o => !o) }}
                             cameraViewPickerSlot={
                                 scene3DRef && onSave !== undefined ? (
                                     <CameraViewPickerV2
@@ -4122,7 +4128,7 @@ export default function FloorPlanEditor({
                 )}
                 <div
                     ref={dockRef}
-                    className={`relative mx-auto w-fit ${inter.variable}`}
+                    className={`relative mx-auto flex w-fit max-w-[calc(100%-16px)] items-center gap-2 sm:gap-3 ${inter.variable}`}
                     style={{ fontFamily: 'var(--landing-font), system-ui, sans-serif' }}
                     onBlur={event => {
                         if (layersOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeFloorView()
@@ -4185,24 +4191,16 @@ export default function FloorPlanEditor({
                                     else { setRightTab('scene'); setSheetOpen(true) }
                                 },
                             },
-                            {
-                                id: 'sun',
-                                title: 'Sun & Lighting',
-                                shortcut: '4',
-                                icon: (
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-full">
-                                        <circle cx="12" cy="12" r="4.2" />
-                                        <path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7" />
-                                    </svg>
-                                ),
-                                onClick: () => {
-                                    closeFloorView()
-                                    if (sheetOpen && rightTab === 'sun') setSheetOpen(false)
-                                    else { setRightTab('sun'); setSheetOpen(true) }
-                                },
-                            },
                         ]}
                     />
+                    <WeatherControl time={sceneConfig.sunTimeOfDay??12} heading={sceneConfig.sunCompassHeading??180}
+                        open={sheetOpen&&rightTab==='sun'} shortcutsEnabled={!walkMode}
+                        onToggle={()=>{closeFloorView();if(sheetOpen&&rightTab==='sun')setSheetOpen(false);else{setRightTab('sun');setSheetOpen(true)}}}
+                        onOpenCompass={()=>{closeFloorView();setRightTab('sun');setSheetOpen(true)}}
+                        onClose={()=>setSheetOpen(false)}>
+                        <SunScenePanel sceneConfig={sceneConfig}
+                            onChange={patch=>workspaceTransition.run('Updating weather and time…',()=>setSceneConfig(prev=>({...prev,...patch})))} theme={THEME}/>
+                    </WeatherControl>
                     {layersOpen && (
                         <ViewModeControl
                             id={floorViewId}
@@ -4373,6 +4371,7 @@ export default function FloorPlanEditor({
 
                 {propertiesRendered && (
                     <div
+                        className="rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-lg"
                         data-panel="right-sidebar"
                         style={{
                             position: 'absolute',
@@ -4384,10 +4383,7 @@ export default function FloorPlanEditor({
                             transformOrigin: 'bottom right',
                             pointerEvents: sheetOpen && rightTab === 'properties' ? 'auto' : 'none',
                             height: '75vh',
-                            width: 320,
-                            background: THEME.bg ?? '#fff',
-                            border: `1px solid ${THEME.border}`,
-                            borderRadius: 8,
+                            width: 'min(320px, calc(100% - 24px))',
                             display: 'flex',
                             flexDirection: 'column',
                             zIndex: 20,
@@ -4398,19 +4394,17 @@ export default function FloorPlanEditor({
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                             padding: '8px 12px', borderBottom: `1px solid ${THEME.border}`, flexShrink: 0,
                         }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: THEME.textMuted }}>PROPERTIES</span>
+                            <span className="text-sm font-semibold text-neutral-900">Properties</span>
                             <button
+                                type="button" aria-label="Close properties"
                                 onClick={() => setSheetOpen(false)}
                                 style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: THEME.textMuted, fontSize: 14, lineHeight: 1 }}
                             >
                                 ✕
                             </button>
                         </div>
-                        <ScrollableList maxHeight={1200}>
                             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} onWheel={(e) => e.stopPropagation()} onWheelCapture={(e) => e.stopPropagation()}
                             >
-                                {/* <SceneGraphPanel fp={fp} selectedId={selectedId} onSelect={setSelectedId} /> */}
-                                <div style={{ height: 1, background: THEME.border, margin: '4px 0' }} />
                                 <PropsPanel
                                     fp={fp}
                                     selectedId={selectedId}
@@ -4422,7 +4416,6 @@ export default function FloorPlanEditor({
                                     onMirror={handleMirrorSelected}
                                 />
                             </div>
-                        </ScrollableList>
                     </div>
                 )}
                 {sceneRendered && (
@@ -4472,38 +4465,6 @@ export default function FloorPlanEditor({
                         </div>
                     </div>
 
-                )}
-                {sunRendered && (
-                    <div
-                        data-panel="right-sidebar"
-                        style={{
-                            position: 'absolute',
-                            top: '53%',
-                            right: 12,
-                            transform: `translateY(-50%) scale(${sheetOpen && rightTab === 'sun' ? 1 : 0.96})`,
-                            opacity: sheetOpen && rightTab === 'sun' ? 1 : 0,
-                            transition: 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 130ms ease-out',
-                            transformOrigin: 'bottom right',
-                            pointerEvents: sheetOpen && rightTab === 'sun' ? 'auto' : 'none',
-                            height: '75vh',
-                            width: 320,
-                            background: THEME.bg ?? '#fff',
-                            border: `1px solid ${THEME.border}`,
-                            borderRadius: 8,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            zIndex: 20,
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} onWheel={(e) => e.stopPropagation()} onWheelCapture={(e) => e.stopPropagation()}>
-                            <SunScenePanel
-                                sceneConfig={sceneConfig}
-                                onChange={patch => setSceneConfig(prev => ({ ...prev, ...patch }))}
-                                theme={THEME}
-                            />
-                        </div>
-                    </div>
                 )}
             </div>
             <style>{`

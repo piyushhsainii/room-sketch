@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Armchair, Check, Eye, Grid2X2, Layers, MousePointer2, Tag, PersonStanding, ChevronDown, Gauge, Monitor, Sparkles } from "lucide-react";
+import { Armchair, Check, Eye, Grid2X2, Layers, MousePointer2, Tag, PersonStanding, ChevronDown, Gauge, Monitor, Sparkles, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { editorMenuTheme, menuButton, menuRow, menuSelected, menuSurface } from "./editor-menu-theme";
 import { QualityControl } from '../workspace/QualityControl';
@@ -42,7 +42,7 @@ export function FloatingMenu({
     photorealistic, photorealisticUnavailable, onTogglePhotorealistic,
     walkMode, onToggleWalkMode, interactiveMode, onToggleInteractive,
     showFurniture, onToggleShowFurniture, showLabels, onToggleShowLabels,
-    showTextures, onToggleShowTextures,
+    showTextures, onToggleShowTextures, lightsEnabled, onToggleLights,
     previewOpen, onTogglePreview, cameraViewPickerSlot, practicalToolsSlot, onOpenProjectTools,
 }: {
     photorealistic?: boolean;
@@ -56,6 +56,8 @@ export function FloatingMenu({
     onToggleShowFurniture: () => void;
     showLabels: boolean;
     onToggleShowLabels: () => void;
+    lightsEnabled: boolean;
+    onToggleLights: () => void;
     showTextures: boolean;
     onToggleShowTextures: () => void;
     previewOpen: boolean;
@@ -101,6 +103,7 @@ export function FloatingMenu({
                         </DisplaySection>
                         <DisplaySection title="Scene Quality" icon={<Gauge size={16} aria-hidden="true"/>}>
                             <QualityControl hideLabel />
+                            <ToggleRow label="Lights" checked={lightsEnabled} onChange={onToggleLights} icon={<Lightbulb size={16} aria-hidden="true" />} />
                         </DisplaySection>
                         <DisplaySection title="Display Mode" icon={<Monitor size={16} aria-hidden="true"/>}>
                             <ToggleRow label="Standard" checked={!photorealistic}

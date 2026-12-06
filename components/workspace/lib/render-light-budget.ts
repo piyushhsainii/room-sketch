@@ -2,7 +2,7 @@ import type { Floor } from './floor-data'
 import type { SceneQuality } from '../hooks/useSceneQuality'
 import { resolveLightTransform } from './lights/resolveLightPosition'
 
-export const REAL_LIGHT_LIMITS = { performance: 24, balanced: 64, high: 96 } as const
+export const REAL_LIGHT_LIMITS = { performance: 8, balanced: 16, high: 32 } as const
 
 type Layer = 'general' | 'outdoor' | 'cove'
 const GENERAL = new Set(['ceiling_recessed', 'ceiling_pendant', 'track_lighting', 'chandelier'])

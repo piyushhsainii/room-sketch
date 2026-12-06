@@ -4106,6 +4106,8 @@ export default function FloorPlanEditor({
                             }
                             showTextures={showTextures}
                             onToggleShowTextures={() => setShowTextures(value => !value)}
+                            lightsEnabled={sceneConfig.lightsEnabled !== false}
+                            onToggleLights={() => setSceneConfig(current => ({ ...current, lightsEnabled: current.lightsEnabled === false }))}
                             previewOpen={previewOpen}
                             onTogglePreview={() => { if (previewOpen) setPhotorealistic(false); setPreviewOpen(o => !o) }}
                             cameraViewPickerSlot={

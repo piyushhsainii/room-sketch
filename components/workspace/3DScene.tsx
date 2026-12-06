@@ -3,7 +3,7 @@ import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-wea
 import {SceneBatch,useScenePreparing} from './ScenePreparation'
 import { stairCutoutFootprint } from './lib/stairs-constants'
 import { forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef } from "react"
-import { ContactShadows, Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
+import { Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
 import { DEFAULT_SCENE_CONFIG, DEFAULT_FP, FloorPlanState } from "./lib/constants"
 import { WalkModeControls, type WalkPose } from "./WalkModeControls"
 import type { ReactNode, RefObject } from "react"
@@ -29,11 +29,11 @@ import { InteractiveScene, INTERACTION_GUIDE_LAYER } from "./InteractiveScene"
 import { getPreviewFloors } from "./lib/floor-view"
 import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
 import { StairsMesh } from "./mesh/stairsMesh"
-import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
+
 import { SceneTextures } from "./texture/scene-textures"
 import { resolveRealLightIds } from './lib/render-light-budget'
 import { SceneShadowCache } from './SceneShadowCache'
-import { SceneRenderOptimizations } from './lib/render-policy'
+import { SceneLightsEnabled, SceneRenderOptimizations } from './lib/render-policy'
 import { CheapPreviewGlass } from './PreviewGlassMaterial'
 import { buildRoofFaces } from './lib/roof-geometry'
 import { fitPreviewCamera, overviewDirection } from './lib/preview-framing'
@@ -400,11 +400,9 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
 
     const realLightIds = useMemo(() => optimize ? resolveRealLightIds(floorsToRender.map(f => f.id === activeFloorId ? { ...f, state: activeFp } : f), activeFloorId, quality) : undefined,
         [floorsToRender, activeFloorId, activeFp, quality, optimize])
-    const shadowEligibleIds = useMemo(() => !optimize ? resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => f.id === activeFloorId ? activeFp : f.state))
-        : quality === 'performance' || floorsToRender.length > 1 ? new Set<string>()
-        : resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => ({ ...(f.id === activeFloorId ? activeFp : f.state),
-            lights: (f.id === activeFloorId ? activeFp : f.state).lights.filter(l => realLightIds?.has(l.id)) }))),
-        [floorsToRender, activeFloorId, activeFp, quality, realLightIds, optimize])
+    // Fixture point shadows require six building renders per light. Daylight owns
+    // the single real-time shadow map; fixture geometry/emission stays intact.
+    const shadowEligibleIds = useMemo(() => new Set<string>(), [])
     const shadowRevision = useMemo(() => ({ previewStates, geometryCfg, roof, quality, spacing, displayMode, showTextures, realLightIds }),
         [previewStates, geometryCfg, roof, quality, spacing, displayMode, showTextures, realLightIds])
     // The scene allocator already reserves cove illumination; a second budget
@@ -416,7 +414,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         invalidate()
     }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, revisionHighlights, roof, invalidate])
     return (
-        <CheapPreviewGlass.Provider value={optimize && (floorsToRender.length > 1 || quality !== 'high')}>
+        <SceneLightsEnabled.Provider value={cfg.lightsEnabled !== false}>
+        <CheapPreviewGlass.Provider value={optimize}>
         <SceneTextures.Provider value={showTextures}>
             {optimize && <SceneShadowCache revision={shadowRevision} lightingRevision={cfg} transforming={shadowTransforming} />}
             <color attach="background" args={[weather==='fair'?SCENE_BG:atmosphere.sky]} />
@@ -489,9 +488,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     intensity={isNight ? 0.6 : 0}
                 />
 
-            {quality === 'high' && displayMode === 'solid' && <ContactShadows
-                position={[sunCx, groundPlaneY + 0.003, sunCz]} scale={stageRadius * 2} far={7}
-                blur={2.4} opacity={0.21} resolution={256} frames={1} />}
+            {/* Directional shadows and inexpensive furniture contacts ground the scene. */}
             <DesignedWindowFrames.Provider value={designed}>
             <group ref={group => { geometryRef.current = group; if (exportRootRef) exportRootRef.current = group }}>
             {roofBatches}
@@ -560,6 +557,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             )}
         </SceneTextures.Provider>
         </CheapPreviewGlass.Provider>
+        </SceneLightsEnabled.Provider>
     )
 })
 

@@ -32,6 +32,7 @@ export type SceneConfig = {
     groundMaterial?: string
     rooms: RoomSceneConfig[]
     lights: PlacedLight[]
+    lightsEnabled?: boolean // fixture illumination; sunlight remains independent
     weather?: SceneWeather
     sunTemperatureK?: number // omitted = automatic colour from scene time
     sunToolEnabled?: boolean

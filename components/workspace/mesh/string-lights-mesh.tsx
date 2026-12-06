@@ -37,7 +37,7 @@ export function StringLightsMesh({ light, fp, selected, onSelect, realLight = tr
             {points.map((p, i) => (
                 <mesh key={i} position={p}>
                     <sphereGeometry args={[0.02, 8, 8]} />
-                    <meshStandardMaterial color={light.color} emissive={light.color} emissiveIntensity={2.5} toneMapped={false} />
+                    <meshStandardMaterial color={light.color} emissive={light.color} emissiveIntensity={light.intensity > 0 ? 2.5 : 0} toneMapped={false} />
                 </mesh>
             ))}
             {/* ONE shared light for the whole string, per the plan's cost note —

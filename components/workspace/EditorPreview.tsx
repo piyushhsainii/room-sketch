@@ -39,8 +39,9 @@ function FirstSceneFrame({ onReady }: { onReady: () => void }) {
 export default function EditorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, ...sceneProps }: Props) {
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
-    const [preparation,setPreparation]=useState<SceneWorkProgress>({busy:true,completed:0,pending:0});
-    const onPreparation=useCallback((state:SceneWorkProgress)=>setPreparation(current=>current.busy===state.busy&&current.pending===state.pending&&current.completed===state.completed?current:state),[]);
+    const [preparation,setPreparation]=useState({busy:true});
+    // Progress is internal: do not rerender the Canvas for every queued batch.
+    const onPreparation=useCallback((state:SceneWorkProgress)=>setPreparation(current=>current.busy===state.busy?current:{busy:state.busy}),[]);
     const [requestedQuality] = useSceneQuality();
     const optimize = useContext(SceneRenderOptimizations);
     const [degraded, setDegraded] = useState(false);
@@ -58,8 +59,8 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
         [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality])
     // Adding/removing a floor changes the shared light shader topology. Existing
     // batches need warming too, before the next full draw (not just new meshes).
-    const shaderRevision=useMemo(()=>[floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather],
-        [floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather])
+    const shaderRevision=useMemo(()=>[floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather,sceneConfig?.lightsEnabled],
+        [floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather,sceneConfig?.lightsEnabled])
     const cameraOptions = useMemo(() => ({
         position: [height * 3, height * 4, height * 4] as [number, number, number],
         fov: 45, near: 0.1, far: 500,
@@ -67,7 +68,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     const canTrace = !suspended && !preparation.busy && rendered && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
-        <div className="relative size-full" aria-busy={preparation.busy||loadingAssets} data-scene-batches={preparation.completed} data-scene-pending={preparation.pending} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
+        <div className="relative size-full" aria-busy={preparation.busy||loadingAssets} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
             <ResilientCanvas
                 onContextLoss={onContextLoss}
                 // ANGLE's info-log query can synchronize the GPU for seconds even
@@ -100,7 +101,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
-            {(!rendered || loadingAssets || preparation.busy) && <WorkspaceLoading label={loadingAssets ? 'Loading scene assets…' : preparation.busy ? `Preparing 3D scene · ${preparation.completed} batches complete…` : 'Rendering final 3D view…'} progress={preparation.pending ? preparation.completed/(preparation.completed+preparation.pending) : undefined} />}
+            {(!rendered || loadingAssets || preparation.busy) && <WorkspaceLoading label="Preparing 3D scene…" />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>

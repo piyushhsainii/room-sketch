@@ -1,4 +1,5 @@
 "use client";
+import styles from "./ProjectCard.module.css";
 import { AgentProjectBadge } from '@/components/agent-activity/AgentActivity';
 
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
@@ -156,7 +157,6 @@ export function ProjectCard({
     const [editValue, setEditValue] = useState(project.name || "Untitled");
     const [shareOpen, setShareOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [hovered, setHovered] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const shareButtonRef = useRef<HTMLButtonElement>(null);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -257,8 +257,8 @@ export function ProjectCard({
 
     return (
         <div
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
+            className={styles.card}
+            data-project-card={project.id}
             onClick={() => { if (!isEditing) onOpen(); }}
             style={{
                 position: "relative",
@@ -267,12 +267,11 @@ export function ProjectCard({
                 overflow: "hidden",
                 background: CLAY.surface,
                 cursor: isEditing ? "default" : "pointer",
-                boxShadow: hovered ? "0 4px 12px rgb(0 0 0 / 6%)" : "0 1px 2px rgb(0 0 0 / 3%)",
-                transform: hovered ? "translateY(-2px)" : "translateY(0)",
-                transition: "box-shadow 220ms ease, transform 220ms ease",
                 display: "flex",
                 flexDirection: "column",
                 width: "100%",
+                height: "100%",
+                boxSizing: "border-box",
                 minWidth: 0,
                 fontFamily: CLAY.font,
                 fontWeight: 400,
@@ -288,6 +287,7 @@ export function ProjectCard({
             }}>
                 {thumbnail ? (
                     <img
+                        className={styles.thumbnailImage}
                         src={thumbnail}
                         onError={event => {
                             event.currentTarget.onerror = null;
@@ -300,8 +300,6 @@ export function ProjectCard({
                             height: "100%",
                             objectFit: "contain",
                             display: "block",
-                            transform: hovered ? "scale(1.03)" : "scale(1)",
-                            transition: "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)",
                         }}
                     />
                 ) : (
@@ -326,13 +324,9 @@ export function ProjectCard({
                 )}
 
                 {/* Top-right action chips — circular, claymorphic */}
-                <div style={{
+                <div className={styles.topActions} data-open={menuOpen || shareOpen} style={{
                     position: "absolute", top: 12, right: 12,
                     display: "flex", gap: 8,
-                    opacity: hovered || menuOpen ? 1 : 0,
-                    transform: hovered || menuOpen ? "translateY(0)" : "translateY(-4px)",
-                    transition: "opacity 180ms ease, transform 180ms ease",
-                    pointerEvents: hovered || menuOpen ? "auto" : "none",
                 }}>
                     <ProjectIconButton
                         title="Export / Share"
@@ -412,7 +406,7 @@ export function ProjectCard({
             </div>
 
             {/* Info */}
-            <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
                 {isEditing ? (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <input
@@ -453,14 +447,16 @@ export function ProjectCard({
                     <><span style={{ fontSize: 16, fontWeight: 600, color: CLAY.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={project.name || "Untitled"}>
                         {project.name || "Untitled"}
                     </span>
-                    <AgentProjectBadge projectId={project.id} /></>
+                    </>
                 )}
 
+                <div className={styles.agentSlot}><AgentProjectBadge projectId={project.id} /></div>
                 <span style={{ fontSize: 13, color: CLAY.textMuted, fontWeight: 400, lineHeight: 1.4 }}>
                     {subtitle}
                 </span>
 
                 <p style={{
+                    minHeight: 42,
                     fontSize: 14, color: CLAY.textMuted, lineHeight: 1.5, margin: "2px 0 4px",
                     fontWeight: 400, letterSpacing: "normal",
                     display: "-webkit-box",
@@ -474,10 +470,10 @@ export function ProjectCard({
                 {/* Bottom row — star where the reference shows price, CTA where it shows "Buy Now" */}
                 {draft ? (
                     <button type="button" onClick={event => { event.stopPropagation(); onOpen(); }}
-                        style={{ alignSelf: "flex-start", padding: "10px 16px", borderRadius: 12, border: `1px solid ${CLAY.border}`, background: CLAY.surfaceChip, color: CLAY.textPrimary, cursor: "pointer", marginTop: 10 }}>
+                        style={{ alignSelf: "flex-start", padding: "10px 16px", borderRadius: 12, border: `1px solid ${CLAY.border}`, background: CLAY.surfaceChip, color: CLAY.textPrimary, cursor: "pointer", marginTop: "auto", minHeight: 40 }}>
                         Open workspace
                     </button>
-                ) : <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
+                ) : <div className={styles.footer}>
                     <button
                         onClick={handleToggleStar}
                         onMouseEnter={e => { e.stopPropagation(); setStarHovered(true); }}
@@ -501,6 +497,7 @@ export function ProjectCard({
                     </button>
 
                     <button
+                        className={styles.communityButton}
                         onClick={handleTogglePublish}
                         onMouseEnter={e => { e.stopPropagation(); setPublishHovered(true); }}
                         onMouseLeave={e => { e.stopPropagation(); setPublishHovered(false); }}
@@ -515,14 +512,13 @@ export function ProjectCard({
                                     : CLAY.surfaceChip)
                                 : CLAY.surface,
                             color: "#1A1A1A",
-                            padding: "10px 16px",
+                            padding: "8px 10px",
                             fontSize: 13, fontWeight: 500, letterSpacing: "normal",
                             fontFamily: CLAY.font,
                             cursor: publishBusy ? "default" : "pointer",
                             opacity: publishBusy ? 0.7 : 1,
                             boxShadow: "none",
-                            transform: publishHovered ? "translateY(-1px)" : "translateY(0)",
-                            transition: "background 200ms ease, box-shadow 200ms ease, transform 200ms ease, opacity 160ms ease",
+                            transition: "background 160ms ease, opacity 160ms ease",
                         }}
                     >
                         {publishBusy ? (
@@ -530,9 +526,7 @@ export function ProjectCard({
                         ) : (
                             <GlobeIcon color="#333" size={13} />
                         )}
-                        {published
-                            ? (publishHovered ? "Remove from Community" : "Posted to Community")
-                            : "Post to Community"}
+                        <span className={styles.communityLabel}>{published ? "Remove from Community" : "Post to Community"}</span>
                         {!published && <ArrowIcon color="#333" />}
                     </button>
                 </div>}

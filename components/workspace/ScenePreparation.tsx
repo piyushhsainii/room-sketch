@@ -8,6 +8,10 @@ import {SceneWorkQueue,type SceneWorkProgress} from './lib/scene-work-queue';
 const Preparation=createContext<{queue:SceneWorkQueue;warm:(group:Object3D)=>Promise<void>;groups:Set<Object3D>;isBusy:()=>boolean}|null>(null);
 export function ScenePreparation({children,onProgress,assets,loaded,revision,frameLoop='demand',suspended=false}:{children:ReactNode;onProgress:(state:SceneWorkProgress)=>void;assets:boolean;loaded:number;revision:unknown;frameLoop?:"always"|"demand";suspended?:boolean}){
  const gl=useThree(state=>state.gl);const scene=useThree(state=>state.scene);const camera=useThree(state=>state.camera);
+ // Canvas reconfiguration after a resize can reset frameloop to 'never'.
+ // Subscribe here so the committed preparation controller restores it.
+ useThree(state=>state.frameloop);
+ const viewport=useThree(state=>state.size);
  const setFrameloop=useThree(state=>state.setFrameloop);const invalidate=useThree(state=>state.invalidate);const get=useThree(state=>state.get);
  const assetState=useRef(assets);const report=useRef(onProgress);const last=useRef<SceneWorkProgress>({busy:false,completed:0,pending:0});
  useLayoutEffect(()=>{assetState.current=assets;report.current=onProgress;},[assets,onProgress]);
@@ -72,7 +76,7 @@ export function ScenePreparation({children,onProgress,assets,loaded,revision,fra
  useLayoutEffect(()=>{
   const desired=assets||last.current.busy||suspended?'never':frameLoop;
   if(get().frameloop!==desired)setFrameloop(desired);
-  if(desired!=='never')invalidate();
+  if(desired!=='never'&&viewport.width>0&&viewport.height>0)invalidate();
  });
  return <Preparation.Provider value={runtime}>{children}</Preparation.Provider>;
 }

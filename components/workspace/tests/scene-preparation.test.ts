@@ -9,7 +9,7 @@ function fixture(options:Record<string,unknown>={}){
  const program={program:{},getUniforms:jest.fn(),getAttributes:jest.fn()};
  const context={getExtension:jest.fn(()=>null),isContextLost:jest.fn(()=>false),getProgramParameter:jest.fn(()=>true)};
  const gl={getContext:()=>context,compile:jest.fn(),render:jest.fn((_world:unknown,_view:unknown)=>{}),initTexture:jest.fn(),info:{programs:[program]}};
- let frameloop='demand';mockState={gl,scene:new Scene(),camera:new PerspectiveCamera(),setFrameloop:jest.fn((value:string)=>{frameloop=value}),invalidate:jest.fn(),get:()=>({frameloop})};
+ let frameloop='demand';mockState={gl,size:{width:800,height:600},get frameloop(){return frameloop},scene:new Scene(),camera:new PerspectiveCamera(),setFrameloop:jest.fn((value:string)=>{frameloop=value}),invalidate:jest.fn(),get:()=>({frameloop})};
  const runtime=ScenePreparation({children:null,onProgress:jest.fn(),assets:false,loaded:0,revision:0,...options}).props.value;
  return {program,context,gl,runtime,effects:mockLayouts,control:mockLayouts.at(-1)!,warm:runtime.warm as (group:Group)=>Promise<void>};
 }
@@ -55,4 +55,12 @@ test('the actual draw is guarded when committed lights change after the outer re
  scene.add(new SpotLight());gl.render(scene,camera);expect(draw).toHaveBeenCalledTimes(2);
  await new Promise(resolve=>setTimeout(resolve,0));gl.render(scene,camera);expect(draw).toHaveBeenCalledTimes(3);
  cleanup();runtime.queue.dispose();
+});
+
+test('a Canvas resize reset cannot leave a prepared 3D-only view stopped',async()=>{
+ const {runtime,control}=fixture();control();expect(mockState.get().frameloop).toBe('demand');
+ mockState.setFrameloop('never');mockState.size={width:1600,height:900};control();
+ expect(mockState.get().frameloop).toBe('demand');expect(mockState.invalidate).toHaveBeenCalled();
+ runtime.queue.enqueue({},async()=>{});mockState.setFrameloop('never');control();expect(mockState.get().frameloop).toBe('never');
+ await new Promise(resolve=>setTimeout(resolve,0));control();expect(mockState.get().frameloop).toBe('demand');runtime.queue.dispose();
 });

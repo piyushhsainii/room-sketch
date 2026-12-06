@@ -127,9 +127,9 @@ export default function RecentActivity({
                             </div>
                         )}
 
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(270px, 100%), 1fr))", gridAutoRows: "1fr", gap: 20 }}>
                             {projects.slice(0, VISIBLE_LIMIT).map(project => (
-                                <div key={project.id} style={{ flex: "1 1 270px", maxWidth: 320 }}>
+                                <div key={project.id} style={{ display: "flex", minWidth: 0 }}>
                                     <ProjectCard
                                         project={project}
                                         onOpen={() => onOpenProject(project.id)}

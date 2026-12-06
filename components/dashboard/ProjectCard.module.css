@@ -1,0 +1,15 @@
+.card { box-shadow: 0 1px 2px rgb(0 0 0 / 3%); transition: box-shadow 180ms ease; }
+.card:hover, .card:focus-within { box-shadow: 0 4px 12px rgb(0 0 0 / 6%); }
+.thumbnailImage { transition: transform 300ms ease; }
+.card:hover .thumbnailImage { transform: scale(1.03); }
+.topActions { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+.card:hover .topActions, .card:focus-within .topActions, .topActions[data-open="true"] { opacity: 1; pointer-events: auto; }
+.agentSlot { height: 24px; min-width: 0; display: flex; align-items: center; }
+.agentSlot > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.footer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; gap: 8px; margin-top: auto; padding-top: 10px; }
+.footer > button { min-height: 40px; }
+.communityButton { min-width: 0; justify-content: center; }
+.communityButton > svg { flex-shrink: 0; }
+.communityLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none) { .topActions { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .thumbnailImage, .card, .topActions { transition: none; } .card:hover .thumbnailImage { transform: none; } }

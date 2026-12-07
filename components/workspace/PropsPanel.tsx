@@ -22,6 +22,8 @@ import { FURNITURE_CATALOG } from "./mesh/furniture-model-registry"
 import { DEFAULT_RAILING, DEFAULT_SKIRT, DEFAULT_TREAD, FlightRailingConfig, RailingSideConfig } from "./objects/stair-config"
 import { RAILING_STYLE_LABELS, RailingStyle } from "./lib/stairs-constants"
 
+import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
+
 export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, onChangeSceneConfig, onDuplicate, onMirror, inViewport = false }: {
     fp: FloorPlanState
     selectedId: string | null
@@ -103,6 +105,8 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
     const outdoorObj = positionedOutdoorObjects(fp).find(o => o.id === selectedId)
     const light = (fp.lights ?? []).find(l => l.id === selectedId)
 
+    const annotation = (fp.annotations ?? []).find(a => a.id === selectedId)
+
     // Helper functions to patch configurations
     const patchRoomScene = (patch: Partial<RoomSceneConfig>) => {
         const targetId = room?.id || wallRoom?.id
@@ -165,12 +169,23 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         })
     }
 
+    if (annotation) return <Card>
+        <SectionLabel>Label</SectionLabel>
+        <PropField label="Text"><input aria-label="Label text" value={annotation.text}
+            onChange={e => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, text: e.target.value } : a) })} /></PropField>
+        <PropField label="X (m)"><NumInput value={annotation.x} min={-1000} max={1000} step={0.1}
+            onChange={x => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, x } : a) })} /></PropField>
+        <PropField label="Z (m)"><NumInput value={annotation.z} min={-1000} max={1000} step={0.1}
+            onChange={z => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, z } : a) })} /></PropField>
+        <Button variant="secondary" onClick={onDelete}>Delete label</Button>
+    </Card>
+
     if (!room && !opening && !node && !seg && !furniture && !stairs && !wallRoom && !guardShape && !shape && !wallDecor && !outdoorObj && !light) return (
         <EmptyState label="Select a room, wall, node or opening to edit properties" />
     )
 
     const patchRoom = (patch: Partial<EditorRoom>) =>
-        onChange({ ...fp, rooms: fp.rooms.map(r => r.id === room?.id ? { ...r, ...patch } : r) })
+        room && onChange(resizeRoom(fp, room.id, patch))
 
     const patchOpening = (patch: Partial<EditorOpening>) =>
         onChange({ ...fp, openings: fp.openings.map(o => o.id === opening?.id ? { ...o, ...patch, ...(('x' in patch || 'z' in patch || 'rotation' in patch || 'type' in patch) && { anchor: undefined }) } : o) })
@@ -349,6 +364,11 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                             <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                                 {wallRoom.label}
                             </span>
+                        </PropField>
+                        <PropField label="Wall position (m)">
+                            <NumInput value={wallSel.wall === 'east' ? wallRoom.x + wallRoom.width : wallSel.wall === 'west' ? wallRoom.x : wallSel.wall === 'south' ? wallRoom.z + wallRoom.depth : wallRoom.z}
+                                min={-1000} max={1000} step={0.1}
+                                onChange={value => onChange(moveRoomWall(fp, wallRoom.id, wallSel.wall, value))} />
                         </PropField>
                         <PropField label="Side">
                             <Button
@@ -639,8 +659,8 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     </PropField>
                     <PropField label="Width (m)"><NumInput value={room.width} min={1} max={30} step={0.5} onChange={v => patchRoom({ width: v })} /></PropField>
                     <PropField label="Depth (m)"><NumInput value={room.depth} min={1} max={30} step={0.5} onChange={v => patchRoom({ depth: v })} /></PropField>
-                    <PropField label="X pos (m)"><NumInput value={room.x} min={-50} max={50} step={0.5} onChange={v => patchRoom({ x: v })} /></PropField>
-                    <PropField label="Z pos (m)"><NumInput value={room.z} min={-50} max={50} step={0.5} onChange={v => patchRoom({ z: v })} /></PropField>
+                    <PropField label="West wall (m)"><NumInput value={room.x} min={-50} max={50} step={0.5} onChange={v => patchRoom({ x: v })} /></PropField>
+                    <PropField label="North wall (m)"><NumInput value={room.z} min={-50} max={50} step={0.5} onChange={v => patchRoom({ z: v })} /></PropField>
                 </Card>
 
                 <Card>

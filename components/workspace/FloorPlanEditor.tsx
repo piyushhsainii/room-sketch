@@ -18,6 +18,8 @@ import { ScrollableList } from '../ui/ScrollableList'
 import { matchClosedShape, MaterialsPanel } from './MaterialsPanel'
 import type { Scene3DHandle } from './3DScene'
 import { PropsPanel } from './PropsPanel'
+import { SceneGraphPanel } from './objects/scene-graph'
+import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
 import { draw2D } from './2dDraw'
 import WorkspaceNav from '../ui/WorkspaceNav'
 import { repairArchitecture } from './lib/architecture-review'
@@ -292,8 +294,8 @@ export default function FloorPlanEditor({
     // layers on top of these via groupDragStartRef, doesn't replace them)
     // ─────────────────────────────────────────────────────────────────────────
     const dragRoomRef = useRef<{ id: string; ox: number; oz: number; type: 'room' | 'node' } | null>(null)
-    const wallDragRef = useRef<{ roomId: string; wall: 'north' | 'south' | 'east' | 'west'; startRoom: EditorRoom } | null>(null)
-    const resizeHandleRef = useRef<{ handle: string; room: EditorRoom; startWx: number; startWz: number } | null>(null)
+    const wallDragRef = useRef<{ roomId: string; wall: 'north' | 'south' | 'east' | 'west'; startRoom: EditorRoom; startPlan: FloorPlanState } | null>(null)
+    const resizeHandleRef = useRef<{ handle: string; room: EditorRoom; startWx: number; startWz: number; startPlan: FloorPlanState } | null>(null)
     const shapeDragRef = useRef<{ shapeId: string; ox: number; oz: number; startPositions: Map<string, { x: number; z: number }> } | null>(null)
     const shapeResizeRef = useRef<{ shapeId: string; handle: string; startNodes: Map<string, { x: number; z: number }>; bbox: { minX: number; maxX: number; minZ: number; maxZ: number } } | null>(null)
     const segDragRef = useRef<{ segId: string; ox: number; oz: number; nodeIds?: string[]; startPositions?: Map<string, { x: number; z: number }> } | null>(null)
@@ -1499,7 +1501,7 @@ export default function FloorPlanEditor({
                     const hcy = h.z * scale + panRef.current.y
                     const rect = canvasRef.current!.getBoundingClientRect()
                     if (Math.hypot(e.clientX - rect.left - hcx, e.clientY - rect.top - hcy) < 8) {
-                        resizeHandleRef.current = { handle: h.id, room: { ...selRoom }, startWx: wx, startWz: wz }
+                        resizeHandleRef.current = { handle: h.id, room: { ...selRoom }, startWx: wx, startWz: wz, startPlan: fpRef.current }
                         return
                     }
                 }
@@ -1677,7 +1679,7 @@ export default function FloorPlanEditor({
             const wallHit = hitRoomWall(wx, wz)
             if (wallHit) {
                 setSelectedId(`${wallHit.room.id}::wall::${wallHit.wall}`)
-                wallDragRef.current = { roomId: wallHit.room.id, wall: wallHit.wall, startRoom: { ...wallHit.room } }
+                wallDragRef.current = { roomId: wallHit.room.id, wall: wallHit.wall, startRoom: { ...wallHit.room }, startPlan: fpRef.current }
                 dragRoomRef.current = null
                 isMouseDownRef.current = true
                 return
@@ -2622,26 +2624,21 @@ export default function FloorPlanEditor({
                 name: 'wallDrag',
                 isActive: () => !!wallDragRef.current,
                 apply: (wx, wz) => {
-                    const { roomId, wall, startRoom } = wallDragRef.current!
-                    let newX = startRoom.x, newZ = startRoom.z, newW = startRoom.width, newD = startRoom.depth
-                    if (wall === 'east') newW = Math.max(MIN_ROOM, snapM(wx) - startRoom.x)
-                    if (wall === 'west') { newX = Math.min(snapM(wx), startRoom.x + startRoom.width - MIN_ROOM); newW = startRoom.x + startRoom.width - newX }
-                    if (wall === 'south') newD = Math.max(MIN_ROOM, snapM(wz) - startRoom.z)
-                    if (wall === 'north') { newZ = Math.min(snapM(wz), startRoom.z + startRoom.depth - MIN_ROOM); newD = startRoom.z + startRoom.depth - newZ }
-                    setFp(prev => ({ ...prev, rooms: prev.rooms.map(r => r.id === roomId ? { ...r, x: newX, z: newZ, width: newW, depth: newD } : r) }))
+                    const { roomId, wall, startPlan } = wallDragRef.current!
+                    setFp(moveRoomWall(startPlan, roomId, wall, snapM(wall === 'east' || wall === 'west' ? wx : wz)))
                 },
             },
             {
                 name: 'resizeHandle',
                 isActive: () => !!resizeHandleRef.current,
                 apply: (wx, wz) => {
-                    const { handle, room } = resizeHandleRef.current!
+                    const { handle, room, startPlan } = resizeHandleRef.current!
                     let newX = room.x, newZ = room.z, newW = room.width, newD = room.depth
                     if (handle.includes('e')) newW = Math.max(MIN_ROOM, snapM(wx) - room.x)
                     if (handle.includes('w')) { newX = Math.min(snapM(wx), room.x + room.width - MIN_ROOM); newW = room.x + room.width - newX }
                     if (handle.includes('s')) newD = Math.max(MIN_ROOM, snapM(wz) - room.z)
                     if (handle.includes('n')) { newZ = Math.min(snapM(wz), room.z + room.depth - MIN_ROOM); newD = room.z + room.depth - newZ }
-                    setFp(prev => ({ ...prev, rooms: prev.rooms.map(r => r.id === room.id ? { ...r, x: newX, z: newZ, width: newW, depth: newD } : r) }))
+                    setFp(resizeRoom(startPlan, room.id, { x: newX, z: newZ, width: newW, depth: newD }))
                 },
             },
             {
@@ -4404,10 +4401,10 @@ export default function FloorPlanEditor({
                                 <PropsPanel
                                     fp={fp}
                                     selectedId={selectedId}
-                                    onChange={setFp}
+                                    onChange={next => { pushHistory(); setFp(next) }}
                                     onDelete={handleDeleteFromProperties}
                                     sceneConfig={sceneConfig}
-                                    onChangeSceneConfig={setSceneConfig}
+                                    onChangeSceneConfig={next => { pushHistory(); setSceneConfig(next) }}
                                     onDuplicate={handleDuplicateSelected}
                                     onMirror={handleMirrorSelected}
                                 />
@@ -4450,6 +4447,20 @@ export default function FloorPlanEditor({
                             </button>
                         </div>
                         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }} onWheel={(e) => e.stopPropagation()} onWheelCapture={(e) => e.stopPropagation()}>
+                            <SceneGraphPanel floors={floors} activeFloorId={activeFloorId} selectedId={selectedId}
+                                onSelectFloor={switchToFloor}
+                                onSelect={(floorId, id) => {
+                                    switchToFloor(floorId)
+                                    setSelectedId(id)
+                                }} />
+                            {selectedId && <PropsPanel fp={fp} selectedId={selectedId}
+                                onChange={next => { pushHistory(); setFp(next) }}
+                                onDelete={handleDeleteFromProperties}
+                                sceneConfig={sceneConfig}
+                                onChangeSceneConfig={next => { pushHistory(); setSceneConfig(next) }}
+                                onDuplicate={handleDuplicateSelected} onMirror={handleMirrorSelected} />}
+                            <details>
+                            <summary style={{ padding: 12, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>Scene materials</summary>
                             <MaterialsPanel
                                 fp={fp}
                                 config={sceneConfig}
@@ -4457,6 +4468,7 @@ export default function FloorPlanEditor({
                                 onChangeFp={setFp}
                                 pushHistory={pushHistory}
                             />
+                            </details>
 
                         </div>
                     </div>

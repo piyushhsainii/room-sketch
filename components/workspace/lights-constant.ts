@@ -49,6 +49,7 @@ export type PlacedLight = {
   heightOffset: number;
   color: string;
   intensity: number;
+  enabled?: boolean;
   castShadow: boolean;
   scale: number;
   facingInward?: boolean;
@@ -103,6 +104,7 @@ export type SceneLight = {
   height_offset: number;
   color: string;
   intensity: number;
+  enabled?: boolean;
   cast_shadow: boolean;
   scale: number;
   facing_inward?: boolean;

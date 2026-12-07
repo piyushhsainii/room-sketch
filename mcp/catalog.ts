@@ -8,6 +8,7 @@ import { GAMING_ASSETS, isGamingAsset, isRug, RUG_FINISHES } from '@/components/
 import { LIGHT_FIXTURE_DEFAULTS, LIGHT_FIXTURE_LABELS, LIGHT_PLACEMENT_KIND, type LightFixtureType } from '@/components/workspace/lights-constant';
 import { OUTDOOR_OBJECT_TYPES, OUTDOOR_OBJECT_LABELS, OUTDOOR_OBJECT_FOOTPRINTS } from '@/components/workspace/lib/outdoor-constants';
 import { DOOR_VARIANTS, WINDOW_VARIANTS, GLAZING_OPTIONS } from '@/components/workspace/lib/opening-options';
+import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 
 const furnitureUses: Record<string, string> = {
   desk: 'Focused work or study; leave chair pullback and screen sightlines.',
@@ -60,7 +61,9 @@ export function furnitureCatalog() {
     return { id: entry.type, label: entry.label, category: entry.category,
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
-      suitable_for: furnitureUses[entry.type] };
+      suitable_for: furnitureUses[entry.type],
+      ...(REFERENCE_FURNITURE_INFO[entry.type] && { render_family: REFERENCE_FURNITURE_FAMILY,
+        appearance: REFERENCE_FURNITURE_INFO[entry.type], facing_at_zero: '-Z/north', resizable: true }) };
   });
   return [...library, ...Object.entries(CUSTOM_ASSETS).map(([id, { label, size }]) => ({
     id, label, category: isGamingAsset(id) ? GAMING_ASSETS[id].category : 'custom', width: size[0], height: size[1], depth: size[2], customizable_glb: true,
@@ -84,6 +87,8 @@ export function lightCatalog() {
   return (Object.keys(LIGHT_FIXTURE_DEFAULTS) as LightFixtureType[]).filter(id => id !== 'string_lights').map(id => ({
     id, label: LIGHT_FIXTURE_LABELS[id], anchor: LIGHT_PLACEMENT_KIND[id] === 'free-point' ? 'point' : 'room_wall',
     defaults: LIGHT_FIXTURE_DEFAULTS[id], suitable_for: lightUses[id],
+    power_control: { operation: 'update_light', field: 'enabled', default: true, preserves_brightness: true,
+      editor: 'Clickable bulb above the fixture in 3D editing mode and Power in object properties.' },
   }));
 }
 

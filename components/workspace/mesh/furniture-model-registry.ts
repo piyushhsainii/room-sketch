@@ -254,6 +254,14 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     defaultTargetDepth: 0.6,
     previewUrl: P("kitchenStove"),
   },
+  kitchen_island: {
+    url: M("kitchenCabinet"),
+    nativeSize: [1.8, 0.94, 0.85],
+    defaultTargetWidth: 1.8,
+    defaultTargetDepth: 0.85,
+    defaultTargetHeight: 0.94,
+    previewUrl: P("kitchenCabinet"),
+  },
   kitchen_sink: {
     url: M("kitchenSink"),
     nativeSize: [0.6, 0.85, 0.6],
@@ -418,6 +426,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
 
   // Kitchen
   { type: "kitchen_stove", label: "Stove", icon: "Flame", category: "kitchen" },
+  { type: "kitchen_island", label: "Kitchen Island", icon: "Table", category: "kitchen" },
   {
     type: "kitchen_sink",
     label: "Sink",

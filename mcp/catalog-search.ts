@@ -45,6 +45,8 @@ const aliases: Record<string, string[]> = {
   sofa: ['settee', 'couch', 'divan', 'lounge sofa'], sofa_l: ['sectional', 'corner sofa', 'corner couch'],
   lounge_recliner: ['recliner', 'lounge armchair'], desk: ['work desk', 'writing desk', 'computer desk'],
   desk_chair: ['office chair', 'task chair', 'swivel chair'], bookcase: ['bookshelf', 'book shelf'],
+  kitchen_island: ['breakfast island', 'island counter', 'kitchen island'], commode: ['bathroom vanity', 'vessel sink vanity'],
+  bathtub: ['oval bathtub', 'freestanding tub'], dining_table: ['oval dining table', 'pedestal dining table'],
   bed_double: ['double mattress', 'full bed'], kitchen_stove: ['cooktop', 'range'], stool_bar: ['counter stool', 'bar seat'],
   cafe_counter: ['coffee counter', 'service counter', 'point of sale counter'], cafe_espresso: ['espresso machine', 'coffee machine'],
   cafe_banquette: ['booth seating', 'banquette'], gaming_pc: ['gaming system', 'gaming pc', 'gaming computer', 'pc tower', 'battle station', 'battlestation', 'gaming rig'],
@@ -198,6 +200,7 @@ function scoreEntry(entry: CatalogEntry, query: string) {
   if (terms.every(term => identity.includes(term))) return { score: 80, reason: 'name or alias terms' };
   const usage = normalizeCatalog([
     'suitable_for' in entry ? entry.suitable_for : undefined,
+    'appearance' in entry ? entry.appearance : undefined,
     'category' in entry ? entry.category : undefined, ...(entry.styles ?? []), ...(entry.room_types ?? []),
   ].join(' '));
   if (terms.every(term => `${identity} ${usage}`.includes(term))) return { score: 70, reason: 'use, style or room terms' };

@@ -336,6 +336,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'place_furniture': {
         const asset = furnitureCatalog().find(item => item.id === operation.asset_id);
         if (!asset) throw new McpToolError('unsupported_asset', 'Use an asset ID returned by search_catalog.');
+        if (operation.workstation !== undefined && asset.id !== 'desk') throw new McpToolError('unsupported_asset', 'Workstation details require the desk asset.');
         if (asset.id !== 'custom_model' && operation.model_parts)
           throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
         if (operation.rug_finish && !isRug(asset.id)) throw new McpToolError('unsupported_material', 'Rug finishes apply only to floor-layer rugs.');
@@ -352,7 +353,8 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
-          heightOffset: operation.height_offset, finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
+          heightOffset: operation.height_offset, workstation: operation.workstation,
+          finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
         applyFurnitureMaterial(item, operation, fullMaterials);
         fp.furniture.push(item);
         changes.push(`Placed ${asset.label}`); break;
@@ -360,7 +362,9 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
       case 'move_furniture': {
         const item = fp.furniture.find(item => item.id === resolve(operation.id));
         if (!item) throw new McpToolError('not_found', 'Furniture not found.');
+        if (operation.workstation !== undefined && item.type !== 'desk') throw new McpToolError('unsupported_asset', 'Workstation details require the desk asset.');
         guardEntity(item, operation.expected_hash);
+        if (operation.workstation !== undefined) item.workstation = operation.workstation;
         applyFurnitureMaterial(item, operation, fullMaterials);
         if (operation.expected_position && (operation.expected_position.x !== item.x || operation.expected_position.z !== item.z))
           throw new McpToolError('entity_changed', 'The furniture has moved.',
@@ -466,18 +470,19 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           return { roomId: room.id, wall: anchor.wall, position: anchor.position, facingInward: true };
         })();
         fp.lights.push({ id: issueId(operation.ref), type, ...location, width, heightOffset,
-          color: operation.color ?? defaults.color, intensity: operation.intensity ?? defaults.intensity,
+          color: operation.color ?? defaults.color, intensity: operation.intensity ?? defaults.intensity, enabled: operation.enabled,
           castShadow: operation.cast_shadow ?? false, scale: 1, ...(mode && { mode }) });
         changes.push(`Added ${fixture.label}`); break;
       }
       case 'update_light': {
-        if (!roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB light editing is disabled.');
+        if (operation.mode !== undefined && !roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB light effects are disabled. Power, brightness and color remain available.');
         const light = fp.lights.find(item => item.id === resolve(operation.id));
         if (!light) throw new McpToolError('not_found', 'Light not found.');
         guardEntity(light, operation.expected_hash);
         if (operation.mode && light.type !== 'shelf_strip') throw new McpToolError('unsupported_asset', 'RGB modes are available for shelf strips.');
         if (operation.color !== undefined) light.color = operation.color;
         if (operation.intensity !== undefined) light.intensity = operation.intensity;
+        if (operation.enabled !== undefined) light.enabled = operation.enabled;
         if (operation.mode !== undefined) light.mode = operation.mode;
         changes.push(`Updated light ${light.id}`); break;
       }
@@ -489,6 +494,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         changes.push(`Applied ${operation.mood} lighting to ${room.label}`); break;
       }
       case 'set_scene_lighting': {
+        if (operation.lights_enabled !== undefined) document.sceneConfig.lightsEnabled = operation.lights_enabled;
         if (operation.ambient_intensity !== undefined) document.sceneConfig.ambientIntensity = operation.ambient_intensity;
         if (operation.sun_enabled !== undefined) document.sceneConfig.sunToolEnabled = operation.sun_enabled;
         if (operation.sun_hour !== undefined) document.sceneConfig.sunTimeOfDay = operation.sun_hour;

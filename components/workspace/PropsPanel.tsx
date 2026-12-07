@@ -1,3 +1,4 @@
+import { toggleLightPower } from './lib/light-power'
 import { applyShapeExteriorMaterial, deriveClosedPolygons, segmentsForShape, snapFurniture, snapM, uid } from "@/lib/helpers"
 import { THEME } from "./FloorPlanEditor"
 import type { RoomSceneConfig, SceneConfig } from "./lib/scene-config"
@@ -1952,6 +1953,13 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
             {light && <>
                 <Card>
+                    <PropField label="Power">
+                        <button type="button" aria-pressed={light.enabled !== false && light.intensity > 0}
+                            onClick={() => patchLight(toggleLightPower(light))}
+                            className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm">
+                            {light.enabled !== false && light.intensity > 0 ? 'On - click to switch off' : 'Off - click to switch on'}
+                        </button>
+                    </PropField>
                     <PropField label="Type">
                         <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                             {LIGHT_FIXTURE_LABELS[light.type]}

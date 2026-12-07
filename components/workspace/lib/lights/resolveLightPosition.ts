@@ -110,7 +110,7 @@ const MAX_SHADOW_LIGHTS = 2;
  */
 export function resolveShadowEligibleLightIds(fp: FloorPlanState): Set<string> {
   const eligible = (fp.lights ?? []).filter(
-    (l) => l.type !== "string_lights" && l.intensity > 0 && l.castShadow,
+    (l) => l.enabled !== false && l.type !== "string_lights" && l.intensity > 0 && l.castShadow,
   );
   if (eligible.length <= MAX_SHADOW_LIGHTS) {
     return new Set(eligible.map((l) => l.id));
@@ -140,7 +140,7 @@ export function resolveShadowEligibleLightIdsAcrossFloors(
 
   for (const fp of floorStates) {
     const eligible = (fp.lights ?? []).filter(
-      (l) => l.type !== "string_lights" && l.intensity > 0 && l.castShadow,
+      (l) => l.enabled !== false && l.type !== "string_lights" && l.intensity > 0 && l.castShadow,
     );
     if (eligible.length === 0) continue;
 

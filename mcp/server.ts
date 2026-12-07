@@ -38,9 +38,10 @@ import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
 import { recordCatalogGaps } from './catalog-gaps';
 import { registerWorkspaceBuildTools } from './workspace-build';
 import { contractVersion } from './contract-version';
+import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
-export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
+export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. For the modern reference furniture family, read get_design_guidance topic furniture_models. For clickable 3D bulbs and saved power, read topic lighting; use update_light enabled and set_scene_lighting lights_enabled without changing intensity. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
@@ -83,6 +84,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true, roofs: true,
+        reference_furniture: true, fixture_power_control: true, clickable_3d_light_controls: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
         editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
         workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), furniture_material_editing: true, furniture_material_tint: true, stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
@@ -93,6 +95,12 @@ export function createServer(principal: McpPrincipal, origin: string) {
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
       furniture_finishes: { operations: ['place_furniture', 'move_furniture'], material_domain: 'furniture',
         fields: ['material_id', 'material_tint', 'finish_palette'], guidance_topic: 'furniture_finishes', prompt: 'restyle_furniture' },
+      reference_furniture: { family: REFERENCE_FURNITURE_FAMILY, asset_ids: Object.keys(REFERENCE_FURNITURE_INFO),
+        guidance_topic: 'furniture_models', default_for: 'modern built-in furniture', schematic_appearance: 'approximate footprints' },
+      lighting_power: { operations: ['add_light', 'update_light', 'set_scene_lighting'], fixture_field: 'enabled',
+        master_field: 'lights_enabled', independent_brightness: 'intensity', preserves_brightness: true,
+        rgb_required: false, editor_controls: 'Bulb buttons above active-floor fixtures in 3D editing mode; Power in object properties.',
+        inspection_fields: ['enabled', 'is_on', 'effective_intensity', 'entity_hash'], guidance_topic: 'lighting' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Stair and railing details render in the editor WebGL view. Schematic previews simplify non-straight stairs; elevator meshes do not use railings. Spiral stairs use one outer railing; side none hides it.',

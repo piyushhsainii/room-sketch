@@ -184,9 +184,9 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     const itemTransparent = transparent || opacity < 1
 
     const effectiveCastShadow = forceCastShadow ?? false
-    const intensity = Math.max(0, light.intensity)
+    const intensity = light.enabled === false ? 0 : Math.max(0, light.intensity)
     const stripMode = roomRgbEnabled() && light.type === 'shelf_strip' ? light.mode : undefined
-    const stripGlow = SHELF_EMISSIVE_INTENSITY * (roomRgbEnabled() ? Math.min(1, intensity) : 1)
+    const stripGlow = intensity > 0 ? SHELF_EMISSIVE_INTENSITY * (roomRgbEnabled() ? Math.min(1, intensity) : 1) : 0
     const reduceMotion = useReducedMotion()
     const invalidate = useThree(state => state.invalidate)
     const diffuser = useRef<THREE.MeshStandardMaterial>(null)

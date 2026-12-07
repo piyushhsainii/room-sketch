@@ -112,6 +112,11 @@ test('HTTP initialization, tool discovery, resources and prompts work through th
 });
 
 test('workspace guidance and suitability search guide fixture and surface selection', async () => {
+  const capabilities = value(await rpc('tools/call', { name: 'get_capabilities', arguments: {} }));
+  expect(capabilities.features).toMatchObject({ reference_furniture: true, fixture_power_control: true, clickable_3d_light_controls: true });
+  expect(capabilities.lighting_power).toMatchObject({ fixture_field: 'enabled', master_field: 'lights_enabled', rgb_required: false });
+  const models = value(await rpc('tools/call', { name: 'get_design_guidance', arguments: { topic: 'furniture_models' } }));
+  expect(models.furniture_models.join(' ')).toContain('reference-modern-v1');
   const guidance = value(await rpc('tools/call', { name: 'get_design_guidance', arguments: { topic: 'lighting' } }));
   expect(guidance.lighting.join(' ')).toMatch(/general, task and accent/);
   const lights = value(await rpc('tools/call', { name: 'search_catalog', arguments: { kind: 'lights', query: 'retail display' } }));

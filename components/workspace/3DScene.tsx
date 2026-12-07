@@ -1,3 +1,4 @@
+import { LightPowerControls } from './LightPowerControls'
 import {WeatherEffects} from './WeatherEffects'
 import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-weather'
 import {SceneBatch,useScenePreparing} from './ScenePreparation'
@@ -527,6 +528,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                         <meshBasicMaterial color="#2563eb" depthTest={false} depthWrite={false} />
                     </mesh>
                 )) : null}
+            {editing && onChangeObject && <LightPowerControls fp={activeFp} onChange={onChangeObject} />}
             {editing && onSelect && (
                 <InteractiveScene key={activeFloorId} geometry={geometryRef} activeFloor={activeFloorRef}
                     fp={activeFp} selectedId={selectedId} panel={objectPanel} panelPortal={panelPortal}

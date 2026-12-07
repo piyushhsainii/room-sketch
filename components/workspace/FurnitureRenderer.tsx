@@ -12,6 +12,8 @@ import { isRug, RUG_FINISHES, RUG_TOP_OFFSET, type RugFinish } from './lib/gamin
 import { DoubleSide } from 'three'
 import { SceneTextures } from './texture/scene-textures'
 import { furnitureYaw } from './lib/furniture-transform'
+import { REFERENCE_FURNITURE } from './lib/reference-furniture'
+import { ReferenceFurnitureMesh } from './mesh/ReferenceFurnitureMesh'
 
 
 export function FurnitureRenderer(props: {
@@ -31,7 +33,7 @@ export function FurnitureRenderer(props: {
     const fallback = <FurnitureMesh {...props} />
     return (
         <>
-        {(!def || f.forceProcedural) ? fallback :
+        {REFERENCE_FURNITURE.has(f.type) && !f.forceProcedural && f.variant !== 'classical' ? <ReferenceFurnitureMesh {...props} /> : (!def || f.forceProcedural) ? fallback :
         <GLTFErrorBoundary key={f.type} fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'model_fallback' } }}>{fallback}</group>}>
             <Suspense fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'loading' } }}>{fallback}</group>}>
                 <GLTFFurnitureMesh {...props} def={def} />

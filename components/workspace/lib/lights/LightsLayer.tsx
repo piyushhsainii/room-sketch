@@ -8,6 +8,7 @@ import { LightFixtureMesh } from "../../mesh/lights-mesh"
 import { StringLightsMesh } from "../../mesh/string-lights-mesh"
 import { PlacedLight } from "../../lights-constant"
 
+import { poweredLight } from '../light-power'
 import { SceneLightsEnabled } from '../render-policy'
 
 type LightsLayerProps = {
@@ -53,7 +54,7 @@ export function LightsLayer({
             {stringLights.map((light) => (
                 <group key={light.id} userData={{ workspaceId: light.id }}>
                     <StringLightsMesh
-                        light={enabled ? light : { ...light, intensity: 0 }}
+                        light={poweredLight(light, enabled)}
                         fp={fp}
                         realLight={realLightIds?.has(light.id) ?? true}
                     />
@@ -68,7 +69,7 @@ export function LightsLayer({
                 return (
                     <group key={light.id} userData={{ workspaceId: light.id }}>
                         <LightFixtureMesh
-                            light={enabled ? light : { ...light, intensity: 0 }}
+                            light={poweredLight(light, enabled)}
                             realLight={realLightIds?.has(light.id) ?? true}
                             position={t.pos}
                             rotation={t.rot}

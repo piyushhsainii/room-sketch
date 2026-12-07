@@ -8,6 +8,7 @@ export function StringLightsMesh({ light, fp, selected, onSelect, realLight = tr
     onSelect?: () => void
     realLight?: boolean
 }) {
+    const intensity = light.enabled === false ? 0 : light.intensity
     const nodes = (light.pathNodeIds ?? []).map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as LineNode[]
     if (nodes.length < 2) return null
 
@@ -37,15 +38,15 @@ export function StringLightsMesh({ light, fp, selected, onSelect, realLight = tr
             {points.map((p, i) => (
                 <mesh key={i} position={p}>
                     <sphereGeometry args={[0.02, 8, 8]} />
-                    <meshStandardMaterial color={light.color} emissive={light.color} emissiveIntensity={light.intensity > 0 ? 2.5 : 0} toneMapped={false} />
+                    <meshStandardMaterial color={light.color} emissive={light.color} emissiveIntensity={intensity > 0 ? 2.5 : 0} toneMapped={false} />
                 </mesh>
             ))}
             {/* ONE shared light for the whole string, per the plan's cost note —
                 positioned at the path midpoint rather than one real light per bulb */}
-            {realLight && light.intensity > 0 && <pointLight
+            {realLight && intensity > 0 && <pointLight
                 position={points[Math.floor(points.length / 2)]}
                 color={light.color}
-                intensity={light.intensity}
+                intensity={intensity}
                 distance={4}
                 decay={2}
                 castShadow={false}

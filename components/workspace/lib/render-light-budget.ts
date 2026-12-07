@@ -27,7 +27,7 @@ export function resolveRealLightIds(floors: readonly Floor[], activeFloorId: str
                 general: new Map(), outdoor: new Map(), cove: new Map(),
             }
             for (const light of floor.state.lights) {
-                if (light.intensity <= 0 || (light.type === 'shelf_strip' && light.mode === 'music_reactive')) continue
+                if (light.enabled === false || light.intensity <= 0 || (light.type === 'shelf_strip' && light.mode === 'music_reactive')) continue
                 if (light.type === 'string_lights' && (light.pathNodeIds?.length ?? 0) < 2) continue
                 const transform = resolveLightTransform(light, floor.state)
                 if (!transform) continue

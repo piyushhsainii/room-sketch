@@ -124,6 +124,7 @@ export type SceneJSON = {
     wall_type?: WallType; // NEW
   }[];
   lights?: SceneLight[];
+  lights_enabled?: boolean;
   outdoor_objects: SceneOutdoorObject[];
   wall_decor?: PlacedWallDecor[];
   segment_openings?: SceneSegmentOpening[]; // NEW

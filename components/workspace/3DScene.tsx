@@ -1,4 +1,5 @@
 import { LightPowerControls } from './LightPowerControls'
+import { SmoothOrbitZoom, cancelSmoothOrbitZoom } from './SmoothOrbitZoom'
 import {WeatherEffects} from './WeatherEffects'
 import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-weather'
 import {SceneBatch,useScenePreparing} from './ScenePreparation'
@@ -214,6 +215,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     requestAnimationFrame(apply)
                     return
                 }
+                cancelSmoothOrbitZoom(controls)
                 controls.object.position.set(...view.position)
                 controls.target.set(...view.target)
                 controls.update()
@@ -226,6 +228,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             if (visibleBounds.isEmpty()) return
             const direction = preset === 'preset-top' ? new THREE.Vector3(0, 1, 0.051) : new THREE.Vector3(0.64, 0.7, 1)
             const view = fitPreviewCamera(visibleBounds, direction, fov, aspect)
+            cancelSmoothOrbitZoom(controls)
             controls.target.copy(view.target)
             controls.object.position.copy(view.position)
             controls.update()
@@ -324,6 +327,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         const controls = controlsRef.current
         if (!controls) return
 
+        cancelSmoothOrbitZoom(controls)
         const { position: targetPos, target: targetLookAt } = overview
         if (!hasFramed.current) {
             hasFramed.current = true
@@ -537,6 +541,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             {walkMode ? (
                 <WalkModeControls key={activeFloorId} fp={activeFp} surfacesKey={floorsToRender} pose={walkPoseRef} onExit={onExitWalk} />
             ) : (
+                <>
                 <OrbitControls
                     onStart={onCameraInteraction}
                     ref={controlsRef}
@@ -556,6 +561,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     maxDistance={maxOrbitDistance}
                     screenSpacePanning={false}
                 />
+                <SmoothOrbitZoom />
+                </>
             )}
         </SceneTextures.Provider>
         </CheapPreviewGlass.Provider>

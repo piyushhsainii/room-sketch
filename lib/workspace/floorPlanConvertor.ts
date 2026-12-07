@@ -692,6 +692,7 @@ function convertSingleFloorJSON(
   }));
 
   const furniture: PlacedFurniture[] = (json.furniture ?? []).map(f => ({ ...f,
+    materialId: f.material_id ?? f.materialId,
     ...(f.indoorAnchor?.kind === 'room_edge' && { indoorAnchor: { ...f.indoorAnchor,
       targetId: roomIdReverseMap.get(f.indoorAnchor.targetId) ?? f.indoorAnchor.targetId } }),
   }));

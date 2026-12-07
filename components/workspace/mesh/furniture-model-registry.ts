@@ -1,5 +1,6 @@
 // furniture-model-registry.ts
 import { CUSTOM_ASSET_ENTRIES } from "../lib/custom-furniture";
+import { SEATING_MODEL_YAW } from '../lib/furniture-transform';
 import { ArmchairIcon, SofaIcon } from "lucide-react";
 import type {
   FurnitureType,
@@ -32,6 +33,7 @@ export const LOUNGE_SEAT_HEIGHT = .85;
 export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
   // ─── Seating (verified: sofa) ───
   sofa: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("loungeDesignSofa"),
     nativeSize: [1.12, 0.4, 0.41],
     materialSlots: ["carpetBlue"],
@@ -42,6 +44,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     previewUrl: P("loungeDesignSofa"),
   },
   sofa_l: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("loungeSofaCorner"),
     nativeSize: [1.5, 0.4, 1.5],
     materialSlots: [], // TODO verify
@@ -51,6 +54,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     previewUrl: P("loungeDesignSofaCorner"),
   },
   single_sofa: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("loungeChair"),
     nativeSize: [0.7, 0.4, 0.7],
     materialSlots: [],
@@ -60,6 +64,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     previewUrl: P("loungeChair"),
   },
   chair: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("chair"),
     nativeSize: [0.45, 0.85, 0.45],
     materialSlots: [],
@@ -68,6 +73,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     previewUrl: P("chair"),
   },
   lounge_recliner: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("loungeChairRelax"),
     nativeSize: [0.75, 0.75, 0.9],
     materialSlots: [],
@@ -76,6 +82,7 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
     previewUrl: P("loungeChairRelax"),
   },
   desk_chair: {
+    rotationOffset: [0, SEATING_MODEL_YAW, 0],
     url: M("chairDesk"),
     nativeSize: [0.5, 0.9, 0.5],
     materialSlots: [],

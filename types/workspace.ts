@@ -93,7 +93,7 @@ export type SceneOutdoorObject = {
 
 export type SceneJSON = {
   rooms: SceneRoom[];
-  furniture: PlacedFurniture[];
+  furniture: (PlacedFurniture & { material_id?: string })[];
   door_style?: DoorStyle;
   stairs: PlacedStairs[];
   global_wall_material?: WallMaterial;

@@ -57,10 +57,9 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     // and pointer guides affect the editor, but do not change the Solid geometry.
     const traceRevision = useMemo(() => [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality],
         [activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed, quality])
-    // Adding/removing a floor changes the shared light shader topology. Existing
-    // batches need warming too, before the next full draw (not just new meshes).
-    const shaderRevision=useMemo(()=>[floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather,sceneConfig?.lightsEnabled],
-        [floors,activeFp,activeFloorId,viewMode,sceneProps.inspection,sceneProps.inspectionFloors,quality,showTextures,sceneConfig?.weather,sceneConfig?.lightsEnabled])
+    // Geometry batches prepare their own changes. The draw guard handles light
+    // topology; moving or resizing furniture must not recompile every floor.
+    const shaderRevision=useMemo(()=>[quality,showTextures], [quality,showTextures])
     const cameraOptions = useMemo(() => ({
         position: [height * 3, height * 4, height * 4] as [number, number, number],
         fov: 45, near: 0.1, far: 500,
@@ -101,7 +100,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
-            {(!rendered || loadingAssets || preparation.busy) && <WorkspaceLoading label="Preparing 3D scene…" />}
+            {!rendered && <WorkspaceLoading label="Preparing 3D scene…" />}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>

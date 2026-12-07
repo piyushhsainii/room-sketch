@@ -9,11 +9,13 @@ import type { PlacedFurniture } from '../lib/furniture-constants'
 import type { FurnitureModelDef } from './furniture-model-registry'
 
 import { getMaterialsFor } from '../texture/universalMaterials'
+import { MATERIAL_REGISTRY } from '../lib/constants'
 import { useTextureMaterialProps } from './furnitureMesh'
 import { useClickVsDrag } from '@/lib/helpers'
 import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { removeSurfaceMaps, SceneTextures } from '../texture/scene-textures'
 import { staticFurnitureTemplate } from '../lib/static-furniture-template'
+import { furnitureYaw } from '../lib/furniture-transform'
 import { SceneRenderOptimizations } from '../lib/render-policy'
 import { CheapPreviewGlass } from '../PreviewGlassMaterial'
 import { previewGlassParameters } from '../lib/preview-glass'
@@ -190,6 +192,10 @@ export function GLTFFurnitureMesh({
         textureScale,
         false,
     )
+    // Authored models contain flat colors. Supply actual surface maps even when
+    // no explicit finish was selected, retaining each slot's color/palette.
+    const { textures: woodTextures } = useTextureMaterialProps(furnitureMaterialUrls(MATERIAL_REGISTRY.wood, '#FFFFFF'), .1, .1, false)
+    const { textures: fabricTextures } = useTextureMaterialProps(furnitureMaterialUrls(MATERIAL_REGISTRY.fabric, '#FFFFFF'), .1, .1, false)
     // -------------------------------------------------------------------------
     // DEBUG GLTF MATERIALS / UVs
     // -------------------------------------------------------------------------
@@ -249,7 +255,7 @@ export function GLTFFurnitureMesh({
         const restored: { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; materials: THREE.Material[] }[] = []
         const signature=JSON.stringify([f.finishPalette,f.materialTint,f.type,def.materialSlots,overrideMat,
             opacity,itemTransparent,showTextures,cheapGlass,textureScale,
-            Object.entries(textures).map(([name,texture])=>[name,texture?.uuid])])
+            [textures,woodTextures,fabricTextures].map(maps=>Object.entries(maps).map(([name,texture])=>[name,texture?.uuid]))])
         cloned.traverse((obj) => {
             const mesh = obj as THREE.Mesh
 
@@ -307,7 +313,15 @@ export function GLTFFurnitureMesh({
                     mat instanceof THREE.MeshPhysicalMaterial
                 ) {
                     const surface = furnitureSurface(matName)
-                    if (surface && (!overrideMat || !eligible)) applyFurnitureSurface(mat, surface, f.finishPalette, showTextures)
+                    if (surface && (!overrideMat || !eligible)) {
+                        const defaults = surface === 'wood' ? woodTextures : surface === 'upholstery' ? fabricTextures : {}
+                        if (showTextures) {
+                            mat.normalMap ??= defaults.normalMap ?? null
+                            mat.roughnessMap ??= defaults.roughnessMap ?? null
+                        }
+                        applyFurnitureSurface(mat, surface, f.finishPalette, showTextures)
+                        if (mat.roughnessMap) mat.roughness = 1
+                    }
                     if (/glass|mirror/i.test(matName) && (!overrideMat || !eligible)) applyFurnitureGlazing(mat, f.type === 'mirror')
                     if (overrideMat && eligible) {
                         // The selected finish replaces every surface map on eligible slots.
@@ -387,6 +401,8 @@ export function GLTFFurnitureMesh({
         showTextures,
         cheapGlass,
         textures,
+        woodTextures,
+        fabricTextures,
         status,
         textureScale,
         gl,
@@ -464,7 +480,7 @@ export function GLTFFurnitureMesh({
             position={[f.x, f.heightOffset ?? 0, f.z]}
             rotation={[
                 0,
-                f.rotation +
+                furnitureYaw(f.rotation) +
                 (f.rotationOffset ?? 0) +
                 (def.rotationOffset?.[1] ?? 0),
                 0,

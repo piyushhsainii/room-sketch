@@ -80,14 +80,15 @@ export function ScenePreparation({children,onProgress,assets,loaded,revision,fra
  });
  return <Preparation.Provider value={runtime}>{children}</Preparation.Provider>;
 }
-/** Retain the last committed batch while the next version is prepared. */
+/** Stage newly mounted geometry; subsequent edits use normal React commits. */
 export function SceneBatch({children}:{children:ReactNode}){
  const runtime=useContext(Preparation);const key=useMemo(()=>({}),[]);const group=useRef<Group>(null);
+ const [prepared,setPrepared]=useState(false);
  const [committed,setCommitted]=useState<{node:ReactNode;complete:()=>void}|null>(null);
  useLayoutEffect(()=>{
-  if(!runtime)return;
+  if(!runtime||prepared)return;
   return runtime.queue.enqueue(key,()=>new Promise<void>(complete=>{setCommitted({node:children,complete})}));
- },[children,key,runtime]);
+ },[children,key,runtime,prepared]);
  useLayoutEffect(()=>{
   if(!runtime||!group.current)return;const current=group.current;runtime.groups.add(current);
   return ()=>{runtime.groups.delete(current);};
@@ -96,11 +97,13 @@ export function SceneBatch({children}:{children:ReactNode}){
   if(!committed||!runtime||!group.current)return;
   let active=true;
   // Give React/Three a paint opportunity before starting the shader batch.
-  const frame=requestAnimationFrame(()=>{void runtime.warm(group.current!).catch(()=>{}).finally(()=>{if(active)committed.complete();});});
+  const frame=requestAnimationFrame(()=>{void runtime.warm(group.current!).catch(()=>{}).finally(()=>{if(active){setPrepared(true);committed.complete();}});});
   return ()=>{active=false;cancelAnimationFrame(frame);committed.complete();};
  },[committed,runtime]);
  if(!runtime)return <>{children}</>;
- return <group ref={group}><Suspense fallback={null}>{committed?.node}</Suspense></group>;
+ // Once mounted, normal edits commit directly. Requeueing every new React
+ // element would stop drawing the entire building on every slider change.
+ return <group ref={group}><Suspense fallback={null}>{prepared?children:committed?.node}</Suspense></group>;
 }
 
 const neverPreparing=()=>false;

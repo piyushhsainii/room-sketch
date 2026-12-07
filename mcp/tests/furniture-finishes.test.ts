@@ -24,6 +24,15 @@ test('catalog leather, grey tint and larger sofa dimensions survive canonical an
   expect(inspectRequirements(canonical, undefined, [{ item: 'leather-012' }])[0].status).toBe('placed');
 });
 
+test('scene imports apply a furniture finish supplied only as material_id', () => {
+  const { document } = setup();
+  const scene = projectFloorPlanToSceneJSON(document.projectFloorPlan, document.sceneConfig);
+  delete scene.furniture[0].materialId;
+  scene.furniture[0].material_id = 'leather-012';
+  const reloaded = sceneJSONToFloorPlanState(scene);
+  expect(reloaded.fp.furniture[0].materialId).toBe('leather-012');
+});
+
 test('restyling and clearing finishes preserve IDs, geometry and stale-state checks', () => {
   const { document, floor, refs } = setup(), sofa = document.projectFloorPlan.floors[0].state.furniture[0];
   const styled = applyOperations(document, [{ op: 'move_furniture', floor_id: floor, id: refs.sofa,

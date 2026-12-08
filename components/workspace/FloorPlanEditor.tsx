@@ -3608,6 +3608,12 @@ export default function FloorPlanEditor({
         setFp(next)
     }, [pushHistory, setFp])
 
+    const updateFloorFromPreview = useCallback((floorId: string, update: (current: FloorPlanState) => FloorPlanState) => {
+        pushHistory()
+        replaceDocument(plan => ({ ...plan, floors: plan.floors.map(floor =>
+            floor.id === floorId ? { ...floor, state: update(floor.state) } : floor) }))
+    }, [pushHistory, replaceDocument])
+
     const objectPanel = useMemo(() => interactiveMode && selectedId ? (
         <PropsPanel fp={fp} selectedId={selectedId} inViewport
             onChange={next => updateFromPreview(() => next)}
@@ -3639,7 +3645,7 @@ export default function FloorPlanEditor({
                 style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: THEME.bg, fontFamily: 'var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif', color: THEME.text, overflow: 'hidden', maxHeight: '100vh', maxWidth: '100vw' }}
             >
                 {/* ── Top bar ────────────────────────────────────────────────────── */}
-                <div className='z-99999]'>
+                <div style={{ position: 'relative', zIndex: 100 }}>
                     {process.env.NODE_ENV === 'development' &&
                         typeof window !== 'undefined' &&
                         new URLSearchParams(window.location.search).get('performance') === '1' &&
@@ -4050,6 +4056,7 @@ export default function FloorPlanEditor({
                                         onSelect={handleSceneSelect}
                                         objectPanel={objectPanel}
                                         onChangeObject={updateFromPreview}
+                                        onChangeFloor={updateFloorFromPreview}
                                         overlappingIds={overlappingIds}
                                         revisionHighlights={revisionHighlights}
                                         cutoutDrawInProgress={cutoutArmed}

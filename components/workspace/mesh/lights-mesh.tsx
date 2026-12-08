@@ -325,7 +325,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     position={[0, -1.1, 2.8]}
                 />
 
-                {realLight && stripRealLight && stripIntensity > 0 && <spotLight
+                {realLight && stripRealLight && <spotLight
                     ref={stripSpot}
                     position={[0, -0.025, 0.055]}
                     target={targetRef.current}
@@ -394,7 +394,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                         position={[0, -3, 0]}
                     />
 
-                    {realLight && intensity > 0 && <spotLight
+                    {realLight && <spotLight
                         position={bulbPos}
                         target={targetRef.current}
                         color={light.color}
@@ -469,7 +469,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                 />
             </mesh>
 
-            {realLight && intensity > 0 && <pointLight
+            {realLight && <pointLight
                 position={bulbPos}
                 color={light.color}
                 intensity={

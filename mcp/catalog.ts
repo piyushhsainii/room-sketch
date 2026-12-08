@@ -54,6 +54,7 @@ const lightUses = {
 
 export function furnitureCatalog() {
   const library = FURNITURE_CATALOG.filter(entry => {
+    if (entry.type === 'lamp' || entry.type === 'led_strip') return false;
     const model = FURNITURE_MODELS[entry.type];
     return model && model.available !== false;
   }).map(entry => {
@@ -88,7 +89,7 @@ export function lightCatalog() {
     id, label: LIGHT_FIXTURE_LABELS[id], anchor: LIGHT_PLACEMENT_KIND[id] === 'free-point' ? 'point' : 'room_wall',
     defaults: LIGHT_FIXTURE_DEFAULTS[id], suitable_for: lightUses[id],
     power_control: { operation: 'update_light', field: 'enabled', default: true, preserves_brightness: true,
-      editor: 'Clickable bulb above the fixture in 3D editing mode and Power in object properties.' },
+      editor: 'Automatic clickable bulb in orbit, split, Walk and Edit in 3D views on every visible floor; Power in object properties.' },
   }));
 }
 

@@ -76,6 +76,7 @@ type Scene3DProps = {
     objectPanel?: ReactNode
     panelPortal?: RefObject<HTMLDivElement | null>
     onChangeObject?: (update: (current: FloorPlanState) => FloorPlanState) => void
+    onChangeFloor?: (floorId: string, update: (current: FloorPlanState) => FloorPlanState) => void
     overlappingIds?: Set<string>
     revisionHighlights?: RevisionEntityChange[]
     cutoutDrawInProgress: boolean
@@ -110,6 +111,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         objectPanel,
         panelPortal,
         onChangeObject,
+        onChangeFloor,
         overlappingIds,
         revisionHighlights,
         activeFp: liveFp,
@@ -532,7 +534,13 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                         <meshBasicMaterial color="#2563eb" depthTest={false} depthWrite={false} />
                     </mesh>
                 )) : null}
-            {editing && onChangeObject && <LightPowerControls fp={activeFp} onChange={onChangeObject} />}
+            {floorsToRender.map(floor => {
+                const onChange = onChangeFloor ? (update: (current: FloorPlanState) => FloorPlanState) => onChangeFloor(floor.id, update)
+                    : floor.id === activeFloorId ? onChangeObject : undefined
+                return onChange && <group key={'light-controls:' + floor.id} position={[0, floorY(floor), 0]}>
+                    <LightPowerControls fp={floor.id === activeFloorId ? activeFp : floor.state} onChange={onChange} />
+                </group>
+            })}
             {editing && onSelect && (
                 <InteractiveScene key={activeFloorId} geometry={geometryRef} activeFloor={activeFloorRef}
                     fp={activeFp} selectedId={selectedId} panel={objectPanel} panelPortal={panelPortal}

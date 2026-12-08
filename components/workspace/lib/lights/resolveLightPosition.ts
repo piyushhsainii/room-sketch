@@ -21,6 +21,7 @@ export function resolveLightTransform(
 ): ResolvedLightTransform {
   const host = light.indoorAnchor && resolveIndoorAnchor(light.indoorAnchor, fp);
   if (host) return { pos: [host.x, host.y, host.z], rot: host.rotation };
+  if (light.indoorAnchor) return null;
   const inward = light.facingInward ?? true;
   const faceDir = inward ? 1 : -1;
 

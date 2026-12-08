@@ -43,7 +43,7 @@ export function StringLightsMesh({ light, fp, selected, onSelect, realLight = tr
             ))}
             {/* ONE shared light for the whole string, per the plan's cost note —
                 positioned at the path midpoint rather than one real light per bulb */}
-            {realLight && intensity > 0 && <pointLight
+            {realLight && <pointLight
                 position={points[Math.floor(points.length / 2)]}
                 color={light.color}
                 intensity={intensity}

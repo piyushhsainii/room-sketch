@@ -1,6 +1,7 @@
-import { applyOperations, emptyDocument } from '../document'
+import { applyOperations, emptyDocument, validateDocument } from '../document'
 import { operationsSchema, describeOperationShape } from '../schemas'
-import { furnitureCatalog } from '../catalog'
+import { furnitureCatalog, lightCatalog } from '../catalog'
+import { lightControlPosition } from '@/components/workspace/lib/light-controls'
 import { getScene, getRoomSummary } from '../scene-inspection'
 import { payloadHash } from '../payload-hash'
 import { DESIGN_GUIDANCE } from '../design-guidance'
@@ -16,6 +17,30 @@ function setup(enabled = true) {
     ]))
     return { ...result, floor_id }
 }
+
+test('MCP creates controllable native sources for every advertised fixture type', () => {
+    const source = emptyDocument(), floor_id = source.projectFloorPlan.activeFloorId
+    const { document } = applyOperations(source, operationsSchema.parse([
+        { op: 'add_room', floor_id, ref: 'room', label: 'Room', x: 0, z: 0, width: 8, depth: 8 },
+        ...lightCatalog().map(light => ({ op: 'add_light', floor_id, ref: light.id, type: light.id,
+            anchor: light.anchor === 'point' ? { kind: 'point', x: 2, z: 2 } : { kind: 'room_wall', room_id: 'room', wall: 'north', position: 2 } })),
+    ]))
+    const fp = document.projectFloorPlan.floors[0].state
+    expect(fp.lights).toHaveLength(lightCatalog().length)
+    for (const light of fp.lights) expect(lightControlPosition(light, fp)).not.toBeNull()
+    fp.lights[0] = { ...fp.lights[0], indoorAnchor: undefined, roomId: 'missing', wall: 'north' }
+    expect(validateDocument(document)).toContainEqual(expect.objectContaining({ code: 'unresolved_light_control', severity: 'error' }))
+})
+
+test('MCP prevents furniture-only lamps from bypassing native lighting', () => {
+    const source = emptyDocument(), floor_id = source.projectFloorPlan.activeFloorId
+    for (const asset_id of ['lamp', 'led_strip']) {
+        expect(furnitureCatalog().some(item => item.id === asset_id)).toBe(false)
+        expect(() => applyOperations(source, operationsSchema.parse([
+            { op: 'place_furniture', floor_id, ref: asset_id, asset_id, x: 1, z: 1, rotation: 0 },
+        ]))).toThrow('Use add_light')
+    }
+})
 
 test('every reference model, including the island, is discoverable with appearance knowledge', () => {
     const catalog = furnitureCatalog()

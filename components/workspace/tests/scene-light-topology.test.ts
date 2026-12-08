@@ -4,6 +4,7 @@ test('topology follows committed types, visibility, layers and shadow flags, but
  const scene=new Scene(),camera=new PerspectiveCamera(),a=new PointLight(),b=new SpotLight(),hidden=new Group();
  scene.add(a,b,hidden);hidden.visible=false;hidden.add(new PointLight());
  const original=sceneLightTopology(scene,camera);a.position.x=42;a.intensity=3;a.color.set('red');expect(sceneLightTopology(scene,camera)).toBe(original);
+ a.intensity=0;b.intensity=0;expect(sceneLightTopology(scene,camera)).toBe(original);
  a.castShadow=true;expect(sceneLightTopology(scene,camera)).not.toBe(original);a.castShadow=false;
  b.layers.set(1);expect(sceneLightTopology(scene,camera)).not.toBe(original);b.layers.set(0);
  expect(sceneLightTopology(scene,camera)).toBe(original);scene.remove(b);scene.add(new PointLight());expect(sceneLightTopology(scene,camera)).not.toBe(original);

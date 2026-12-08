@@ -16,6 +16,7 @@ import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/wor
 import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
+import { lightControlPosition } from '@/components/workspace/lib/light-controls';
 import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
 import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
 import { McpToolError } from './errors';
@@ -109,6 +110,10 @@ export function validateDocument(document: DesignDocument): Diagnostic[] {
     };
     const fp = floor.state;
     const roomZones = zones(fp);
+    for (const light of fp.lights ?? []) {
+      if (!lightControlPosition(light, fp)) add('error', 'unresolved_light_control', light.id,
+        'Light has no valid control position. Repair its room, wall, furniture or path anchor before saving.');
+    }
     for (const room of fp.rooms) {
       if (![room.x, room.z, room.width, room.depth].every(Number.isFinite) || room.width <= 0 || room.depth <= 0)
         add('error', 'invalid_dimensions', room.id, 'Room coordinates must be finite and dimensions positive.');
@@ -334,6 +339,8 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         changes.push(`Updated opening ${opening.id}`); break;
       }
       case 'place_furniture': {
+        if (operation.asset_id === 'lamp' || operation.asset_id === 'led_strip')
+          throw new McpToolError('use_light_fixture', 'Use add_light with floor_lamp or shelf_strip instead of decorative furniture so every light source has saved power and a clickable bulb control.');
         const asset = furnitureCatalog().find(item => item.id === operation.asset_id);
         if (!asset) throw new McpToolError('unsupported_asset', 'Use an asset ID returned by search_catalog.');
         if (operation.workstation !== undefined && asset.id !== 'desk') throw new McpToolError('unsupported_asset', 'Workstation details require the desk asset.');

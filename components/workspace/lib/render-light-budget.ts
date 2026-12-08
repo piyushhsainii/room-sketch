@@ -1,6 +1,7 @@
 import type { Floor } from './floor-data'
 import type { SceneQuality } from '../hooks/useSceneQuality'
 import { resolveLightTransform } from './lights/resolveLightPosition'
+import { workspaceLights } from './light-controls'
 
 export const REAL_LIGHT_LIMITS = { performance: 8, balanced: 16, high: 32 } as const
 
@@ -26,8 +27,9 @@ export function resolveRealLightIds(floors: readonly Floor[], activeFloorId: str
             const zones: Record<Layer, Map<string, { id: string; priority: number }[]>> = {
                 general: new Map(), outdoor: new Map(), cove: new Map(),
             }
-            for (const light of floor.state.lights) {
-                if (light.enabled === false || light.intensity <= 0 || (light.type === 'shelf_strip' && light.mode === 'music_reactive')) continue
+            for (const light of workspaceLights(floor.state)) {
+                // Reserve slots even while off: power changes must only update
+                // uniforms, never change scene topology and recompile shaders.
                 if (light.type === 'string_lights' && (light.pathNodeIds?.length ?? 0) < 2) continue
                 const transform = resolveLightTransform(light, floor.state)
                 if (!transform) continue

@@ -14,6 +14,11 @@ import { SceneTextures } from './texture/scene-textures'
 import { furnitureYaw } from './lib/furniture-transform'
 import { REFERENCE_FURNITURE } from './lib/reference-furniture'
 import { ReferenceFurnitureMesh } from './mesh/ReferenceFurnitureMesh'
+import { furnitureLight } from './lib/light-controls'
+import { poweredLight } from './lib/light-power'
+import { SceneLightsEnabled } from './lib/render-policy'
+import { LightFixtureMesh } from './mesh/lights-mesh'
+import type { PlacedLight } from './lights-constant'
 
 
 export function FurnitureRenderer(props: {
@@ -24,8 +29,11 @@ export function FurnitureRenderer(props: {
     onSelect?: (id: string) => void
     opacity?: number
     transparent?: boolean
+    realLight?: boolean
 }) {
     const { f } = props
+    const legacyLight = furnitureLight(f)
+    if (legacyLight) return <LegacyLightFurniture {...props} light={legacyLight} />
     if (isRug(f.type)) return <RugFurniture {...props} />
     if (isCustomAsset(f.type)) return <CustomFurniture {...props} asset={f.type} />
     const def = FURNITURE_MODELS[f.type]
@@ -43,6 +51,14 @@ export function FurnitureRenderer(props: {
         {f.workstation && f.type === 'desk' && <WorkstationDetails f={f} opacity={props.opacity ?? 1} />}
         </>
     )
+}
+
+function LegacyLightFurniture({ f, light, selected, interactive, onSelect, realLight = true, opacity = 1, transparent = false }: Parameters<typeof FurnitureRenderer>[0] & { light: PlacedLight }) {
+    const enabled = useContext(SceneLightsEnabled)
+    return <LightFixtureMesh light={poweredLight(light, enabled)} position={[f.x, light.heightOffset, f.z]}
+        rotation={furnitureYaw(f.rotation, f.rotationOffset)} opacity={opacity} transparent={transparent}
+        selected={selected} onSelect={interactive && onSelect ? () => onSelect(f.id) : undefined}
+        realLight={realLight} stripRealLight={realLight} forceCastShadow={false} />
 }
 
 function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactive, opacity = 1 }: Parameters<typeof FurnitureRenderer>[0] & { asset: CustomAssetId }) {

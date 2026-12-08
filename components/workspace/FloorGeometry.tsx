@@ -125,6 +125,7 @@ function FloorGeometryImpl({
                 <SceneBatch key={f.id}><group userData={{ workspaceId: f.id }}>
                     <FurnitureRenderer
                         f={f}
+                        realLight={realLightIds?.has(f.id) ?? true}
                         opacity={opacity}
                         transparent={transparent}
                         overlapping={overlappingIds?.has(f.id)}

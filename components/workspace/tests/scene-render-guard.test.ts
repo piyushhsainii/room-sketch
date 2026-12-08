@@ -15,6 +15,12 @@ test('repeated draw attempts share one preparation job and auxiliary passes do n
  scene.overrideMaterial=null;target={};gl.render(scene,camera);target=null
  expect(draw).toHaveBeenCalledTimes(2);expect(queue.enqueue).toHaveBeenCalledTimes(1)
  await job!();gl.render(scene,camera);expect(draw).toHaveBeenCalledTimes(3)
+ // Power changes update uniforms without starting another preparation cycle.
+ const fixture=scene.children.find(object=>object instanceof PointLight) as PointLight
+ fixture.intensity=0;gl.render(scene,camera)
+ fixture.intensity=2;gl.render(scene,camera)
+ expect(queue.enqueue).toHaveBeenCalledTimes(1)
+ expect(draw).toHaveBeenCalledTimes(5)
  scene.add(new PointLight());gl.render(scene,camera);expect(queue.enqueue).toHaveBeenCalledTimes(2)
  cleanup();expect(gl.render).toBe(draw)
 })

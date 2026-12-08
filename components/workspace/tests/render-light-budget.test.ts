@@ -25,14 +25,16 @@ test('a full floor cannot consume every light slot and darken the other floors',
     expect([...resolveRealLightIds([...source].reverse(), 'floor-1', 'balanced')]).toEqual([...ids])
 })
 
-test('disabled lights and unresolved anchors do not consume illumination slots', () => {
+test('power changes retain bounded slots while unresolved anchors are excluded', () => {
     const source = floors(1)
+    source[0].state.lights[1] = { ...source[0].state.lights[1], roomId: 'missing', wall: 'north' }
+    const before = resolveRealLightIds(source, 'floor-0', 'balanced')
     source[0].state.lights[0].intensity = 0
     source[0].state.lights[2].enabled = false
-    source[0].state.lights[1] = { ...source[0].state.lights[1], roomId: 'missing', wall: 'north' }
     const ids = resolveRealLightIds(source, 'floor-0', 'balanced')
-    expect(ids.has('0-light-0')).toBe(false)
-    expect(ids.has('0-light-2')).toBe(false)
+    expect(ids).toEqual(before)
+    expect(ids.has('0-light-0')).toBe(true)
+    expect(ids.has('0-light-2')).toBe(true)
     expect(ids.has('0-light-1')).toBe(false)
     expect(ids.size).toBe(REAL_LIGHT_LIMITS.balanced)
 })

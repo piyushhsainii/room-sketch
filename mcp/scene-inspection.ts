@@ -6,6 +6,7 @@ import { isRug } from '@/components/workspace/lib/gaming-catalog';
 import { furnitureHeight, positionedFurniture } from '@/components/workspace/lib/indoor-anchors';
 import { isCustomAsset } from '@/components/workspace/lib/custom-furniture';
 import { resolveLightTransform } from '@/components/workspace/lib/lights/resolveLightPosition';
+import { lightIsOn, poweredLight } from '@/components/workspace/lib/light-power';
 import { facadePoint, positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anchors';
 import { outdoorFootprint } from '@/components/workspace/lib/outdoor-constants';
 import type { DesignDocument } from './document';
@@ -22,7 +23,7 @@ type Side = EditorOpening['wall'];
 type Edge = { a: Point; b: Point };
 type Zone = { id: string; name: string; polygon: Point[]; rect?: EditorRoom; floorMaterial?: string; wallMaterial?: string;
   wallOverrides?: Record<string, { material?: string }> };
-type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; anchor?: string };
+type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; materialTint?: string; anchor?: string };
 export type Issue = { rule: Rule; severity: 'warning' | 'error'; floor_id: string; entity_ids: string[]; fix_hint: string };
 const SIDES = ['north', 'east', 'south', 'west'] as const;
 const EPSILON = .02;
@@ -83,7 +84,7 @@ export function furniture(fp: FloorPlanState): Item[] {
     const bottom = item.heightOffset ?? 0;
     const height = isCustomAsset(item.type) ? customFurnitureSize(item, item.type)[1] : furnitureHeight(item);
     return { id: item.id, type: item.type, box: furnitureToRect(item.x, item.z, item.rotation, getFurnitureFootprintFor(item)),
-      bottom, top: bottom + height, material: item.materialId, anchor: raw.indoorAnchor?.targetId };
+      bottom, top: bottom + height, material: item.materialId, materialTint: item.materialTint, anchor: raw.indoorAnchor?.targetId };
   });
 }
 
@@ -159,12 +160,14 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
   if (selected.has('furniture')) for (const item of furniture(fp)) {
     all.push({ field: 'furniture', id: item.id, type: item.type, ...center(item.box), y: item.bottom, width: item.box.hw * 2,
       depth: item.box.hd * 2, height: item.top - item.bottom, rotation: round(item.box.rotation * 180 / Math.PI),
-      material_id: item.material, anchor_id: item.anchor });
+      material_id: item.material, material_tint: item.materialTint, anchor_id: item.anchor });
   }
   if (selected.has('lights')) for (const light of fp.lights) {
     const transform = light.type === 'string_lights' ? undefined : resolveLightTransform(light, fp);
     all.push({ field: 'lights', id: light.id, type: light.type, room_id: light.roomId, x: transform?.pos[0], y: transform?.pos[1],
-      z: transform?.pos[2], intensity: light.intensity, color: light.color, mode: light.mode });
+      z: transform?.pos[2], intensity: light.intensity, color: light.color, mode: light.mode,
+      enabled: light.enabled !== false, is_on: document.sceneConfig.lightsEnabled !== false && lightIsOn(light),
+      effective_intensity: poweredLight(light, document.sceneConfig.lightsEnabled !== false).intensity, entity_hash: payloadHash(light) });
   }
   if (selected.has('walls')) for (const wall of fp.lineSegments) {
     const config = document.sceneConfig.rooms.find(item => item.roomId === wall.id);
@@ -320,7 +323,10 @@ export function getRoomSummary(document: DesignDocument, roomId: string, floorId
       contents: [...contents, ...otherContents].slice(0, 40).map(item => ({ id: item.id, type: item.type })),
       content_count: contents.length + otherContents.length,
       lighting: { ambient_intensity: document.sceneConfig.ambientIntensity, fixture_count: lights.length,
-        active_count: lights.filter(light => light.intensity > 0).length, fixtures: lights.slice(0, 20).map(light => ({ id: light.id, type: light.type })) },
+        lights_enabled: document.sceneConfig.lightsEnabled !== false,
+        active_count: document.sceneConfig.lightsEnabled === false ? 0 : lights.filter(lightIsOn).length,
+        fixtures: lights.slice(0, 20).map(light => ({ id: light.id, type: light.type, enabled: light.enabled !== false,
+          intensity: light.intensity, is_on: document.sceneConfig.lightsEnabled !== false && lightIsOn(light) })) },
     };
   }
   throw new McpToolError('not_found', 'Room not found in the selected project.');
@@ -489,7 +495,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         const surfaces = [floorMissing ? 'floor' : '', wallsMissing ? 'walls' : ''].filter(Boolean);
         if (surfaces.length) add('bare_surfaces', 'warning', [room.id], 'Select a finish for the ' + surfaces.join(' and ') + '.');
       }
-      if (rules.has('lighting') && !roomLights(fp, room).some(light => light.intensity > 0)) {
+      if (rules.has('lighting') && (document.sceneConfig.lightsEnabled === false || !roomLights(fp, room).some(lightIsOn))) {
         add('lighting', 'warning', [room.id], 'Add an active light fixture to the room zone.');
       }
       if (rules.has('plan_readability')) {

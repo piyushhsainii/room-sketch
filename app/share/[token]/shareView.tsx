@@ -7,17 +7,19 @@ import SceneErrorBoundary from "@/components/workspace/objects/error-boundary";
 import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
 import { Floor, ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
 import { SceneJSON } from "@/types/workspace";
-import { Canvas } from "@react-three/fiber";
+import dynamic from 'next/dynamic';
+import {WorkspaceLoading} from '@/components/workspace/WorkspaceLoading';
 import Link from "next/link";
 import { ArrowLeft, Footprints, Layers, MessageSquare, Settings2 } from "lucide-react";
 import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
 import { menuButton } from "@/components/ui/editor-menu-theme";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three"
-import Scene3D, { Scene3DHandle } from '@/components/workspace/3DScene'
+import type { Scene3DHandle } from '@/components/workspace/3DScene'
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
 import { QualityControl } from '@/components/workspace/QualityControl'
-import { useSceneQuality } from '@/components/workspace/hooks/useSceneQuality'
+
+const EditorPreview=dynamic(()=>import('@/components/workspace/EditorPreview'),{ssr:false,loading:()=> <WorkspaceLoading label="Loading 3D viewer…"/>});
 
 const controlButton = menuButton + " border border-neutral-200 bg-white hover:bg-neutral-100";
 
@@ -49,7 +51,6 @@ function ViewToggle<T extends string>({
 }
 
 export default function ShareView({ token, initialData }: { token?: string; initialData: ShareProject }) {
-    const [quality] = useSceneQuality()
 
     const data = initialData
 
@@ -78,7 +79,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
     }, [data.floorplan_editor_state, data.scene_json])
 
     const projectFloorPlan: ProjectFloorPlan | null = converted?.projectFloorPlan ?? null
-    const sceneConfig = converted?.sceneConfig! ?? DEFAULT_SCENE_CONFIG
+    const sceneConfig = useMemo(()=>({...DEFAULT_SCENE_CONFIG,...converted?.sceneConfig}),[converted])
 
     const [view, setView] = useState<'2d' | '3d'>('3d')
     const [walkMode, setWalkMode] = useState(false)
@@ -232,45 +233,13 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         This floor plan isn’t available.
                     </p>
                 ) : view === "3d" ? (
-                    <Canvas
-                        shadows={quality !== 'performance'}
-                        frameloop="always"
-                        gl={{
-                            antialias: true,
-                            alpha: false,
-                            powerPreference: 'low-power',
-                            stencil: true,
-                            depth: true,
-                            preserveDrawingBuffer: true,
-                        }}
-                        dpr={quality === 'performance' ? 1 : quality === 'high' ? [1, 2] : [1, 1.5]}
-                        camera={{ position: [8, 10, 12], fov: 50, near: 0.1, far: 500 }}
-                    >
-                        <SceneErrorBoundary fallback={
-                            <mesh>
-                                <boxGeometry args={[0.001, 0.001, 0.001]} />
-                            </mesh>
-                        }>
-                            <Suspense fallback={null}>
-                                <Scene3D
-                                    roof={projectFloorPlan?.roof}
-                                    exportRootRef={exportRootRef}
-                                    ref={scene3DRef}
-                                    activeFp={fp}
-                                    activeFloorId={activeFloor?.id ?? ''}
-                                    floors={floors}
-                                    showUnderlay={showUnderlay}
-                                    viewMode={viewMode}
-                                    selectedId={null}
-                                    // @ts-ignore
-                                    sceneConfig={sceneConfig}
-                                    walkMode={walkMode}
-                                    onExitWalk={exitWalk}
-                                    interactiveMode={false}
-                                />
-                            </Suspense>
-                        </SceneErrorBoundary>
-                    </Canvas>
+                    <SceneErrorBoundary fallback={<p role="status" className="p-6">The 3D view is unavailable. You can still open the 2D floor plan.</p>}>
+                        <EditorPreview sceneRef={scene3DRef} exportRootRef={exportRootRef} activeFp={fp}
+                            activeFloorId={activeFloor?.id??''} floors={floors} showUnderlay={showUnderlay}
+                            viewMode={viewMode} selectedId={null} sceneConfig={sceneConfig} walkMode={walkMode}
+                            onExitWalk={exitWalk} interactiveMode={false} cutoutDrawInProgress={false}
+                            roof={projectFloorPlan?.roof} designed={!!projectFloorPlan?.styleProfile}/>
+                    </SceneErrorBoundary>
                 ) : (
                     <PublicFloorPlan2D fp={fp} />
                 )}

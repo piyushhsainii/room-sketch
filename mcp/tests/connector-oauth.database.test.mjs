@@ -17,11 +17,24 @@ before(async () => {
     insert into auth.users values ('${user}');
     create table public.projects(id uuid primary key);
   `);
-  for (const file of ['202611190002_mcp.sql', '202611230001_mcp_oauth.sql', '202611260002_mcp_connector_oauth.sql', '202611290001_mcp_refresh_retry.sql']) {
+  for (const file of ['202611190002_mcp.sql', '202611230001_mcp_oauth.sql', '202611260002_mcp_connector_oauth.sql', '202611290001_mcp_refresh_retry.sql', '202612020001_mcp_oauth_completions.sql']) {
     await db.exec(await readFile(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
   }
 });
 after(async () => { await db.close(); });
+
+test('browser completion receipts are private and expire independently of consumed codes', async () => {
+  await db.query(`insert into public.mcp_oauth_completions(id, code_hash, user_id)
+    values ('receipt', 'code-hash', $1)`, [user]);
+  const { rows } = await db.query('select completed_at, expires_at > now() as active from public.mcp_oauth_completions');
+  assert.equal(rows[0].completed_at, null);
+  assert.equal(rows[0].active, true);
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`set role ${role}`);
+    try { await assert.rejects(db.query('select * from public.mcp_oauth_completions'), /permission denied/); }
+    finally { await db.exec('reset role'); }
+  }
+});
 
 async function scalar(sql, params = []) {
   return (await db.query(sql, params)).rows[0].result;

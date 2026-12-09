@@ -231,6 +231,10 @@
 .mcp-authorize-wrap { max-width: 600px; }
 .mcp-authorize-wrap h1 { margin-top: 0; }
 .mcp-authorize-wrap .mcp-actions { margin-bottom: 0; }
+.mcp-completion { text-align: center; }
+.mcp-completion > p { color: var(--docs-muted); line-height: 1.8; }
+.mcp-completion .mcp-actions { justify-content: center; }
+.mcp-completion-icon { width: 64px; height: 64px; display: grid; place-items: center; margin: 0 auto 24px; border-radius: 50%; background: #e7eedf; color: #415a32; }
 .mcp-section > details { margin: 14px 0; }
 .mcp-section > details summary { cursor: pointer; font-weight: 550; }
 .mcp-section > details p { margin: 8px 0; }

@@ -1,6 +1,11 @@
+import { LightPowerControls } from './LightPowerControls'
+import { SmoothOrbitZoom, cancelSmoothOrbitZoom } from './SmoothOrbitZoom'
+import {WeatherEffects} from './WeatherEffects'
+import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-weather'
+import {SceneBatch,useScenePreparing} from './ScenePreparation'
 import { stairCutoutFootprint } from './lib/stairs-constants'
 import { forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef } from "react"
-import { ContactShadows, Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
+import { Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
 import { DEFAULT_SCENE_CONFIG, DEFAULT_FP, FloorPlanState } from "./lib/constants"
 import { WalkModeControls, type WalkPose } from "./WalkModeControls"
 import type { ReactNode, RefObject } from "react"
@@ -9,9 +14,8 @@ import { CameraView } from "./lib/camera"
 import { useThree } from "@react-three/fiber"
 import { computeTopDownView, getFloorContentBounds } from "@/lib/helpers"
 import * as THREE from "three"
-import { sunIntensity, sunLightColor, sunPosition, sunVectorFromAngles } from "./lib/sunPosition"
+import { sunIntensity, sunPosition, sunVectorFromAngles } from "./lib/sunPosition"
 import type { SceneQuality } from './hooks/useSceneQuality'
-import { roomRgbEnabled, stripLightingBudget } from './lib/rgb-lighting'
 import type { RoofConfig } from './lib/floor-data'
 import type { InspectionMode } from './mesh/inspection-wall'
 import { BuildingRoof } from './mesh/building-shell'
@@ -27,11 +31,11 @@ import { InteractiveScene, INTERACTION_GUIDE_LAYER } from "./InteractiveScene"
 import { getPreviewFloors } from "./lib/floor-view"
 import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
 import { StairsMesh } from "./mesh/stairsMesh"
-import { resolveShadowEligibleLightIdsAcrossFloors } from "./lib/lights/resolveLightPosition"
+
 import { SceneTextures } from "./texture/scene-textures"
 import { resolveRealLightIds } from './lib/render-light-budget'
 import { SceneShadowCache } from './SceneShadowCache'
-import { SceneRenderOptimizations } from './lib/render-policy'
+import { SceneLightsEnabled, SceneRenderOptimizations } from './lib/render-policy'
 import { CheapPreviewGlass } from './PreviewGlassMaterial'
 import { buildRoofFaces } from './lib/roof-geometry'
 import { fitPreviewCamera, overviewDirection } from './lib/preview-framing'
@@ -45,6 +49,7 @@ const STAGE_COLOR = '#EEEEEC'
 const FOG_COLOR = '#E2E2E0'
 
 export type Scene3DHandle = {
+    pathTracingSource: () => { world: THREE.Scene; model: THREE.Group | null; stage: THREE.Mesh | null; camera: THREE.PerspectiveCamera };
     flyTo: (view: CameraView) => void
     frameInspection: (preset: 'preset-top' | 'preset-iso') => void
     getCurrentView: () => { position: [number, number, number]; target: [number, number, number] } | null
@@ -71,6 +76,7 @@ type Scene3DProps = {
     objectPanel?: ReactNode
     panelPortal?: RefObject<HTMLDivElement | null>
     onChangeObject?: (update: (current: FloorPlanState) => FloorPlanState) => void
+    onChangeFloor?: (floorId: string, update: (current: FloorPlanState) => FloorPlanState) => void
     overlappingIds?: Set<string>
     revisionHighlights?: RevisionEntityChange[]
     cutoutDrawInProgress: boolean
@@ -105,6 +111,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         objectPanel,
         panelPortal,
         onChangeObject,
+        onChangeFloor,
         overlappingIds,
         revisionHighlights,
         activeFp: liveFp,
@@ -117,12 +124,20 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const cfg = sceneConfig ?? DEFAULT_SCENE_CONFIG
     const optimize = useContext(SceneRenderOptimizations)
     const controlsRef = useRef<any>(null)
+    const sunTarget=useMemo(()=>new THREE.Object3D(),[])
+    const stageRef = useRef<THREE.Mesh>(null)
     const geometryRef = useRef<THREE.Group>(null)
     const activeFloorRef = useRef<THREE.Group>(null)
     const hasFramed = useRef(false)
     const editing = interactiveMode && !walkMode && !!onSelect
     const displayMode = walkMode ? 'solid' : inspection
-    const { gl, scene, camera, size, invalidate } = useThree()
+    // Subscribe only to scene inputs: frameloop/progress changes must not rebuild the building.
+    const gl=useThree(state=>state.gl)
+    const scene=useThree(state=>state.scene)
+    const camera=useThree(state=>state.camera)
+    const size=useThree(state=>state.size)
+    const invalidate=useThree(state=>state.invalidate)
+    const isPreparing=useScenePreparing()
     const shadowTransforming = useRef(false)
     const onTransformActivity = useCallback((active: boolean) => { shadowTransforming.current = active; invalidate() }, [invalidate])
 
@@ -153,6 +168,10 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         const openings = walkMode ? state.openings.map(opening => opening.type === 'door' ? { ...opening, isOpen: true } : opening) : state.openings
         return [floor.id, walkMode ? { ...state, openings } : state] as const
     })), [floorsToRender, activeFloorId, activeFp, stairConnections, walkMode])
+    const roofBatches=useMemo(()=>displayMode==='solid'&&roof&&roofFloors.filter(floor=>floorsToRender.some(f=>f.id===floor.id)).map(floor=>
+        <SceneBatch key={'roof:'+floor.id}><BuildingRoof roof={roof} floor={floor} floors={roofFloors}
+            elevation={floor.elevation-activeElevation+(floor.order-(activeFloor?.order??0))*spacing}/></SceneBatch>),
+        [displayMode,roof,roofFloors,floorsToRender,activeElevation,activeFloor?.order,spacing])
     const incomingStairs = stairConnections.filter(connection => displayMode === 'solid' && connection.destination.id === activeFloorId &&
         !floorsToRender.some(floor => floor.id === connection.source.id))
 
@@ -190,6 +209,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     }, [perspective, maxOrbitDistance, overview.span, invalidate])
 
     useImperativeHandle(ref, () => ({
+        pathTracingSource: () => ({ world: scene, model: geometryRef.current, stage: stageRef.current, camera: perspective }),
         flyTo: (view: CameraView) => {
             const apply = () => {
                 const controls = controlsRef.current
@@ -197,6 +217,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     requestAnimationFrame(apply)
                     return
                 }
+                cancelSmoothOrbitZoom(controls)
                 controls.object.position.set(...view.position)
                 controls.target.set(...view.target)
                 controls.update()
@@ -209,6 +230,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             if (visibleBounds.isEmpty()) return
             const direction = preset === 'preset-top' ? new THREE.Vector3(0, 1, 0.051) : new THREE.Vector3(0.64, 0.7, 1)
             const view = fitPreviewCamera(visibleBounds, direction, fov, aspect)
+            cancelSmoothOrbitZoom(controls)
             controls.target.copy(view.target)
             controls.object.position.copy(view.position)
             controls.update()
@@ -223,7 +245,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             }
         },
         reviewAssets: () => {
-            let pending = 0
+            let pending = isPreparing()?1:0
             const fallbacks = new Map<string, { asset: string; kind: string }>()
             const report = (value?: { asset: string; kind: string }) => {
                 if (!value) return
@@ -245,6 +267,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             return gl.domElement.toDataURL('image/jpeg', .82)
         },
         captureSnapshot: async (view?: CameraView): Promise<Blob | null> => {
+            if(isPreparing())return null
             const canvasEl = gl.domElement
             const aspect = canvasEl.width / canvasEl.height
             const fovDegrees = (camera as THREE.PerspectiveCamera).fov ?? 45
@@ -274,6 +297,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             try {
                 guides.forEach(object => { object.visible = false })
                 gl.render(scene, snapCamera)
+                if(isPreparing())return null
                 gl.readRenderTargetPixels(renderTarget, 0, 0, width, height, pixels)
             } finally {
                 guides.forEach(object => { object.visible = true })
@@ -298,13 +322,14 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 offscreen.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
             })
         },
-    }), [gl, activeFp, camera, perspective, visibleBounds, fov, aspect, invalidate, scene])
+    }), [gl, activeFp, camera, perspective, visibleBounds, fov, aspect, invalidate, scene, isPreparing])
 
     useEffect(() => {
         if (walkMode || !hasViewport) return
         const controls = controlsRef.current
         if (!controls) return
 
+        cancelSmoothOrbitZoom(controls)
         const { position: targetPos, target: targetLookAt } = overview
         if (!hasFramed.current) {
             hasFramed.current = true
@@ -339,6 +364,11 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeFloorId, viewMode, walkMode, hasViewport, hasPreviewContent])
 
+    // Lighting uniforms must not invalidate every room, slab, model and opening.
+    const geometryCfg=useMemo(()=>({...DEFAULT_SCENE_CONFIG,rooms:cfg.rooms,wallRoughness:cfg.wallRoughness,
+        wallTextured:cfg.wallTextured,showFurniture:cfg.showFurniture,doorStyle:cfg.doorStyle,
+        globalFloorMaterial:cfg.globalFloorMaterial,globalWallMaterial:cfg.globalWallMaterial}),
+        [cfg.rooms,cfg.wallRoughness,cfg.wallTextured,cfg.showFurniture,cfg.doorStyle,cfg.globalFloorMaterial,cfg.globalWallMaterial])
     const sunTimeOfDay = cfg.sunTimeOfDay ?? 12
     const sunCompassHeading = cfg.sunCompassHeading ?? 180
     const sunEnabled = cfg.sunToolEnabled ?? false
@@ -351,7 +381,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
 
     const { azimuth, elevation } = sunPosition(sunTimeOfDay, sunCompassHeading)
     const sunVec = sunVectorFromAngles(azimuth, elevation, sunSpan * 2.5)
-    const sunColor = sunEnabled ? sunLightColor(sunTimeOfDay) : '#FFF5E8'
+    const sunColor = sceneSunlightColor(cfg,sunTimeOfDay,sunEnabled)
     const sunIntensityVal = sunEnabled ? sunIntensity(sunTimeOfDay) * 2.2 : 1.5
 
     const sunAzRad = (azimuth * Math.PI) / 180
@@ -360,6 +390,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const sunDirY = Math.sin(sunElRad)
     const sunDirZ = -Math.cos(sunElRad) * Math.cos(sunAzRad)
     const isNight = sunEnabled && (sunTimeOfDay < 6 || sunTimeOfDay > 19.5)
+    const weather=sceneWeather(cfg.weather)
+    const atmosphere=weatherAppearance(weather,isNight)
 
     const lowestGroupY = floorsToRender.length > 0
         ? Math.min(...floorsToRender.map(floorY), ...incomingStairs.map(connection => connection.source.elevation - activeElevation))
@@ -375,26 +407,25 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
 
     const realLightIds = useMemo(() => optimize ? resolveRealLightIds(floorsToRender.map(f => f.id === activeFloorId ? { ...f, state: activeFp } : f), activeFloorId, quality) : undefined,
         [floorsToRender, activeFloorId, activeFp, quality, optimize])
-    const shadowEligibleIds = useMemo(() => !optimize ? resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => f.id === activeFloorId ? activeFp : f.state))
-        : quality === 'performance' || floorsToRender.length > 1 ? new Set<string>()
-        : resolveShadowEligibleLightIdsAcrossFloors(floorsToRender.map(f => ({ ...(f.id === activeFloorId ? activeFp : f.state),
-            lights: (f.id === activeFloorId ? activeFp : f.state).lights.filter(l => realLightIds?.has(l.id)) }))),
-        [floorsToRender, activeFloorId, activeFp, quality, realLightIds, optimize])
-    const shadowRevision = useMemo(() => ({ previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds }),
-        [previewStates, cfg, roof, quality, spacing, displayMode, showTextures, realLightIds])
-    const stripRealLightIds = useMemo(() => roomRgbEnabled()
-        ? stripLightingBudget(floorsToRender.map(floor => floor.id === activeFloorId ? activeFp : floor.state), quality)
-        : undefined, [floorsToRender, activeFloorId, activeFp, quality])
+    // Fixture point shadows require six building renders per light. Daylight owns
+    // the single real-time shadow map; fixture geometry/emission stays intact.
+    const shadowEligibleIds = useMemo(() => new Set<string>(), [])
+    const shadowRevision = useMemo(() => ({ previewStates, geometryCfg, roof, quality, spacing, displayMode, showTextures, realLightIds }),
+        [previewStates, geometryCfg, roof, quality, spacing, displayMode, showTextures, realLightIds])
+    // The scene allocator already reserves cove illumination; a second budget
+    // can otherwise discard the very strips it selected.
+    const stripRealLightIds = realLightIds
     const shadowMapSize = quality === 'high' ? 2048 : 1024
     const shadowExtent = Math.max(sunSpan * 1.15, 4)
     useEffect(() => {
         invalidate()
     }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, revisionHighlights, roof, invalidate])
     return (
-        <CheapPreviewGlass.Provider value={optimize && (floorsToRender.length > 1 || quality !== 'high')}>
+        <SceneLightsEnabled.Provider value={cfg.lightsEnabled !== false}>
+        <CheapPreviewGlass.Provider value={optimize}>
         <SceneTextures.Provider value={showTextures}>
-            {optimize && <SceneShadowCache revision={shadowRevision} transforming={shadowTransforming} />}
-            <color attach="background" args={[SCENE_BG]} />
+            {optimize && <SceneShadowCache revision={shadowRevision} lightingRevision={cfg} transforming={shadowTransforming} />}
+            <color attach="background" args={[weather==='fair'?SCENE_BG:atmosphere.sky]} />
 
             {/* Visible staging platform — a circular disc the model sits on,
                 sized to the active floor(s)' content bounds with margin.
@@ -402,6 +433,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 (already enabled below), giving the grounded, staged look
                 instead of the model floating in an infinite void. */}
             <mesh
+                ref={stageRef}
                 position={[sunCx, groundPlaneY, sunCz]}
                 rotation={[-Math.PI / 2, 0, 0]}
                 receiveShadow
@@ -412,10 +444,15 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     : <meshStandardMaterial color={STAGE_COLOR} roughness={0.95} />}
             </mesh>
 
-            {cfg.fogEnabled && <fog attach="fog" args={[FOG_COLOR, overview.fogNear, overview.fogFar]} />}
+            {(cfg.fogEnabled||weather!=='fair') && <fog attach="fog" args={[weather==='fair'?FOG_COLOR:atmosphere.sky, overview.fogNear*(1-atmosphere.fog), overview.fogFar*(1-atmosphere.fog*.7)]} />}
+            <WeatherEffects weather={weather} quality={quality}
+                radius={visibleBounds.isEmpty()?8:Math.max(stageRadius,Math.hypot(visibleBounds.max.x-visibleBounds.min.x,visibleBounds.max.z-visibleBounds.min.z)/2+2)}
+                height={Math.max(12,sunSpan*.5)}
+                width={visibleBounds.isEmpty()?6:visibleBounds.max.x-visibleBounds.min.x} depth={visibleBounds.isEmpty()?6:visibleBounds.max.z-visibleBounds.min.z}
+                position={visibleBounds.isEmpty()?[0,groundPlaneY,0]:[(visibleBounds.min.x+visibleBounds.max.x)/2,groundPlaneY,(visibleBounds.min.z+visibleBounds.max.z)/2]}/>
 
             <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
-                frames={1} background={false} environmentIntensity={isNight ? .19 : .45}>
+                frames={1} background={false} environmentIntensity={(isNight ? .19 : .45)*atmosphere.environment}>
                 <Lightformer form="rect" color={sunEnabled && isNight ? '#93B1E5' : '#EDF4FF'}
                     intensity={1.5} position={[0, 7, 1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
                 <Lightformer form="rect" color="#FFE7CC" intensity={.78} position={[-7, 2, -3]} scale={[4, 5, 1]} target={[0, 0, 0]} />
@@ -423,11 +460,12 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             </Environment>
             <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, isNight ? .18 : .45)} />
 
+            <primitive object={sunTarget} position={sunEnabled?[sunCx,0,sunCz]:[0,0,0]}/>
             <directionalLight
+                target={sunTarget}
                 color={sunColor}
-                intensity={sunIntensityVal}
+                intensity={sunIntensityVal*atmosphere.sun}
                 position={sunEnabled ? [sunCx + sunVec.x, Math.max(sunVec.y, 1), sunCz + sunVec.z] : [10, 15, 10]}
-                target-position={[sunCx, 0, sunCz]}
                 castShadow={quality !== 'performance'}
                 shadow-mapSize={[shadowMapSize, shadowMapSize]}
                 shadow-camera-left={-shadowExtent}
@@ -440,42 +478,33 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 shadow-normalBias={0.02}
                 shadow-radius={2.5}
             />
-            {sunEnabled ? (
-                <Sky
+                <group visible={sunEnabled&&weather==='fair'}><Sky
                     distance={450000}
                     sunPosition={[sunDirX, Math.max(sunDirY, -0.05), sunDirZ]}
                     turbidity={8}
                     rayleigh={sunDirY > 0.15 ? 2 : 4}
                     mieCoefficient={0.005}
                     mieDirectionalG={0.8}
-                />
-            ) : (
-                <color attach="background" args={[SCENE_BG]} />
-            )}
+                /></group>
 
             <directionalLight position={[-5, 8, -5]} intensity={sunEnabled ? 0.15 : 0.32} color="#C8D4E8" />
 
-            {isNight && (
                 <hemisphereLight
                     color="#3A4A6B"
                     groundColor="#1A1510"
-                    intensity={0.6}
+                    intensity={isNight ? 0.6 : 0}
                 />
-            )}
 
-            {quality === 'high' && displayMode === 'solid' && <ContactShadows
-                position={[sunCx, groundPlaneY + 0.003, sunCz]} scale={stageRadius * 2} far={7}
-                blur={2.4} opacity={0.21} resolution={256} frames={1} />}
+            {/* Directional shadows and inexpensive furniture contacts ground the scene. */}
             <DesignedWindowFrames.Provider value={designed}>
             <group ref={group => { geometryRef.current = group; if (exportRootRef) exportRootRef.current = group }}>
-            {displayMode === 'solid' && roof && roofFloors.filter(floor => floorsToRender.some(f => f.id === floor.id)).map(floor =>
-                <BuildingRoof key={'roof:' + floor.id} roof={roof} floor={floor} floors={roofFloors} elevation={floorY(floor)} />)}
+            {roofBatches}
                 {floorsToRender.map(floor => (
                     <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]}>
                         <FloorGeometry
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
-                            cfg={cfg}
+                            cfg={geometryCfg}
                             furnitureContactShadows={quality !== 'performance'}
                             inspection={displayMode}
                             xrayOpacity={xrayOpacity}
@@ -505,6 +534,13 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                         <meshBasicMaterial color="#2563eb" depthTest={false} depthWrite={false} />
                     </mesh>
                 )) : null}
+            {floorsToRender.map(floor => {
+                const onChange = onChangeFloor ? (update: (current: FloorPlanState) => FloorPlanState) => onChangeFloor(floor.id, update)
+                    : floor.id === activeFloorId ? onChangeObject : undefined
+                return onChange && <group key={'light-controls:' + floor.id} position={[0, floorY(floor), 0]}>
+                    <LightPowerControls fp={floor.id === activeFloorId ? activeFp : floor.state} onChange={onChange} />
+                </group>
+            })}
             {editing && onSelect && (
                 <InteractiveScene key={activeFloorId} geometry={geometryRef} activeFloor={activeFloorRef}
                     fp={activeFp} selectedId={selectedId} panel={objectPanel} panelPortal={panelPortal}
@@ -513,6 +549,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             {walkMode ? (
                 <WalkModeControls key={activeFloorId} fp={activeFp} surfacesKey={floorsToRender} pose={walkPoseRef} onExit={onExitWalk} />
             ) : (
+                <>
                 <OrbitControls
                     onStart={onCameraInteraction}
                     ref={controlsRef}
@@ -532,9 +569,12 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                     maxDistance={maxOrbitDistance}
                     screenSpacePanning={false}
                 />
+                <SmoothOrbitZoom />
+                </>
             )}
         </SceneTextures.Provider>
         </CheapPreviewGlass.Provider>
+        </SceneLightsEnabled.Provider>
     )
 })
 

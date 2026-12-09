@@ -1,0 +1,237 @@
+{
+  "footprint_m": {
+    "width": 24,
+    "depth": 18
+  },
+  "gross_floor_area_m2": 864,
+  "terrace_m2": 64,
+  "workpoints": 68,
+  "ground_floor": [
+    {
+      "label": "Open coworking",
+      "x": 0,
+      "z": 0,
+      "width": 12,
+      "depth": 8,
+      "zone": "work"
+    },
+    {
+      "label": "Meeting 01",
+      "x": 12,
+      "z": 0,
+      "width": 6,
+      "depth": 3,
+      "zone": "meet"
+    },
+    {
+      "label": "Meeting 02",
+      "x": 18,
+      "z": 0,
+      "width": 6,
+      "depth": 3,
+      "zone": "meet"
+    },
+    {
+      "label": "Meeting access",
+      "x": 12,
+      "z": 3,
+      "width": 12,
+      "depth": 2,
+      "zone": "corridor"
+    },
+    {
+      "label": "Core access",
+      "x": 12,
+      "z": 5,
+      "width": 2,
+      "depth": 3,
+      "zone": "corridor"
+    },
+    {
+      "label": "Phone booths",
+      "x": 14,
+      "z": 5,
+      "width": 3,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Stair",
+      "x": 17,
+      "z": 5,
+      "width": 4,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Washrooms",
+      "x": 21,
+      "z": 5,
+      "width": 3,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Main circulation",
+      "x": 0,
+      "z": 8,
+      "width": 24,
+      "depth": 2,
+      "zone": "corridor"
+    },
+    {
+      "label": "Cafe + lounge",
+      "x": 0,
+      "z": 10,
+      "width": 8,
+      "depth": 8,
+      "zone": "social"
+    },
+    {
+      "label": "Reception",
+      "x": 8,
+      "z": 10,
+      "width": 8,
+      "depth": 8,
+      "zone": "social"
+    },
+    {
+      "label": "Training + events",
+      "x": 16,
+      "z": 10,
+      "width": 8,
+      "depth": 8,
+      "zone": "work"
+    }
+  ],
+  "upper_floor": [
+    {
+      "label": "Quiet coworking",
+      "x": 0,
+      "z": 0,
+      "width": 8,
+      "depth": 8,
+      "zone": "work"
+    },
+    {
+      "label": "Private office A",
+      "x": 8,
+      "z": 0,
+      "width": 4,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Private office B",
+      "x": 8,
+      "z": 4,
+      "width": 4,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Boardroom",
+      "x": 12,
+      "z": 0,
+      "width": 12,
+      "depth": 5,
+      "zone": "meet"
+    },
+    {
+      "label": "Core access",
+      "x": 12,
+      "z": 5,
+      "width": 2,
+      "depth": 3,
+      "zone": "corridor"
+    },
+    {
+      "label": "Phone booths",
+      "x": 14,
+      "z": 5,
+      "width": 3,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Stair",
+      "x": 17,
+      "z": 5,
+      "width": 4,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Washrooms",
+      "x": 21,
+      "z": 5,
+      "width": 3,
+      "depth": 3,
+      "zone": "service"
+    },
+    {
+      "label": "Main circulation",
+      "x": 0,
+      "z": 8,
+      "width": 24,
+      "depth": 2,
+      "zone": "corridor"
+    },
+    {
+      "label": "Office 01",
+      "x": 0,
+      "z": 10,
+      "width": 3,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Office 02",
+      "x": 5,
+      "z": 10,
+      "width": 3,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Office 03",
+      "x": 0,
+      "z": 14,
+      "width": 3,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Office 04",
+      "x": 5,
+      "z": 14,
+      "width": 3,
+      "depth": 4,
+      "zone": "office"
+    },
+    {
+      "label": "Office access",
+      "x": 3,
+      "z": 10,
+      "width": 2,
+      "depth": 8,
+      "zone": "corridor"
+    },
+    {
+      "label": "Team studio",
+      "x": 8,
+      "z": 10,
+      "width": 8,
+      "depth": 8,
+      "zone": "work"
+    },
+    {
+      "label": "Roof terrace",
+      "x": 16,
+      "z": 10,
+      "width": 8,
+      "depth": 8,
+      "zone": "terrace"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-import { THEME } from '../workspace/FloorPlanEditor'
+import {useState,useRef,useEffect,useLayoutEffect} from 'react'
+import type { THEME } from '../workspace/FloorPlanEditor'
 import type { SceneConfig } from '../workspace/lib/scene-config'
 
 const PANEL = {
@@ -119,6 +120,13 @@ function CompassDial({
         <svg
             width={size} height={size} viewBox={`0 0 ${size} ${size}`}
             onPointerDown={onPointer}
+            role="slider" tabIndex={0} aria-label="Compass heading" aria-valuemin={0} aria-valuemax={359} aria-valuenow={((Math.round(heading)%360)+360)%360}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+            onKeyDown={event=>{
+                const step=event.shiftKey?15:1;
+                const value=event.key==='Home'?0:event.key==='End'?359:event.key==='ArrowRight'||event.key==='ArrowUp'?heading+step:event.key==='ArrowLeft'||event.key==='ArrowDown'?heading-step:undefined;
+                if(value!==undefined){event.preventDefault();event.stopPropagation();onChange(((value%360)+360)%360)}
+            }}
             style={{
                 cursor: 'grab',
                 touchAction: 'none',
@@ -158,7 +166,7 @@ function CompassDial({
 
 export function SunScenePanel({
     sceneConfig,
-    onChange,
+    onChange: commitChange,
     theme, // pass THEME from parent
 }: {
     sceneConfig: SceneConfig
@@ -175,12 +183,24 @@ export function SunScenePanel({
         accent: '#6366F1',
         accentBg: 'rgba(99,102,241,0.1)',
     }
-    const enabled = sceneConfig.sunToolEnabled ?? true
-    const timeOfDay = sceneConfig.sunTimeOfDay ?? 12
-    const heading = sceneConfig.sunCompassHeading ?? 180
+    const [draft,setDraft]=useState<{base:SceneConfig;patch:Partial<SceneConfig>}|null>(null)
+    const queued=useRef<Partial<SceneConfig>>({})
+    const timer=useRef<ReturnType<typeof setTimeout>>(undefined)
+    const commit=useRef(commitChange)
+    useLayoutEffect(()=>{commit.current=commitChange},[commitChange])
+    useEffect(()=>()=>clearTimeout(timer.current),[])
+    function flush(){clearTimeout(timer.current);const patch=queued.current;queued.current={};if(Object.keys(patch).length)commit.current(patch)}
+    function onChange(patch:Partial<SceneConfig>){
+        setDraft(current=>({base:sceneConfig,patch:{...(current?.base===sceneConfig?current.patch:{}),...patch}}))
+        queued.current={...queued.current,...patch};clearTimeout(timer.current);timer.current=setTimeout(flush,80)
+    }
+    const displayed=draft?.base===sceneConfig?{...sceneConfig,...draft.patch}:sceneConfig
+    const enabled = displayed.sunToolEnabled ?? true
+    const timeOfDay = displayed.sunTimeOfDay ?? 12
+    const heading = displayed.sunCompassHeading ?? 180
 
     return (
-        <div style={{ background: PANEL.bg, padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div onPointerUpCapture={flush} onKeyUpCapture={flush} style={{ background: PANEL.bg, padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
             {/* Enable row — matches the toggle-row pattern (icon, label, right control) */}
             <label
                 style={{
@@ -191,7 +211,7 @@ export function SunScenePanel({
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
             >
                 <span style={{ color: PANEL.textMuted, display: 'flex' }}><SunIcon /></span>
-                <span style={{ flex: 1 }}>Sun override</span>
+                <span style={{ flex: 1 }}>Use scene time</span>
                 <span style={{
                     fontSize: 11, fontWeight: 600,
                     color: enabled ? PANEL.accent : PANEL.textFaint,
@@ -202,10 +222,10 @@ export function SunScenePanel({
                     type="checkbox"
                     checked={enabled}
                     onChange={e => onChange({ sunToolEnabled: e.target.checked })}
-                    style={{ display: 'none' }}
+                    className="peer sr-only"
                 />
                 <div
-                    onClick={e => { e.preventDefault(); onChange({ sunToolEnabled: !enabled }) }}
+                    aria-hidden="true" className="peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500"
                     style={{
                         width: 34, height: 20, borderRadius: 999, position: 'relative',
                         background: enabled ? PANEL.accent : 'rgba(255,255,255,0.14)',

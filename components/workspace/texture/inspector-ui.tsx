@@ -3,6 +3,7 @@
 // Pure presentation layer — no business logic lives here.
 
 import React from 'react'
+import { editorMenuTheme } from '../../ui/editor-menu-theme'
 
 /* ------------------------------------------------------------------ */
 /* Tokens                                                              */
@@ -18,29 +19,26 @@ export const SPACE = {
     xxl: 32,
 } as const
 
-// Warm, off-white / navy palette (matches landing-page inspiration),
-// with a muted purple accent kept close to the existing brand indigo
-// so selection/focus states still read as "the same product."
 export const COLOR = {
-    bg: '#FBFAF7',           // panel background — warm off-white
-    bgCard: '#FFFFFF',       // card / input surface
-    bgSubtle: '#F5F3EE',     // cream section background
-    border: '#E8E4DA',       // hairline border
-    borderStrong: '#DAD5C8',
-    text: '#211F2B',         // deep navy-black
-    textMuted: '#75726A',    // warm neutral gray
-    textFaint: '#A29E92',
-    accent: '#6B63C9',       // muted purple accent
-    accentSoft: 'rgba(107,99,201,0.10)',
-    accentSoftHover: 'rgba(107,99,201,0.16)',
-    accentBorder: 'rgba(107,99,201,0.35)',
-    danger: '#C4593F',
-    dangerSoft: 'rgba(196,89,63,0.08)',
-    dangerBorder: 'rgba(196,89,63,0.30)',
+    bg: editorMenuTheme.surface,
+    bgCard: editorMenuTheme.surface,
+    bgSubtle: '#fafafa',
+    border: editorMenuTheme.border,
+    borderStrong: '#d4d4d4',
+    text: editorMenuTheme.textPrimary,
+    textMuted: editorMenuTheme.textMuted,
+    textFaint: editorMenuTheme.textPlaceholder,
+    accent: editorMenuTheme.accentText,
+    accentSoft: editorMenuTheme.accentSoft,
+    accentSoftHover: '#e5e5e5',
+    accentBorder: editorMenuTheme.border,
+    danger: editorMenuTheme.dangerText,
+    dangerSoft: editorMenuTheme.dangerSoft,
+    dangerBorder: '#fecaca',
 } as const
 
 export const EASE = 'cubic-bezier(.2,.8,.2,1)'
-export const RADIUS = { sm: 6, md: 8, lg: 10 }
+export const RADIUS = { sm: 8, md: 10, lg: 12 }
 
 /* ------------------------------------------------------------------ */
 /* Layout primitives                                                   */
@@ -151,10 +149,10 @@ function blurRing(e: React.FocusEvent<HTMLInputElement>) {
 
 /** Segmented control — replaces the old row of plain buttons (e.g. Solid / Railing / Open). */
 export function SegmentedControl<T extends string>({
-    options, value, onChange,
-}: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+    options, value, onChange, label,
+}: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void; label?: string }) {
     return (
-        <div
+        <div role={label ? "group" : undefined} aria-label={label}
             style={{
                 display: 'flex',
                 gap: 2,
@@ -170,14 +168,16 @@ export function SegmentedControl<T extends string>({
                 return (
                     <button
                         key={opt.value}
-                        onClick={() => onChange(opt.value)}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => { if (!active) onChange(opt.value) }}
                         style={{
                             flex: 1,
                             height: 26,
                             borderRadius: 5,
                             cursor: 'pointer',
                             border: 'none',
-                            background: active ? COLOR.bgSubtle : 'transparent',
+                            background: active ? COLOR.accentSoft : 'transparent',
                             boxShadow: active ? `0 1px 2px rgba(33,31,43,0.06)` : 'none',
                             color: active ? COLOR.text : COLOR.textMuted,
                             fontSize: 11.5,
@@ -219,7 +219,7 @@ export function Button({
             title={title}
             style={{
                 flex: flex ? 1 : undefined,
-                height: 34,
+                minHeight: 34,
                 padding: '0 14px',
                 borderRadius: RADIUS.sm,
                 fontSize: 12.5,

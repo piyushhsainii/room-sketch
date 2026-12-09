@@ -39,8 +39,13 @@ export const indoorAnchorSchema = z.union([
   z.object({ kind: z.literal('room_edge'), targetId: id, side: wall, position: coordinate,
     level: z.enum(['wall', 'baseboard', 'cove']), offsetY: coordinate.optional() }).strict(),
 ]);
-const modelFields = { model_parts: modelPartsSchema.optional().describe('Shape assembly for custom_model only.'), model_label: label.optional() };
+const modelFields = { model_parts: modelPartsSchema.optional().describe('Shape assembly for custom_model only.'), model_label: label.optional(),
+  workstation: z.boolean().optional().describe('Desk only: show or hide the monitor, keyboard and mouse on the desktop.') };
 const rugFields = { rug_finish: z.enum(Object.keys(RUG_FINISHES) as RugFinish[]).optional() };
+const furnitureMaterialFields = {
+  material_id: id.nullable().optional().describe('Furniture-domain catalog finish for built-in model furniture. Null restores its authored material. Use rug_finish for rugs.'),
+  material_tint: color.nullable().optional().describe('Replace the finish base color while keeping its normal and roughness texture maps, for example grey leather. Requires a material_id on the object. Null restores the material color.'),
+};
 export const furnitureModelSchema = z.object({ asset_id: z.enum(Object.keys(CUSTOM_ASSETS) as CustomAssetId[]),
   width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(),
   model_parts: modelFields.model_parts }).strict();
@@ -94,14 +99,14 @@ const operations = [
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
     x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),
-    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields }).strict(),
+    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
     delta_x: coordinate.optional(), delta_z: coordinate.optional(),
     expected_position: z.object({ x: coordinate, z: coordinate }).strict().optional(),
     if_unmoved: z.boolean().optional().describe('Require expected_position to match before editing.'),
     expected_hash: entityHash,
     rotation: rotation.optional(), height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
-    height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields }).strict().refine(
+    height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict().refine(
     input => (input.x === undefined && input.z === undefined || input.delta_x === undefined && input.delta_z === undefined) &&
       (!input.if_unmoved || input.expected_position !== undefined),
     'Use absolute or relative coordinates. if_unmoved requires expected_position.'),
@@ -120,12 +125,16 @@ const operations = [
       z.object({ kind: z.literal('room_wall'), room_id: id, wall, position: coordinate }).strict(),
     ]).optional().describe('Required unless indoor_anchor is supplied.'), color: color.optional(), intensity: z.number().finite().min(0).max(10).optional(),
     height: elevation.optional(), width: length.optional(), cast_shadow: z.boolean().optional(),
+    enabled: z.boolean().optional().describe('Fixture power. False switches off illumination and glow while retaining intensity.'),
     mode: z.enum(LIGHT_MODES).optional(), indoor_anchor: indoorAnchorSchema.optional() }).strict(),
   z.object({ op: z.literal('set_lighting_mood'), floor_id: id, room_id: id, mood: z.enum(ROOM_MOODS) }).strict(),
   z.object({ op: z.literal('update_light'), floor_id: id, id, expected_hash: entityHash,
-    color: color.optional(), intensity: z.number().finite().min(0).max(10).optional(), mode: z.enum(LIGHT_MODES).optional() }).strict(),
+    color: color.optional(), intensity: z.number().finite().min(0).max(10).optional(),
+    enabled: z.boolean().optional().describe('Saved fixture power, independent of brightness. Use enabled=false to switch off without losing intensity.'),
+    mode: z.enum(LIGHT_MODES).optional() }).strict(),
   z.object({ op: z.literal('set_scene_lighting'), floor_id: id,
     ambient_intensity: z.number().finite().min(0).max(2).optional(), sun_enabled: z.boolean().optional(),
+    lights_enabled: z.boolean().optional().describe('Scene-wide fixture master switch; preserves individual fixture power and brightness. Does not switch off sunlight.'),
     sun_hour: z.number().finite().min(0).max(24).optional() }).strict(),
   z.object({ op: z.literal('add_brand_sign'), floor_id: id, ref: id, room_id: id, wall, position: coordinate,
     width: length.max(4), height: elevation, text: z.string().trim().min(1).max(40), subtitle: z.string().max(80).optional(),
@@ -140,7 +149,7 @@ const operations = [
     height: z.number().finite().min(2).max(10).default(2.7) }).strict(),
 ] as const;
 export const operationSchema = z.discriminatedUnion('op', operations);
-export const operationNames = operations.map(schema => schema.shape.op.value).filter(name => !['set_lighting_mood', 'update_light'].includes(name) || roomRgbEnabled());
+export const operationNames = operations.map(schema => schema.shape.op.value).filter(name => name !== 'set_lighting_mood' || roomRgbEnabled());
 export function describeOperationShape(name: string) {
   const operation = operations.find(schema => schema.shape.op.value === name);
   if (!operation || !operationNames.some(enabled => enabled === name)) return null;

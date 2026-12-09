@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useContext, useMemo } from "react"
 import { FloorPlanState } from "../constants"
 import {
     resolveLightTransform,
@@ -7,6 +7,9 @@ import {
 import { LightFixtureMesh } from "../../mesh/lights-mesh"
 import { StringLightsMesh } from "../../mesh/string-lights-mesh"
 import { PlacedLight } from "../../lights-constant"
+
+import { poweredLight } from '../light-power'
+import { SceneLightsEnabled } from '../render-policy'
 
 type LightsLayerProps = {
     fp: FloorPlanState
@@ -25,6 +28,7 @@ export function LightsLayer({
     stripRealLightIds,
     realLightIds,
 }: LightsLayerProps) {
+    const enabled = useContext(SceneLightsEnabled)
     const shadowEligibleIds = useMemo(
         () => sceneShadowIds ?? resolveShadowEligibleLightIds(fp),
         [sceneShadowIds, fp]
@@ -50,7 +54,7 @@ export function LightsLayer({
             {stringLights.map((light) => (
                 <group key={light.id} userData={{ workspaceId: light.id }}>
                     <StringLightsMesh
-                        light={light}
+                        light={poweredLight(light, enabled)}
                         fp={fp}
                         realLight={realLightIds?.has(light.id) ?? true}
                     />
@@ -65,7 +69,7 @@ export function LightsLayer({
                 return (
                     <group key={light.id} userData={{ workspaceId: light.id }}>
                         <LightFixtureMesh
-                            light={light}
+                            light={poweredLight(light, enabled)}
                             realLight={realLightIds?.has(light.id) ?? true}
                             position={t.pos}
                             rotation={t.rot}

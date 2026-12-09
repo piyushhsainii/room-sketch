@@ -23,7 +23,7 @@ test('completed-batch extension observes each completed document and final valid
  const result=await stageWorkspaceBuildObserved(project,build,true,run);
  expect(observed).toHaveLength(3);
  expect(observed[0]).toMatchObject({batchIndex:0});expect(observed[2]).toMatchObject({final:true,batchIndex:2});
- expect(phases).toEqual(['validating']);expect(result).toEqual(stageWorkspaceBuild(project,build,true));
+ expect(phases).toEqual(['building','building','validating']);expect(result).toEqual(stageWorkspaceBuild(project,build,true));
  const unregister=registerCompletedBatchHook(async()=>{});unregister();
 });
 test('committed refresh rejects typing, dirty drafts, saves, changed bases and superseded downloads',()=>{

@@ -299,6 +299,7 @@ function floorStateToSceneFields(
     height_offset: l.heightOffset,
     color: l.color,
     intensity: l.intensity,
+    enabled: l.enabled,
     cast_shadow: l.castShadow,
     scale: l.scale,
     facing_inward: l.facingInward,
@@ -344,6 +345,7 @@ function floorStateToSceneFields(
     furniture,
     stairs: stairs ?? [],
     lights: lights ?? [],
+    lights_enabled: cfg.lightsEnabled,
     door_style: cfg.doorStyle ?? ("glass_clear" as DoorStyle),
     global_wall_material: cfg.globalWallMaterial ?? "paint",
     global_floor_material: cfg.globalFloorMaterial ?? "plain",
@@ -683,6 +685,7 @@ function convertSingleFloorJSON(
     heightOffset: l.height_offset,
     color: l.color,
     intensity: l.intensity,
+    enabled: l.enabled,
     castShadow: l.cast_shadow,
     scale: l.scale,
     facingInward: l.facing_inward ?? true,
@@ -692,6 +695,7 @@ function convertSingleFloorJSON(
   }));
 
   const furniture: PlacedFurniture[] = (json.furniture ?? []).map(f => ({ ...f,
+    materialId: f.material_id ?? f.materialId,
     ...(f.indoorAnchor?.kind === 'room_edge' && { indoorAnchor: { ...f.indoorAnchor,
       targetId: roomIdReverseMap.get(f.indoorAnchor.targetId) ?? f.indoorAnchor.targetId } }),
   }));
@@ -754,6 +758,7 @@ function convertSingleFloorJSON(
     showFurniture: true,
     showLabels: true,
     fogEnabled: false,
+    lightsEnabled: json.lights_enabled,
     doorStyle: (json.door_style ?? "glass_clear") as DoorStyle,
     globalFloorMaterial: (json.global_floor_material ??
       "plain") as FloorMaterial,

@@ -10,7 +10,7 @@ const methods = new Set(['initialize', 'notifications/initialized', 'ping', 'too
 const tools = new Set([
   'add_outdoor_terrace', 'apply_changes', 'apply_style', 'check_layout', 'create_custom_object', 'create_project',
   'create_room_from_archetype', 'delete_custom_object', 'duplicate_project', 'export_project', 'furnish_room',
-  'generate_furniture_glb', 'get_archetype', 'get_capabilities', 'get_catalog_item', 'get_changes_since',
+  'generate_furniture_glb', 'get_archetype', 'get_build_activity', 'get_capabilities', 'get_catalog_item', 'get_changes_since',
   'get_design_guidance', 'get_job', 'get_preview', 'get_project', 'get_revision', 'get_room_summary', 'get_scene',
   'list_archetypes', 'list_materials', 'list_projects', 'list_revisions', 'preview_changes', 'propose_custom_object',
   'rename_project', 'archive_project', 'render_preview', 'restore_revision', 'search_catalog', 'set_lighting_mood',

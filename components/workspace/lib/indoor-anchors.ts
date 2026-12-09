@@ -35,7 +35,7 @@ export function resolveIndoorAnchor(anchor: IndoorAnchor, fp: FloorPlanState, se
         { x: host.x, z: host.z, y: host.heightOffset ?? 0, rotation: 0 }
     if (!base) return
     const rotation = base.rotation + host.rotation
-    const offset = rotateOutdoorOffset(anchor.offsetX ?? 0, anchor.offsetZ ?? 0, rotation)
+    const offset = rotateOutdoorOffset(anchor.offsetX ?? 0, anchor.offsetZ ?? 0, -rotation)
     const y = base.y + furnitureHeight(host) - (anchor.kind === 'underside' ? .1 : 0) + (anchor.offsetY ?? 0)
     if (y < 0 || y > fp.roomHeight) return
     return { x: base.x + offset.x, z: base.z + offset.z, y, rotation }

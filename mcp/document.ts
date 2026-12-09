@@ -6,7 +6,7 @@ import type { DoorStyle, EditorOpening, EditorRoom, FloorPlanState, FloorMateria
 import type { ProjectFloorPlan } from '@/components/workspace/lib/floor-data';
 import type { RoofConfig } from '@/components/workspace/lib/floor-data';
 import type { SceneConfig } from '@/components/workspace/lib/scene-config';
-import { customFurnitureSize, getFurnitureFootprintFor, type FurnitureType } from '@/components/workspace/lib/furniture-constants';
+import { customFurnitureSize, getFurnitureFootprintFor, type FurnitureType, type PlacedFurniture } from '@/components/workspace/lib/furniture-constants';
 import { DEFAULT_FP } from '@/components/workspace/lib/constants';
 import { applyBrandTheme, brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from '@/components/workspace/lib/brand-theme';
 import { FURNITURE_SIZE_MULTIPLIER, isCustomAsset } from '@/components/workspace/lib/custom-furniture';
@@ -16,6 +16,7 @@ import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/wor
 import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
+import { lightControlPosition } from '@/components/workspace/lib/light-controls';
 import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
 import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
 import { McpToolError } from './errors';
@@ -72,10 +73,30 @@ function openingOptions(type: EditorOpening['type'], input: { variant?: string; 
     ...(input.material_id && { material: input.material_id as DoorStyle }), archRise };
 }
 
-function checkSurfaceFinish(id: string, domain: 'wall' | 'floor' | 'stairs', fullMaterials: boolean) {
+function checkSurfaceFinish(id: string, domain: 'wall' | 'floor' | 'stairs' | 'furniture', fullMaterials: boolean) {
   if (!materialCatalog(fullMaterials, true).some(item => item.id === id && item.domains.includes(domain)))
     throw new McpToolError('unsupported_material', `Material ${id} is unavailable for ${domain} on this account plan.`,
       { field: 'material_id', next_steps: [`Call list_materials with domain "${domain}" or search_catalog for alternatives.`] });
+}
+
+function applyFurnitureMaterial(item: PlacedFurniture, operation: { material_id?: string | null; material_tint?: string | null }, fullMaterials: boolean) {
+  if ((operation.material_id !== undefined || operation.material_tint !== undefined) && isCustomAsset(item.type))
+    throw new McpToolError('unsupported_material', 'Catalog surface finishes apply to built-in model furniture. Use rug_finish for rugs and finish_palette for custom presets.');
+  if (operation.material_id !== undefined) {
+    if (operation.material_id === null) {
+      delete item.materialId;
+      delete item.materialTint;
+    } else {
+      checkSurfaceFinish(operation.material_id, 'furniture', fullMaterials);
+      item.materialId = operation.material_id;
+    }
+  }
+  if (operation.material_tint === null) delete item.materialTint;
+  else if (operation.material_tint !== undefined) {
+    if (!item.materialId || isCustomAsset(item.type)) throw new McpToolError('unsupported_material', 'A material tint requires a selected furniture-domain material on built-in model furniture.');
+    checkSurfaceFinish(item.materialId, 'furniture', fullMaterials);
+    item.materialTint = operation.material_tint;
+  }
 }
 
 export function validateDocument(document: DesignDocument): Diagnostic[] {
@@ -89,6 +110,10 @@ export function validateDocument(document: DesignDocument): Diagnostic[] {
     };
     const fp = floor.state;
     const roomZones = zones(fp);
+    for (const light of fp.lights ?? []) {
+      if (!lightControlPosition(light, fp)) add('error', 'unresolved_light_control', light.id,
+        'Light has no valid control position. Repair its room, wall, furniture or path anchor before saving.');
+    }
     for (const room of fp.rooms) {
       if (![room.x, room.z, room.width, room.depth].every(Number.isFinite) || room.width <= 0 || room.depth <= 0)
         add('error', 'invalid_dimensions', room.id, 'Room coordinates must be finite and dimensions positive.');
@@ -314,8 +339,11 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         changes.push(`Updated opening ${opening.id}`); break;
       }
       case 'place_furniture': {
+        if (operation.asset_id === 'lamp' || operation.asset_id === 'led_strip')
+          throw new McpToolError('use_light_fixture', 'Use add_light with floor_lamp or shelf_strip instead of decorative furniture so every light source has saved power and a clickable bulb control.');
         const asset = furnitureCatalog().find(item => item.id === operation.asset_id);
         if (!asset) throw new McpToolError('unsupported_asset', 'Use an asset ID returned by search_catalog.');
+        if (operation.workstation !== undefined && asset.id !== 'desk') throw new McpToolError('unsupported_asset', 'Workstation details require the desk asset.');
         if (asset.id !== 'custom_model' && operation.model_parts)
           throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
         if (operation.rug_finish && !isRug(asset.id)) throw new McpToolError('unsupported_material', 'Rug finishes apply only to floor-layer rugs.');
@@ -326,19 +354,25 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const width = operation.width ?? (asset.id === 'custom_model' ? undefined : asset.width);
         const depth = operation.depth ?? (asset.id === 'custom_model' ? undefined : asset.depth);
         const factor = isGamingAsset(asset.id) ? 1 : FURNITURE_SIZE_MULTIPLIER;
-        fp.furniture.push({ id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
+        const item: PlacedFurniture = { id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
           rotation: operation.rotation * Math.PI / 180, scale: 1,
           targetWidth: width === undefined ? undefined : width / factor,
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
-          heightOffset: operation.height_offset, finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) });
+          heightOffset: operation.height_offset, workstation: operation.workstation,
+          finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
+        applyFurnitureMaterial(item, operation, fullMaterials);
+        fp.furniture.push(item);
         changes.push(`Placed ${asset.label}`); break;
       }
       case 'move_furniture': {
         const item = fp.furniture.find(item => item.id === resolve(operation.id));
         if (!item) throw new McpToolError('not_found', 'Furniture not found.');
+        if (operation.workstation !== undefined && item.type !== 'desk') throw new McpToolError('unsupported_asset', 'Workstation details require the desk asset.');
         guardEntity(item, operation.expected_hash);
+        if (operation.workstation !== undefined) item.workstation = operation.workstation;
+        applyFurnitureMaterial(item, operation, fullMaterials);
         if (operation.expected_position && (operation.expected_position.x !== item.x || operation.expected_position.z !== item.z))
           throw new McpToolError('entity_changed', 'The furniture has moved.',
             { id: item.id, current: { x: item.x, z: item.z }, entity_hash: payloadHash(item), retryable: true });
@@ -443,18 +477,19 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           return { roomId: room.id, wall: anchor.wall, position: anchor.position, facingInward: true };
         })();
         fp.lights.push({ id: issueId(operation.ref), type, ...location, width, heightOffset,
-          color: operation.color ?? defaults.color, intensity: operation.intensity ?? defaults.intensity,
+          color: operation.color ?? defaults.color, intensity: operation.intensity ?? defaults.intensity, enabled: operation.enabled,
           castShadow: operation.cast_shadow ?? false, scale: 1, ...(mode && { mode }) });
         changes.push(`Added ${fixture.label}`); break;
       }
       case 'update_light': {
-        if (!roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB light editing is disabled.');
+        if (operation.mode !== undefined && !roomRgbEnabled()) throw new McpToolError('unavailable', 'RGB light effects are disabled. Power, brightness and color remain available.');
         const light = fp.lights.find(item => item.id === resolve(operation.id));
         if (!light) throw new McpToolError('not_found', 'Light not found.');
         guardEntity(light, operation.expected_hash);
         if (operation.mode && light.type !== 'shelf_strip') throw new McpToolError('unsupported_asset', 'RGB modes are available for shelf strips.');
         if (operation.color !== undefined) light.color = operation.color;
         if (operation.intensity !== undefined) light.intensity = operation.intensity;
+        if (operation.enabled !== undefined) light.enabled = operation.enabled;
         if (operation.mode !== undefined) light.mode = operation.mode;
         changes.push(`Updated light ${light.id}`); break;
       }
@@ -466,6 +501,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         changes.push(`Applied ${operation.mood} lighting to ${room.label}`); break;
       }
       case 'set_scene_lighting': {
+        if (operation.lights_enabled !== undefined) document.sceneConfig.lightsEnabled = operation.lights_enabled;
         if (operation.ambient_intensity !== undefined) document.sceneConfig.ambientIntensity = operation.ambient_intensity;
         if (operation.sun_enabled !== undefined) document.sceneConfig.sunToolEnabled = operation.sun_enabled;
         if (operation.sun_hour !== undefined) document.sceneConfig.sunTimeOfDay = operation.sun_hour;

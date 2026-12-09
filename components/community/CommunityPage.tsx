@@ -1,17 +1,22 @@
 "use client";
 
 import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
-import { ArrowRight, LayoutTemplate, Star } from "lucide-react";
+import { ArrowRight, LayoutTemplate } from "lucide-react";
 import Link from "next/link";
+import { ProjectGallery } from "@/components/dashboard/ProjectGallery";
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
+import styles from "@/components/dashboard/ProjectCard.module.css";
 
 interface CommunityProject {
     id: string;
     name: string;
     thumbnail_url: string | null;
     star_count: number;
+    starred: boolean;
+    updated_at: string;
+    room_count?: number;
+    area_m2?: number;
     author_name: string;
     author_avatar_url: string | null;
 }
@@ -27,21 +32,19 @@ interface ProjectPage {
 }
 
 const themeStyle = {
-    fontFamily: dashboardTheme.font,
-    "--community-canvas": dashboardTheme.canvas,
-    "--community-surface": dashboardTheme.surface,
-    "--community-chip": dashboardTheme.surfaceChip,
-    "--community-border": dashboardTheme.border,
-    "--community-text": dashboardTheme.textPrimary,
-    "--community-muted": dashboardTheme.textMuted,
-    "--community-danger": dashboardTheme.dangerText,
-    "--community-danger-soft": dashboardTheme.dangerSoft,
+    fontFamily: "var(--pc-font)",
+    "--community-canvas": "var(--pc-page)",
+    "--community-surface": "var(--pc-card)",
+    "--community-chip": "var(--pc-well)",
+    "--community-border": "var(--pc-border)",
+    "--community-text": "var(--pc-primary)",
+    "--community-muted": "var(--pc-secondary)",
+    "--community-danger": "var(--pc-danger)",
+    "--community-danger-soft": "var(--pc-danger-bg)",
 } as CSSProperties;
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--community-text)]";
-const button = `inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${focus}`;
-const primaryButton = `${button} border-[var(--community-text)] bg-[var(--community-text)] text-white hover:bg-neutral-700`;
-const secondaryButton = `${button} border-[var(--community-border)] bg-[var(--community-surface)] hover:bg-[var(--community-chip)]`;
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]";
+const secondaryButton = styles.button;
 
 async function fetchPage(cursor: Cursor | null, signal?: AbortSignal): Promise<ProjectPage> {
     const params = new URLSearchParams();
@@ -100,7 +103,7 @@ export default function CommunityPageClient() {
     }
 
     return (
-        <div style={themeStyle} className="min-h-screen bg-[var(--community-canvas)] text-[var(--community-text)]">
+        <div style={themeStyle} className={styles.canvas}>
             <header className="border-b border-[var(--community-border)] bg-[var(--community-surface)]">
                 <div className="mx-auto flex min-h-16 max-w-[1272px] items-center justify-between gap-3 px-4 sm:px-9">
                     <Link href="/" className={`flex shrink-0 items-center rounded-lg ${focus}`}>
@@ -136,11 +139,7 @@ export default function CommunityPageClient() {
                 )}
 
                 {projects.length > 0 && (
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-5">
-                        {projects.map(project => (
-                            <li key={project.id} className="min-w-0"><CommunityCard project={project} /></li>
-                        ))}
-                    </ul>
+                    <ProjectGallery projects={projects.map(project => ({ ...project, published: true }))} cardProps={project => ({ readOnly: true, href: `/community/${project.id}` })} />
                 )}
 
                 {cursor && (
@@ -161,50 +160,9 @@ export default function CommunityPageClient() {
                         <h2 className="font-semibold">Design your own floor plan</h2>
                         <p className="mt-1 text-sm text-[var(--community-muted)]">Draw, furnish, and explore it in 3D.</p>
                     </div>
-                    <Link href="/projects/new" className={primaryButton}>Start designing <ArrowRight size={16} aria-hidden="true" /></Link>
+                    <Link href="/projects/new" className={styles.button} data-variant="primary">Start designing <ArrowRight size={16} aria-hidden="true" /></Link>
                 </section>
             </main>
         </div>
-    );
-}
-
-function CommunityCard({ project }: { project: CommunityProject }) {
-    return (
-        <Link
-            href={`/community/${project.id}`}
-            prefetch={false}
-            className={`group block overflow-hidden rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] shadow-[0_1px_2px_rgb(0_0_0/3%)] transition-shadow hover:shadow-[0_4px_12px_rgb(0_0_0/6%)] ${focus}`}
-        >
-            <div className="grid aspect-[4/3] place-items-center overflow-hidden border-b border-[var(--community-border)] bg-[var(--community-chip)]">
-                {project.id ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1`} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]" />
-                ) : (
-                    <LayoutTemplate size={28} className="text-[var(--community-muted)]" aria-hidden="true" />
-                )}
-            </div>
-            <div className="p-4">
-                <h2 className="truncate text-sm font-semibold">{project.name}</h2>
-                <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[var(--community-muted)]">
-                    <span className="flex min-w-0 items-center gap-2">
-                        {project.author_avatar_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={project.author_avatar_url} alt="" loading="lazy" className="size-5 shrink-0 rounded-full object-cover" />
-                        ) : (
-                            <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--community-chip)] text-[10px] font-medium">
-                                {project.author_name.charAt(0).toUpperCase()}
-                            </span>
-                        )}
-                        <span className="truncate">{project.author_name}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1" aria-label={`${project.star_count} ${project.star_count === 1 ? "star" : "stars"}`}>
-                        <Star size={14} aria-hidden="true" /> {project.star_count}
-                    </span>
-                </div>
-                <span className="mt-3 flex items-center gap-1.5 text-xs font-medium">
-                    View in 3D <ArrowRight size={14} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5" />
-                </span>
-            </div>
-        </Link>
     );
 }

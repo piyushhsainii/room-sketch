@@ -46,7 +46,7 @@ export function FurnitureContactShadows({ fp }: { fp: FloorPlanState }) {
         const rotation = new Euler(-Math.PI / 2, 0, 0, 'YXZ')
         marks.forEach((mark, i) => {
             transform.position.set(mark.x, .008, mark.z)
-            rotation.y = mark.rotation
+            rotation.y = -mark.rotation
             transform.rotation.copy(rotation)
             transform.scale.set(mark.w, mark.d, 1)
             transform.updateMatrix()

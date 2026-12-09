@@ -346,7 +346,8 @@ function ObjectGizmo({ object, mode, furniture, outdoor, stairs, roomHeight, onC
             // A Y-only gizmo can express angles outside the Euler Y range.
             const yaw = Math.atan2(2 * pivot.quaternion.y * pivot.quaternion.w, 1 - 2 * pivot.quaternion.y ** 2)
             const turn = Math.PI * 2
-            const rotation = ((item!.rotation + yaw - initialRotation) % turn + turn) % turn
+            const delta = (yaw - initialRotation) * (furniture ? -1 : 1)
+            const rotation = ((item!.rotation + delta) % turn + turn) % turn
             events.current.onChange(current => {
                 if (furniture) {
                     const scale = furniture.scale ?? 1

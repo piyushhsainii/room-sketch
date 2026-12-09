@@ -106,10 +106,10 @@ function PanelMolding({ width, height, zSide, itemOpacity, itemTransparent }: {
     function rect(w: number, h: number, cy: number, key: string) {
         return (
             <group key={key} position={[0, cy, frameZ]}>
-                <mesh position={[0, h / 2 - bar / 2, 0]}><boxGeometry args={[w, bar, 0.003]} /><meshStandardMaterial color="#00000022" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
-                <mesh position={[0, -h / 2 + bar / 2, 0]}><boxGeometry args={[w, bar, 0.003]} /><meshStandardMaterial color="#00000022" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
-                <mesh position={[-w / 2 + bar / 2, 0, 0]}><boxGeometry args={[bar, h, 0.003]} /><meshStandardMaterial color="#00000022" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
-                <mesh position={[w / 2 - bar / 2, 0, 0]}><boxGeometry args={[bar, h, 0.003]} /><meshStandardMaterial color="#00000022" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
+                <mesh position={[0, h / 2 - bar / 2, 0]}><boxGeometry args={[w, bar, 0.003]} /><meshStandardMaterial color="#000000" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
+                <mesh position={[0, -h / 2 + bar / 2, 0]}><boxGeometry args={[w, bar, 0.003]} /><meshStandardMaterial color="#000000" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
+                <mesh position={[-w / 2 + bar / 2, 0, 0]}><boxGeometry args={[bar, h, 0.003]} /><meshStandardMaterial color="#000000" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
+                <mesh position={[w / 2 - bar / 2, 0, 0]}><boxGeometry args={[bar, h, 0.003]} /><meshStandardMaterial color="#000000" transparent opacity={moldOpacity} roughness={0.9} /></mesh>
             </group>
         )
     }
@@ -375,7 +375,7 @@ export function DoorVariant3D({
     const variant = op.variant ?? 'door-swing-single'
     const dirX = Math.cos(angle), dirZ = Math.sin(angle)
     const perpX = -dirZ, perpZ = dirX
-    const baseHingeSign: 1 | -1 = (op as any).flipped ? 1 : -1
+    const baseHingeSign: 1 | -1 = op.flipped ? 1 : -1
     const itemOpacity = opacity
     const itemTransparent = transparent || opacity < 1
     const isOpen = !!op.isOpen
@@ -920,7 +920,7 @@ function AnimatedGarageDoor({
                         </mesh>
                         <mesh position={[0, -slatH / 2 + .005, T / 2 + .001]}>
                             <boxGeometry args={[width * 0.98, 0.006, 0.002]} />
-                            <meshStandardMaterial color="#00000040" transparent opacity={0.45 * itemOpacity} />
+                            <meshStandardMaterial color="#000000" transparent opacity={0.45 * itemOpacity} />
                         </mesh>
                     </group>
                 )

@@ -1,0 +1,17 @@
+{
+  "project_id": "4b34723e-9f6b-4527-80bc-a4cc4d9f786c",
+  "name": "Coworking Headquarters — Commercial Showcase",
+  "editor_url": "https://roomsketch.vercel.app/projects/4b34723e-9f6b-4527-80bc-a4cc4d9f786c",
+  "revision": "cf0f4527-f069-4cf7-9458-c1c61105653a",
+  "request_id": "2b3293d3-480c-4084-806e-57bb1c89613b",
+  "readiness": {
+    "schema_valid": true,
+    "geometry_valid": true,
+    "reference_verified": false,
+    "circulation_verified": true,
+    "native_visual_review": "not_reviewed"
+  },
+  "blocking": 0,
+  "review_findings": 49,
+  "note": "Saved and read back through RoomSketch MCP. Schematic previews reviewed; native editor render not reviewed. Remaining findings concern seat clearance, compact WC approaches and window obstruction."
+}

@@ -65,6 +65,8 @@ export type PlacedFurniture = {
   rotation: number;
   scale: number;
   materialId?: string;
+  /** Base-color replacement that retains the selected finish's grain/roughness maps. */
+  materialTint?: string;
   variant?: FurnitureVariant;
   orientation?: FurnitureOrientation;
   heightOffset?: number;
@@ -76,6 +78,8 @@ export type PlacedFurniture = {
   modelParts?: ModelPart[];
   modelLabel?: string;
   workstation?: boolean;
+  /** Saved power for legacy lamp/LED-strip furniture. New builds use native lights. */
+  lightEnabled?: boolean;
   indoorAnchor?: IndoorAnchor;
   rotationOffset?: number;
   /** Escape hatch: force procedural fallback rendering even if a GLTF model

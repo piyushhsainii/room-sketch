@@ -22,9 +22,25 @@ export function furnitureBodySurface(type: string): FurnitureSurface {
     return /sofa|chair|recliner|bench|bed(?:_|$)|stool/.test(type) ? 'upholstery' : 'wood'
 }
 
-export function furnitureOverrideAllowed(name: string, slots?: readonly string[]) {
+export function furnitureOverrideAllowed(name: string, slots?: readonly string[], category?: string) {
+    const surface = furnitureSurface(name)
+    if ((category === 'leather' || category === 'fabric') && surface && surface !== 'upholstery') return false
     if (slots?.length) return slots.includes(name)
     return !/glass|mirror|plant|leaf|lamp|bulb|emissi/i.test(name)
+}
+
+/** A color replacement keeps physical grain without multiplying by a brown albedo. */
+export function furnitureMaterialUrls(material: { textureUrl?: string; normalMapUrl?: string; roughnessMapUrl?: string } | undefined, tint?: string) {
+    if (!material) return null
+    const urls: Record<string, string> = {}
+    if (material.textureUrl && !tint) urls.map = material.textureUrl
+    if (material.normalMapUrl) urls.normalMap = material.normalMapUrl
+    if (material.roughnessMapUrl) urls.roughnessMap = material.roughnessMapUrl
+    return Object.keys(urls).length ? urls : null
+}
+
+export function furnitureMaterialColor(material: { swatch: string }, hasColorMap: boolean, tint?: string) {
+    return tint ?? (hasColorMap ? '#FFFFFF' : material.swatch)
 }
 
 /** Environment reflections on glass stay distinct from an opaque mirror coating. */

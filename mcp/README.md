@@ -107,6 +107,12 @@ Then open the link and confirm that the 2D and 3D design is editable. Follow wit
 
 The `roomsketch://guide` resource includes the design guidance and edit workflow. Start any brief with `design_workspace`. Existing clients can continue to use `design_house`.
 
+### Furniture textures and colors
+
+Use the `restyle_furniture` prompt or `get_design_guidance` with topic `furniture_finishes` for the furnishing workflow. Search materials with `domain: "furniture"`, then set `material_id` on `place_furniture` or `move_furniture`. For example, `material_id: "leather-012", material_tint: "#8C8F93"` gives supported sofa upholstery a grey base color while retaining its leather normal and roughness maps. The tint replaces the color map rather than multiplying grey by the original brown leather image. Identified metal, wood, glass and light-emitting slots stay distinct.
+
+Both fields persist through revisions and scene exports. Set `material_id: null` to restore the model's authored material, or `material_tint: null` to restore the selected finish's original color. Use `finish_palette` for custom presets and `rug_finish` for rugs; those objects do not support this model-material override. Resize in metres, check the whole seating group and routes, preview, save using the returned token, then verify the saved revision. Schematic previews cannot verify leather grain or sheen.
+
 ### Batch example
 
 Use actual project/floor IDs from the tools. `ref` is a batch-local alias for a newly created entity. Later operations can refer to it. Preview-generated IDs are not durable; use the IDs returned by the successful apply call.
@@ -281,3 +287,10 @@ The workflow .github/workflows/mcp-export-recovery.yml runs every five minutes w
 ### Local acceptance checks
 
 Run npm run test:mcp, npm test, npx tsc --noEmit --incremental false, and npm run build. Run node mcp/scripts/check-editor-revisions.mjs with Chrome installed for the editor browser regression. Set ROOMSKETCH_UI_ORIGIN to an existing local development server to reuse it. The browser regression checks visual comparison, draft recovery, version-one draft migration, and isolation between two tabs.
+# Reference furniture and interactive light power
+
+The `reference-modern-v1` family is shared with the editor: 20 built-in furniture types use rounded upholstery, oak joinery, sage kitchen cabinets, pale worktops, and detailed bathroom fixtures. `get_design_guidance` topic `furniture_models` describes the family; `search_catalog` returns each model's appearance and render family. Place a `kitchen_island` and separate `stool_bar` assets for a breakfast counter. Set `workstation: true` on a `desk` to include monitor, keyboard, and mouse. Existing asset IDs, dimensions, finish palettes, and catalog texture controls remain supported.
+
+Light power is available without the RGB feature flag. Use `add_light` or `update_light` with `enabled: false/true`; power is saved separately from `intensity`. Use `set_scene_lighting` with `lights_enabled: false/true` for the fixture master switch, which preserves individual settings and sunlight. `inspect_scene` reports `enabled`, effective `is_on`, `effective_intensity`, and `entity_hash`; use that hash for stale-edit protection. A legacy light at intensity zero also needs a positive intensity to illuminate.
+
+In 3D editing mode, bulb buttons above active-floor fixtures and the object-properties Power control toggle the same saved state. The master switch disables bulb buttons while off. Read-only shares, screenshots, and GLB exports do not expose these interactive buttons. Preview, apply with the exact revision/token, then verify saved state as for other changes. Guidance topic `lighting` explains the full behavior.

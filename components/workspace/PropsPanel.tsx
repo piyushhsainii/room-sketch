@@ -1,4 +1,5 @@
-import { applyShapeExteriorMaterial, deriveClosedPolygons, segmentsForShape, snapFurniture, snapM, uid } from "@/lib/helpers"
+import { toggleLightPower } from './lib/light-power'
+import { applyShapeExteriorMaterial, deriveClosedPolygons, getSegmentOpeningWorldPos, segmentsForShape, snapFurniture, snapM, uid } from "@/lib/helpers"
 import { THEME } from "./FloorPlanEditor"
 import type { RoomSceneConfig, SceneConfig } from "./lib/scene-config"
 import { ClosedShape, EditorOpening, EditorRoom, FloorMaterial, FloorPlanState, LineNode, LineSegment, MATERIAL_REGISTRY, OPENING_VARIANT_LABELS, STAIRS_LABELS, supportsFurnitureTexture, WALL_DECOR_LABELS, WallMaterial } from "./lib/constants"
@@ -21,6 +22,10 @@ import { isStripHost, ROOM_MOODS, roomMoodLights, roomRgbEnabled, setRoomMood } 
 import { FURNITURE_CATALOG } from "./mesh/furniture-model-registry"
 import { DEFAULT_RAILING, DEFAULT_SKIRT, DEFAULT_TREAD, FlightRailingConfig, RailingSideConfig } from "./objects/stair-config"
 import { RAILING_STYLE_LABELS, RailingStyle } from "./lib/stairs-constants"
+import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
+
+const openingStates = [{ value: 'closed', label: 'Closed' }, { value: 'open', label: 'Open' }] as const
+const swingDirections = [{ value: 'inward', label: 'Inward' }, { value: 'outward', label: 'Outward' }] as const
 
 export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, onChangeSceneConfig, onDuplicate, onMirror, inViewport = false }: {
     fp: FloorPlanState
@@ -102,6 +107,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
     const wallDecor = (fp.wallDecor ?? []).find(d => d.id === selectedId)
     const outdoorObj = positionedOutdoorObjects(fp).find(o => o.id === selectedId)
     const light = (fp.lights ?? []).find(l => l.id === selectedId)
+    const annotation = (fp.annotations ?? []).find(a => a.id === selectedId)
 
     // Helper functions to patch configurations
     const patchRoomScene = (patch: Partial<RoomSceneConfig>) => {
@@ -165,12 +171,23 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         })
     }
 
+    if (annotation) return <Card>
+        <SectionLabel>Label</SectionLabel>
+        <PropField label="Text"><input aria-label="Label text" value={annotation.text}
+            onChange={e => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, text: e.target.value } : a) })} /></PropField>
+        <PropField label="X (m)"><NumInput value={annotation.x} min={-1000} max={1000} step={0.1}
+            onChange={x => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, x } : a) })} /></PropField>
+        <PropField label="Z (m)"><NumInput value={annotation.z} min={-1000} max={1000} step={0.1}
+            onChange={z => onChange({ ...fp, annotations: fp.annotations.map(a => a.id === annotation.id ? { ...a, z } : a) })} /></PropField>
+        <Button variant="secondary" onClick={onDelete}>Delete label</Button>
+    </Card>
+
     if (!room && !opening && !node && !seg && !furniture && !stairs && !wallRoom && !guardShape && !shape && !wallDecor && !outdoorObj && !light) return (
         <EmptyState label="Select a room, wall, node or opening to edit properties" />
     )
 
     const patchRoom = (patch: Partial<EditorRoom>) =>
-        onChange({ ...fp, rooms: fp.rooms.map(r => r.id === room?.id ? { ...r, ...patch } : r) })
+        room && onChange(resizeRoom(fp, room.id, patch))
 
     const patchOpening = (patch: Partial<EditorOpening>) =>
         onChange({ ...fp, openings: fp.openings.map(o => o.id === opening?.id ? { ...o, ...patch, ...(('x' in patch || 'z' in patch || 'rotation' in patch || 'type' in patch) && { anchor: undefined }) } : o) })
@@ -240,13 +257,17 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             x: position.x, z: position.z, heightOffset: position.y })
     }
 
-    function getOpeningWorldPos(op: EditorOpening, fp: FloorPlanState): { x: number; z: number } | null {
-        if (!op.segmentNodeIds) return null
-        const a = fp.lineNodes.find(n => n.id === op.segmentNodeIds![0])
-        const b = fp.lineNodes.find(n => n.id === op.segmentNodeIds![1])
-        if (!a || !b) return null
-        const t = op.segmentT ?? 0
-        return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }
+    function getOpeningWorldPos(op: EditorOpening, plan: FloorPlanState) {
+        if (op.segmentNodeIds) {
+            const position = getSegmentOpeningWorldPos(op, plan.lineNodes)
+            return position ? { x: position.wx, z: position.wz } : null
+        }
+        const room = plan.rooms.find(item => item.id === op.roomId)
+        if (!room) return null
+        if (op.wall === 'north') return { x: room.x + op.position, z: room.z }
+        if (op.wall === 'south') return { x: room.x + op.position, z: room.z + room.depth }
+        if (op.wall === 'west') return { x: room.x, z: room.z + op.position }
+        return { x: room.x + room.width, z: room.z + op.position }
     }
 
     function findNearestStairsTopHeight(fp: FloorPlanState, op: EditorOpening): number | null {
@@ -262,6 +283,11 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
         return best?.top ?? null
     }
 
+    const landingHeight = opening?.type === 'door' ? findNearestStairsTopHeight(fp, opening) : null
+    const doorVariant = opening?.variant ?? 'door-swing-single'
+    const hasHingeSide = doorVariant === 'door-swing-single' || doorVariant === 'door-pivot'
+    const hasSwingDirection = doorVariant.startsWith('door-swing-') || doorVariant === 'door-pivot' || doorVariant.startsWith('door-folding')
+
     const canDuplicate = !!(room || shape || furniture || stairs || outdoorObj || wallDecor || opening || light);
     const VARIANT_TYPES = new Set([
         'sofa_l', 'bed_single', 'bed_double', 'bed_bunk', 'dressing_table',
@@ -274,7 +300,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
     const title = guardShape ? 'Cutout edge' : wallRoom ? 'Wall'
         : room || seg ? 'Room'
-            : opening ? (OPENING_VARIANT_LABELS[opening.variant ?? opening.type] ?? opening.type)
+            : opening ? (OPENING_VARIANT_LABELS[opening.variant ?? (opening.type === 'door' ? 'door-swing-single' : opening.type)] ?? opening.type)
                 : node ? 'Wall Node'
                     : furniture ? 'Furniture'
                         : stairs ? 'Stairs / Elevator'
@@ -349,6 +375,11 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                             <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                                 {wallRoom.label}
                             </span>
+                        </PropField>
+                        <PropField label="Wall position (m)">
+                            <NumInput value={wallSel.wall === 'east' ? wallRoom.x + wallRoom.width : wallSel.wall === 'west' ? wallRoom.x : wallSel.wall === 'south' ? wallRoom.z + wallRoom.depth : wallRoom.z}
+                                min={-1000} max={1000} step={0.1}
+                                onChange={value => onChange(moveRoomWall(fp, wallRoom.id, wallSel.wall, value))} />
                         </PropField>
                         <PropField label="Side">
                             <Button
@@ -639,8 +670,8 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     </PropField>
                     <PropField label="Width (m)"><NumInput value={room.width} min={1} max={30} step={0.5} onChange={v => patchRoom({ width: v })} /></PropField>
                     <PropField label="Depth (m)"><NumInput value={room.depth} min={1} max={30} step={0.5} onChange={v => patchRoom({ depth: v })} /></PropField>
-                    <PropField label="X pos (m)"><NumInput value={room.x} min={-50} max={50} step={0.5} onChange={v => patchRoom({ x: v })} /></PropField>
-                    <PropField label="Z pos (m)"><NumInput value={room.z} min={-50} max={50} step={0.5} onChange={v => patchRoom({ z: v })} /></PropField>
+                    <PropField label="West wall (m)"><NumInput value={room.x} min={-50} max={50} step={0.5} onChange={v => patchRoom({ x: v })} /></PropField>
+                    <PropField label="North wall (m)"><NumInput value={room.z} min={-50} max={50} step={0.5} onChange={v => patchRoom({ z: v })} /></PropField>
                 </Card>
 
                 <Card>
@@ -1014,6 +1045,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
             {opening && <>
                 <Card>
+                    <SectionLabel>Opening</SectionLabel>
                     <PropField label="Width (m)"><NumInput value={opening.width} min={0.5} max={4} step={0.1} onChange={v => patchOpening({ width: v })} /></PropField>
                     {opening.type !== 'railing' && (
                         <PropField label="Height (m)">
@@ -1022,7 +1054,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         </PropField>
                     )}
                     {(opening.type === 'window' || opening.type === 'door') && (
-                        <PropField label={opening.type === 'door' ? 'Height above floor (m)' : 'Sill (m)'}>
+                        <PropField label={opening.type === 'door' ? 'Base height (m)' : 'Sill height (m)'}>
                             <NumInput value={opening.sillHeight} min={0} max={fp.roomHeight - 0.3} step={0.05}
                                 onChange={v => patchOpening({ sillHeight: v })} />
                         </PropField>
@@ -1173,34 +1205,17 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         </Card>
                     )}
 
-                    {opening.type === 'door' && (
-                        <PropField label="Snap">
-                            <Button variant="secondary" onClick={() => {
-                                const target = findNearestStairsTopHeight(fp, opening)
-                                if (target !== null) patchOpening({ sillHeight: target })
-                            }}>
-                                ⤒ Snap to nearest stairs landing
-                            </Button>
-                        </PropField>
-                    )}
-
                     {opening.type === 'window' && (
                         ['window-casement', 'window-sliding', 'window-single-hung', 'window-double-hung', 'window-awning']
                             .includes(opening.variant ?? 'window-fixed')
                     ) && (
                             <>
                                 <PropField label="State">
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => patchOpening({
-                                            isOpen: !opening.isOpen,
-                                            // Keep openAmount in sync so the slider below reflects
-                                            // the toggle instead of freezing at its old value.
-                                            openAmount: !opening.isOpen ? (opening.openAmount ?? 1) : opening.openAmount,
-                                        })}
-                                    >
-                                        {opening.isOpen ? '🪟 Open' : '🪟 Closed'}
-                                    </Button>
+                                    <SegmentedControl label="Window state" options={openingStates} value={opening.isOpen ? 'open' : 'closed'}
+                                        onChange={value => patchOpening({
+                                            isOpen: value === 'open',
+                                            openAmount: value === 'open' ? (opening.openAmount || 1) : opening.openAmount,
+                                        })} />
                                 </PropField>
                                 <PropField label="Open amount">
                                     <input
@@ -1208,7 +1223,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                         min={0}
                                         max={1}
                                         step={0.01}
-                                        value={opening.openAmount ?? (opening.isOpen ? 1 : 0)}
+                                        value={opening.isOpen ? (opening.openAmount ?? 1) : 0}
                                         onChange={e => {
                                             const v = parseFloat(e.target.value)
                                             patchOpening({ openAmount: v, isOpen: v > 0 })
@@ -1237,7 +1252,8 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     {opening.type === 'door' && <>
                         <PropField label="Type">
                             <select
-                                value={opening.variant ?? 'door-swing-single'}
+                                aria-label="Door type"
+                                value={doorVariant}
                                 onChange={e => patchOpening({ variant: e.target.value as any })}
                                 style={{ height: 30, borderRadius: 6, width: '100%', border: `1px solid ${COLOR.borderStrong}`, background: COLOR.bgCard, color: COLOR.text, fontSize: 12.5, padding: '0 8px', outline: 'none', cursor: 'pointer' }}
                             >
@@ -1246,35 +1262,31 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                 ))}
                             </select>
                         </PropField>
-                        <PropField label="Swing">
-                            <Button variant="secondary" onClick={() => patchOpening({ swingDirection: opening.swingDirection === 'inward' ? 'outward' : 'inward' })}>
-                                {opening.swingDirection === 'inward' ? '← Inward' : '→ Outward'}
-                            </Button>
-                        </PropField>
                         <PropField label="State">
-                            <Button variant="secondary" onClick={() => patchOpening({ isOpen: !opening.isOpen })}>
-                                {opening.isOpen ? '🚪 Open' : '🚪 Closed'}
-                            </Button>
+                            <SegmentedControl label="Door state" options={openingStates} value={opening.isOpen ? 'open' : 'closed'}
+                                onChange={value => patchOpening({ isOpen: value === 'open' })} />
                         </PropField>
-                        {/* Only meaningful for single-leaf doors (swing/pivot) —
-                            double-leaf doors are symmetric so flipping which
-                            jamb hinges doesn't change anything visually. */}
-                        {(opening.variant ?? 'door-swing-single') !== 'door-swing-double'
-                            && (opening.variant ?? 'door-swing-single') !== 'door-swing-double-french'
-                            && (opening.variant ?? 'door-swing-single') !== 'door-swing-double-arched' && (
-                                <PropField label="Hinge Side">
-                                    <Button variant="secondary" onClick={() => patchOpening({ flipped: !(opening as any).flipped } as any)}>
-                                        ⇋ Flip Horizontal
-                                    </Button>
-                                </PropField>
-                            )}
+                        {hasSwingDirection && <PropField label="Swing">
+                            <SegmentedControl label="Swing direction" options={swingDirections}
+                                value={opening.swingDirection ?? 'inward'} onChange={swingDirection => patchOpening({ swingDirection })} />
+                        </PropField>}
+                        {hasHingeSide && <PropField label="Hinge side">
+                            <Button variant="ghost" onClick={() => patchOpening({ flipped: !opening.flipped })}>
+                                Flip hinge side
+                            </Button>
+                        </PropField>}
+                        {landingHeight !== null && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-2">
+                            <span className="text-xs text-neutral-600">Stair landing · {landingHeight.toFixed(2)} m</span>
+                            <Button variant="ghost" disabled={opening.sillHeight === landingHeight}
+                                onClick={() => patchOpening({ sillHeight: landingHeight })}>Snap to landing</Button>
+                        </div>}
                     </>}
                 </Card>
 
                 {opening.type === 'door' && (
                     <Card>
                         <div style={{ fontSize: 11.5, color: COLOR.textFaint, marginBottom: -4 }}>
-                            Overrides the global door style for this door only. Leave on "Default" to follow the scene-wide setting.
+                            Default follows the scene door finish.
                         </div>
                         <MaterialTexturePicker
                             label="Material"
@@ -1932,6 +1944,13 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
             {light && <>
                 <Card>
+                    <PropField label="Power">
+                        <button type="button" aria-pressed={light.enabled !== false && light.intensity > 0}
+                            onClick={() => patchLight(toggleLightPower(light))}
+                            className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm">
+                            {light.enabled !== false && light.intensity > 0 ? 'On - click to switch off' : 'Off - click to switch on'}
+                        </button>
+                    </PropField>
                     <PropField label="Type">
                         <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                             {LIGHT_FIXTURE_LABELS[light.type]}
@@ -2202,9 +2221,11 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
 function PropField({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ width: 76, fontSize: 11, color: 'rgba(100,116,139,0.7)', flexShrink: 0 }}>{label}</span>
-            {children}
+        <div className="grid min-h-8 grid-cols-[minmax(62px,0.9fr)_minmax(0,1.6fr)] items-center gap-2">
+            <span className="text-xs font-medium leading-tight text-neutral-600">{label}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+                {children}
+            </div>
         </div>
     )
 }
@@ -2214,7 +2235,7 @@ function NumInput({ value, min, max, step, onChange }: { value: number; min: num
     const inputStyle: React.CSSProperties = {
         height: 26, borderRadius: 5, width: '100%',
         border: `1px solid ${THEME.borderStrong}`,
-        background: '#FAFAFA',
+        background: COLOR.bgCard,
         color: THEME.text, fontSize: 12,
         padding: '0 8px', outline: 'none',
     }

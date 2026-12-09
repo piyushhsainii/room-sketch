@@ -6,5 +6,11 @@ export const CheapPreviewGlass = createContext(false)
 
 export function PreviewGlassMaterial(props: ThreeElements['meshPhysicalMaterial']) {
     const approximate = useContext(CheapPreviewGlass)
-    return <meshPhysicalMaterial {...props} {...previewGlassParameters(props.transmission ?? 0, props.opacity ?? 1, approximate)} />
+    const transmission = props.transmission ?? 0
+    const opacity = props.opacity ?? 1
+    return <meshPhysicalMaterial {...props} {...previewGlassParameters(transmission, opacity, approximate)}
+        userData={approximate && transmission > 0 ? {
+            ...props.userData,
+            pathTracingGlass: { transmission, opacity, transparent: props.transparent ?? false, depthWrite: props.depthWrite ?? true },
+        } : props.userData} />
 }

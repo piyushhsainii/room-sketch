@@ -31,8 +31,8 @@ export function SetupTabs() {
     { id: 'codex', label: 'Codex', content: <>
       <h3>Connect Codex</h3><p>Run these commands in your local terminal. Sign in to RoomSketch in the browser and approve access.</p>
       <p>Install Codex CLI first if needed, then open a new terminal and check <code>codex --version</code>. <a href="https://learn.chatgpt.com/docs/codex/cli" target="_blank" rel="noreferrer">Codex CLI installation guide ↗</a></p>
-      <CopyBlock label="Terminal · Add RoomSketch" value={`codex mcp add roomsketch --url ${PUBLIC_MCP_ENDPOINT}`} />
-      <CopyBlock label="Terminal · Sign in" value="codex mcp login roomsketch" />
+      <p>Run the commands below one at a time. The first saves the RoomSketch server URL; the second signs in to that saved server. If RoomSketch is already configured, run <code>codex mcp get roomsketch</code> and confirm its URL matches <code>{PUBLIC_MCP_ENDPOINT}</code> before signing in or replacing the configuration.</p>
+      <CopyBlock label="Terminal · Connect and sign in" value={`codex mcp add roomsketch --url ${PUBLIC_MCP_ENDPOINT}\ncodex mcp login roomsketch`} />
       <p>Keep this terminal open during browser approval. Check the RoomSketch account shown on the approval page. A return to <code>127.0.0.1</code> is expected. Wait for the terminal to confirm a successful login.</p>
       <p>Then follow <a href="#cli">Design from the CLI</a> to start a conversation and create your first saved project.</p>
       <details><summary>Copy a setup prompt for Codex</summary><p>Use a local Codex session with terminal access and complete browser approval yourself.</p>

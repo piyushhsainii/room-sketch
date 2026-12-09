@@ -1,5 +1,5 @@
 import { MeshStandardMaterial, NoColorSpace, SRGBColorSpace, Texture } from 'three'
-import { applyFurnitureGlazing, applyFurnitureSurface, furnitureOverrideAllowed, furnitureSurface, furnitureTextureView } from '../lib/furniture-surface'
+import { applyFurnitureGlazing, applyFurnitureSurface, furnitureOverrideAllowed, furnitureSurface, furnitureTextureView, furnitureMaterialUrls, furnitureMaterialColor } from '../lib/furniture-surface'
 import { MATERIAL_REGISTRY } from '../lib/constants'
 import { UNIVERSAL_MATERIALS } from '../texture/universalMaterials'
 
@@ -36,6 +36,17 @@ test('glass, plants and emitters are protected from a whole-object material swap
     expect(furnitureOverrideAllowed('wood', [])).toBe(true)
     expect(furnitureOverrideAllowed('metal', ['wood'])).toBe(false)
     expect(furnitureOverrideAllowed('glass', ['glass'])).toBe(true)
+})
+
+test('grey leather replaces brown albedo while retaining grain and roughness, with metal and wood preserved', () => {
+    const leather = { textureUrl: 'brown.jpg', normalMapUrl: 'grain.jpg', roughnessMapUrl: 'roughness.jpg', swatch: '#8A6248' }
+    expect(furnitureMaterialUrls(leather)).toEqual({ map: 'brown.jpg', normalMap: 'grain.jpg', roughnessMap: 'roughness.jpg' })
+    expect(furnitureMaterialUrls(leather, '#8C8F93')).toEqual({ normalMap: 'grain.jpg', roughnessMap: 'roughness.jpg' })
+    expect(furnitureMaterialColor(leather, false, '#8C8F93')).toBe('#8C8F93')
+    expect(furnitureOverrideAllowed('carpetBlue', ['carpetBlue'], 'leather')).toBe(true)
+    expect(furnitureOverrideAllowed('metalLegs', [], 'leather')).toBe(false)
+    expect(furnitureOverrideAllowed('woodFrame', [], 'leather')).toBe(false)
+    expect(furnitureOverrideAllowed('glass', [], 'leather')).toBe(false)
 })
 
 test('selected palettes work without introducing texture detail when textures are disabled', () => {

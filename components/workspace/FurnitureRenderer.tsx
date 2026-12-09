@@ -11,6 +11,14 @@ import { MATERIAL_REGISTRY } from './lib/constants'
 import { isRug, RUG_FINISHES, RUG_TOP_OFFSET, type RugFinish } from './lib/gaming-catalog'
 import { DoubleSide } from 'three'
 import { SceneTextures } from './texture/scene-textures'
+import { furnitureYaw } from './lib/furniture-transform'
+import { REFERENCE_FURNITURE } from './lib/reference-furniture'
+import { ReferenceFurnitureMesh } from './mesh/ReferenceFurnitureMesh'
+import { furnitureLight } from './lib/light-controls'
+import { poweredLight } from './lib/light-power'
+import { SceneLightsEnabled } from './lib/render-policy'
+import { LightFixtureMesh } from './mesh/lights-mesh'
+import type { PlacedLight } from './lights-constant'
 
 
 export function FurnitureRenderer(props: {
@@ -21,8 +29,11 @@ export function FurnitureRenderer(props: {
     onSelect?: (id: string) => void
     opacity?: number
     transparent?: boolean
+    realLight?: boolean
 }) {
     const { f } = props
+    const legacyLight = furnitureLight(f)
+    if (legacyLight) return <LegacyLightFurniture {...props} light={legacyLight} />
     if (isRug(f.type)) return <RugFurniture {...props} />
     if (isCustomAsset(f.type)) return <CustomFurniture {...props} asset={f.type} />
     const def = FURNITURE_MODELS[f.type]
@@ -30,7 +41,7 @@ export function FurnitureRenderer(props: {
     const fallback = <FurnitureMesh {...props} />
     return (
         <>
-        {(!def || f.forceProcedural) ? fallback :
+        {REFERENCE_FURNITURE.has(f.type) && !f.forceProcedural && f.variant !== 'classical' ? <ReferenceFurnitureMesh {...props} /> : (!def || f.forceProcedural) ? fallback :
         <GLTFErrorBoundary key={f.type} fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'model_fallback' } }}>{fallback}</group>}>
             <Suspense fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'loading' } }}>{fallback}</group>}>
                 <GLTFFurnitureMesh {...props} def={def} />
@@ -42,10 +53,18 @@ export function FurnitureRenderer(props: {
     )
 }
 
+function LegacyLightFurniture({ f, light, selected, interactive, onSelect, realLight = true, opacity = 1, transparent = false }: Parameters<typeof FurnitureRenderer>[0] & { light: PlacedLight }) {
+    const enabled = useContext(SceneLightsEnabled)
+    return <LightFixtureMesh light={poweredLight(light, enabled)} position={[f.x, light.heightOffset, f.z]}
+        rotation={furnitureYaw(f.rotation, f.rotationOffset)} opacity={opacity} transparent={transparent}
+        selected={selected} onSelect={interactive && onSelect ? () => onSelect(f.id) : undefined}
+        realLight={realLight} stripRealLight={realLight} forceCastShadow={false} />
+}
+
 function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactive, opacity = 1 }: Parameters<typeof FurnitureRenderer>[0] & { asset: CustomAssetId }) {
     const size = customFurnitureSize(f, asset)
     const parts = resolveFurnitureParts(asset, size, f.finishPalette, f.modelParts)
-    return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, f.rotation, 0]}
+    return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
         userData={{ __id: f.id, __meshType: f.type, workspaceFurnitureAxes: true }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         {parts.map((part, index) => <mesh key={index} position={part.position} scale={part.size}
@@ -69,7 +88,7 @@ function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<type
     const finish = RUG_FINISHES[f.materialId as RugFinish] ?? RUG_FINISHES['rug-fabric']
     const material = MATERIAL_REGISTRY[finish.material]
     const geometry = f.type === 'gaming_rug_round' ? <circleGeometry args={[.5, 48]} /> : <planeGeometry args={[1, 1]} />
-    return <group position={[f.x, RUG_TOP_OFFSET, f.z]} rotation={[0, f.rotation, 0]} userData={{ __id: f.id, __meshType: f.type }}
+    return <group position={[f.x, RUG_TOP_OFFSET, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]} userData={{ __id: f.id, __meshType: f.type }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[width, depth, 1]} receiveShadow>
             {geometry}
@@ -94,7 +113,7 @@ function RugMaterial({ material, opacity }: { material: typeof MATERIAL_REGISTRY
 
 function WorkstationDetails({ f, opacity }: { f: PlacedFurniture; opacity: number }) {
     const y = (f.heightOffset ?? 0) + (f.targetHeight ?? 0.74) * (f.scale ?? 1)
-    return <group position={[f.x, y, f.z]} rotation={[0, f.rotation + (f.rotationOffset ?? 0), 0]} scale={f.scale ?? 1}>
+    return <group position={[f.x, y, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]} scale={f.scale ?? 1}>
         <mesh position={[0, 0.23, -0.18]} castShadow><boxGeometry args={[0.6, 0.34, 0.028]} /><meshStandardMaterial color="#252b2d" roughness={0.42} transparent={opacity < 1} opacity={opacity} /></mesh>
         <mesh position={[0, 0.23, -0.163]}><planeGeometry args={[0.55, 0.29]} /><meshStandardMaterial color="#567b7d" emissive="#27484d" emissiveIntensity={0.16} roughness={0.35} /></mesh>
         <mesh position={[0, 0.07, -0.18]}><boxGeometry args={[0.035, 0.12, 0.03]} /><meshStandardMaterial color="#292e30" roughness={0.4} /></mesh>

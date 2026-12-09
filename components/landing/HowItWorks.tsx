@@ -48,13 +48,13 @@ export default function HowItWorks() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-10">
           {steps.map((s, i) => {
             const Icon = s.icon;
             return (
               <div
                 key={s.title}
-                className="landing-card reveal flex flex-col rounded-2xl p-7"
+                className="landing-card reveal flex flex-col rounded-2xl px-7 pt-8 pb-10"
                 style={{ transitionDelay: `${i * 80}ms` }}
               >
                 <div

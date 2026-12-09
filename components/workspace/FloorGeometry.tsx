@@ -4,7 +4,8 @@ import { Line } from '@react-three/drei'
 import { RoomTrim } from './mesh/building-shell'
 import type { InspectionMode } from './mesh/inspection-wall'
 import { positionedOutdoorObjects, previewOutdoorAnchor, resolveOutdoorAnchor } from './lib/outdoor-anchors'
-import { memo } from "react"
+import {SceneBatch} from './ScenePreparation'
+import { memo, useMemo } from "react"
 import { FurnitureContactShadows } from "./mesh/FurnitureContactShadows"
 import { Room3D } from "./3dRoom"
 import { LineWalls3D } from "./objects/line-walls-3d"
@@ -39,6 +40,12 @@ function FloorGeometryImpl({
     fp, cfg, exportRootRef, furnitureContactShadows,
     opacity, overlappingIds, shadowEligibleIds, realLightIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, selectedId, outdoorGuide, stairCeilingCutouts
 }: FloorGeometryProps) {
+    const roomConfigs = useMemo(()=>new Map(cfg.rooms.map(room=>[room.roomId,room])),[cfg.rooms])
+    const roomCutouts = useMemo(()=>{
+        const nodes=new Map(fp.lineNodes.map(node=>[node.id,node]))
+        return (fp.closedShapes??[]).filter(shape=>shape.cutout?.enabled).map(shape=>shape.nodeIds.map(id=>nodes.get(id)).filter((node):node is NonNullable<typeof node>=>!!node)).filter(poly=>poly.length>=3)
+    },[fp.closedShapes,fp.lineNodes])
+    const openingsByRoom=useMemo(()=>new Map(fp.rooms.map(room=>[room.id,roomOpenings(room,fp.rooms,fp.openings,fp)])),[fp])
     const transparent = opacity < 1
     const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
     const anchorGuide = outdoorGuide ?? (selectedOutdoor && resolveOutdoorAnchor(selectedOutdoor, fp))
@@ -47,15 +54,10 @@ function FloorGeometryImpl({
         <>
             <group ref={exportRootRef}>
                 {fp.rooms.map(room => {
-                    const roomCfg = cfg.rooms.find(r => r.roomId === room.id)
-                    const roomCutouts = (fp.closedShapes ?? [])
-                        .filter(sh => sh.cutout?.enabled)
-                        .map(sh => sh.nodeIds.map(id => fp.lineNodes.find(n => n.id === id)).filter(Boolean) as { x: number; z: number }[])
-                        .filter(poly => poly.length >= 3)
-
-                    const openings = roomOpenings(room, fp.rooms, fp.openings, fp)
+                    const roomCfg=roomConfigs.get(room.id)
+                    const openings=openingsByRoom.get(room.id)??[]
                     return (
-                        <group key={room.id}>
+                        <SceneBatch key={room.id}><group>
                         <Room3D
                             room={room}
                             openings={openings}
@@ -77,7 +79,7 @@ function FloorGeometryImpl({
                         />
                         {inspection === 'solid' && <RoomTrim room={room} height={fp.roomHeight} openings={openings}
                             baseboard={roomCfg?.baseboardColor} ceiling={roomCfg?.ceilingColor} neighbors={fp.rooms} ceilingCutouts={stairCeilingCutouts} />}
-                        </group>
+                        </group></SceneBatch>
                     )
                 })}
                 <LightsLayer
@@ -94,7 +96,7 @@ function FloorGeometryImpl({
                             elevation={resolveOutdoorAnchor(o, fp)?.y ?? 0} stackIndex={index} />
                     </group>
                 ))}
-                <LineWalls3D
+                <SceneBatch><LineWalls3D
                     fp={fp}
                     inspection={inspection} xrayOpacity={xrayOpacity}
                     wallRoughness={cfg.wallRoughness}
@@ -107,7 +109,7 @@ function FloorGeometryImpl({
                     opacity={opacity}
                     transparent={transparent}
                     cutoutDrawInProgress={cutoutDrawInProgress}
-                />
+                /></SceneBatch>
                 {(fp.closedShapes ?? []).filter(shape => shape.cutout?.guard?.enabled &&
                     !fp.lineSegments.some(segment => segment.nodeIds.some(id => shape.nodeIds.includes(id))))
                     .map(shape => <CutoutGuard3D key={shape.id} shape={shape} nodesById={new Map(fp.lineNodes.map(node => [node.id, node]))}
@@ -120,14 +122,15 @@ function FloorGeometryImpl({
                 points={[[anchorGuide.from.x, 0.16, anchorGuide.from.z], [anchorGuide.x, Math.max(0.26, anchorGuide.y), anchorGuide.z]]}
                 raycast={() => {}} />}
             {cfg.showFurniture !== false && (fp.furniture ?? []).map(f => (
-                <group key={f.id} userData={{ workspaceId: f.id }}>
+                <SceneBatch key={f.id}><group userData={{ workspaceId: f.id }}>
                     <FurnitureRenderer
                         f={f}
+                        realLight={realLightIds?.has(f.id) ?? true}
                         opacity={opacity}
                         transparent={transparent}
                         overlapping={overlappingIds?.has(f.id)}
                     />
-                </group>
+                </group></SceneBatch>
             ))}
             {cfg.showFurniture !== false && (fp.stairs ?? []).map(s => {
                 const anchorSeg = s.anchorSegmentId
@@ -135,9 +138,9 @@ function FloorGeometryImpl({
                     : undefined
                 const effectiveHeight = anchorSeg?.height ?? fp.roomHeight
                 return (
-                    <group key={s.id} userData={{ workspaceId: s.id }}>
+                    <SceneBatch key={s.id}><group userData={{ workspaceId: s.id }}>
                         <StairsMesh s={s} roomHeight={effectiveHeight} opacity={opacity} transparent={transparent} />
-                    </group>
+                    </group></SceneBatch>
                 )
             })}
         </>

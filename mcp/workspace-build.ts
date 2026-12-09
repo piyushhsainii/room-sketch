@@ -1,4 +1,5 @@
 import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
+import { documentActivitySummary, operationEffects, failureActivitySummary } from '@/lib/live-agent/activity-summary';
 import { z } from 'zod';
 import { publicSummary, sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import type { DesignDocument } from './document';
@@ -130,7 +131,10 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       throw new McpToolError('revision_conflict', 'The saved workspace changed. Read the latest revision and preview again.',
         { current_revision: project.document.revision });
     const fullMaterials = (await service.plan()).features.has('fullMaterials');
-    await run?.emit('building');
+    await run?.emit('building', { summary: sanitizeObservedSummary({
+      effects: ['Building a private draft from the requested operations.'],
+      safe_arguments: { operation_count: build.batches.reduce((total, batch) => total + batch.length, 0), batch_count: build.batches.length, auto_repair: !!build.auto_repair },
+    }) });
     const result = await stageWorkspaceBuildObserved(project, build, fullMaterials, run);
     const proposal_hash = payloadHash(result.document);
     const binding = { identity, fullMaterials, proposal_hash };
@@ -183,6 +187,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       if (!result.document.projectFloorPlan.floors.some(floor => floor.id === target))
         throw new McpToolError('not_found', 'Preview floor not found. Use a saved floor ID or build ref.');
       const view = preview_view ?? 'cutaway';
+      if (view !== 'none') await run?.emit('validating', { key:'preview:rendering', summary:sanitizeObservedSummary({ effects:[`Preparing the ${view.replaceAll('_',' ')} preview image.`] }) });
       let nativeReviewed = false;
       const render = view === 'none' ? undefined : view === 'review' ? await (async () => {
         if (!editorReviewConfig()) return { images: [], evidence: { kind: 'unavailable', warning: 'Native review is not configured. Schematic images do not verify a reference handoff.' } };
@@ -201,10 +206,16 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       await run?.emit(ready ? 'preview_ready' : 'needs_attention', {
         key: ready ? 'preview_ready' : 'preview_needs_attention',
         decision: decision_summary && publicSummary(decision_summary),
-        summary: sanitizeObservedSummary({ checks: [{
+        summary: sanitizeObservedSummary({ ...documentActivitySummary(result.document),
+         effects: [ready ? 'Preview prepared. Review the draft before saving.' : 'Preview prepared with unresolved requirements. The draft has not been saved.',
+          ...(result.repairs.length ? [`${result.repairs.length} automatic repairs applied to the draft.`] : [])], checks: [{
           code: 'workspace_readiness', status: ready ? 'passed' : 'failed',
           summary: ready ? 'Draft meets its save requirements.' : 'Draft has unresolved save requirements.',
-        }] }),
+        }, { code: 'geometry', status: result.readiness.geometry_valid ? 'passed' : 'failed', summary: result.readiness.geometry_valid ? 'No blocking geometry findings.' : 'Geometry review has blocking or incomplete findings.' },
+        ...(result.routes.length ? [{ code: 'requested_routes', status: result.routes.every(route => route.connected) ? 'passed' as const : 'failed' as const,
+          summary: `${result.routes.filter(route => route.connected).length} of ${result.routes.length} requested routes verified.` }] : []),
+        ...(strict ? [{ code: 'native_visual_review', status: nativeReviewed ? 'passed' as const : 'warning' as const,
+          summary: nativeReviewed ? 'Native editor views captured for every populated floor.' : 'Native visual review is unavailable or incomplete.' }] : [])] }),
       });
       const response = toolResult({ ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
         readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
@@ -219,7 +230,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           stairs: floor.state.stairs.length, furniture: floor.state.furniture.length,
         })) });
       return render ? { ...response, content: [...response.content, ...render.images] } : response;
-    } catch (error) { await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention'); return toolFailure(planError(error)); }
+    } catch (error) { await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention', { summary:failureActivitySummary(error) }); return toolFailure(planError(error)); }
   });
 
   server.registerTool('save_workspace_build', {
@@ -248,7 +259,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       }
       if (!result.ready) throw new McpToolError('workspace_not_ready', 'Resolve blocking findings, unverified routes and explicit requirements before saving.',
         { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected) });
-      await run?.emit('saving');
+      await run?.emit('saving', { summary: documentActivitySummary(result.document, ['Preview verified. Saving the draft as one private revision.']) });
       const saved = await service.write({ requestId: input.request_id, hash, projectId: input.project_id ?? randomUUID(),
         name: input.name, create: !input.project_id, baseRevision: input.base_revision ?? null, document: result.document,
         result: { proposal_hash: result.proposal_hash, refs: result.refs, requirements: result.requirements,
@@ -265,7 +276,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           }
         } catch (readError) { return toolFailure(planError(readError)); }
       }
-      await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention');
+      await run?.emit(error instanceof McpToolError && error.code === 'revision_conflict' ? 'conflict' : 'needs_attention', { summary:failureActivitySummary(error) });
       return toolFailure(planError(error));
     }
   });
@@ -411,6 +422,8 @@ export async function stageWorkspaceBuildObserved(project: Parameters<typeof wor
  const steps=workspaceBuildSteps(project,build,fullMaterials);
  let next=steps.next();
  while(!next.done) {
+  await run?.emit('building', { key: `batch:${next.value.batchIndex}`, summary: documentActivitySummary(next.value.document,
+    [`Batch ${next.value.batchIndex + 1} of ${build.batches.length} completed.`, ...operationEffects(build.batches[next.value.batchIndex])]) });
   await run?.completedBatch(next.value);
   if(next.value.batchIndex===build.batches.length-1) await run?.emit('validating');
   next=steps.next();

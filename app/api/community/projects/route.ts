@@ -1,4 +1,5 @@
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { projectMeasurements } from "@/components/dashboard/project-card.data";
+import { createServerSupabaseClient, getSupabaseServerClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
 const PAGE_SIZE = 20;
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     .from("projects")
     .select(
       `
-      id, name, thumbnail_url, star_count,
+      id, name, thumbnail_url, star_count, updated_at, floorplan_editor_state,
       users:user_id ( full_name, avatar_url )
     `,
     )
@@ -42,13 +43,27 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
 
   const rows = data ?? [];
-  const projects = rows.slice(0, PAGE_SIZE).map((project) => {
+  const visible = rows.slice(0, PAGE_SIZE);
+  const session = await createServerSupabaseClient();
+  const { data: { user } } = await session.auth.getUser();
+  const starred = new Set<string>();
+  if (user && visible.length) {
+    const { data: stars, error: starsError } = await session.from("project_stars").select("project_id").eq("user_id", user.id).in("project_id", visible.map(project => project.id));
+    if (starsError) return NextResponse.json({ error: "Could not load star status." }, { status: 500 });
+    for (const star of stars ?? []) starred.add(star.project_id);
+  }
+  const projects = visible.map((project) => {
+    const measurements = projectMeasurements(project);
     const author = Array.isArray(project.users) ? project.users[0] : project.users;
     return {
       id: project.id,
       name: project.name,
       thumbnail_url: project.thumbnail_url,
       star_count: project.star_count,
+      starred: starred.has(project.id),
+      updated_at: project.updated_at,
+      room_count: measurements.rooms,
+      area_m2: measurements.area,
       author_name: author?.full_name || "Anonymous",
       author_avatar_url: author?.avatar_url ?? null,
     };

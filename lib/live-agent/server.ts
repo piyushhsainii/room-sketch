@@ -5,7 +5,22 @@ import { payloadHash } from '@/mcp/payload-hash';
 import type { ObservedSummary } from './continuity-validation';
 import type { RunPhase } from './types';
 import { createCheckpointBatchHook } from './checkpoints.server';
+import { phaseActivitySummary } from './activity-summary';
+import { publicSummary } from './continuity-validation';
 export const liveAgentEnabled = () => process.env.LIVE_AGENT_SYNC === 'true';
+// Cold connections and cross-region requests can exceed 600 ms even when storage is healthy.
+// Keep every optional request bounded without dropping normal preview/save activity.
+const activityStorageTimeoutMs = 5000;
+// Never log database messages, credentials, tool arguments, or project contents.
+function activityFailure(stage: string, error?: unknown) {
+ const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+ const description = error && typeof error === 'object'
+  ? ['name','message'].map(key => key in error ? String((error as Record<string,unknown>)[key]) : '').join(' ') : '';
+ const failureCode = /\b(?:TimeoutError|AbortError)\b/.test(description) ? 'timeout'
+  : /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(code) ? code : error ? 'unavailable' : 'not_found';
+ console.warn(JSON.stringify({event:'live_agent_delivery_failed',stage,
+  code:failureCode}));
+}
 export type CompletedBatch = { runId: string; ownerId: string; projectId?: string; baseRevision?: string | null;
  document: DesignDocument; batchIndex: number; final?: boolean };
 export type CompletedBatchHook = (batch: CompletedBatch) => Promise<void>;
@@ -30,25 +45,26 @@ export async function beginBuildRun(principal: McpPrincipal, input: { requestId:
   if (!input.projectId && principal.projectIds) return;
   const db = adminClient();
   if (input.projectId) {
-   const { data } = await db.from('projects').select('id').eq('id',input.projectId).eq('user_id',principal.userId).abortSignal(AbortSignal.timeout(600)).maybeSingle();
-   if (!data) return;
+   const { data, error } = await db.from('projects').select('id').eq('id',input.projectId).eq('user_id',principal.userId).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs)).maybeSingle();
+   if (!data) { activityFailure('project_lookup',error); return; }
   }
   const request_key = payloadHash({ token:principal.tokenId, request:input.requestId, identity:input.identityHash });
   const { error: insertError } = await db.from('agent_runs').upsert({ owner_id:principal.userId,token_id:principal.tokenId,
    request_id:input.requestId,request_key,project_id:input.projectId ?? null,base_revision:input.baseRevision ?? null },
-   { onConflict:'owner_id,request_key',ignoreDuplicates:true }).abortSignal(AbortSignal.timeout(600));
-  if (insertError) return;
-  const { data } = await db.from('agent_runs').select('id').eq('owner_id',principal.userId).eq('request_key',request_key).abortSignal(AbortSignal.timeout(600)).single();
-  if (!data) return;
+   { onConflict:'owner_id,request_key',ignoreDuplicates:true }).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs));
+  if (insertError) { activityFailure('run_insert',insertError); return; }
+  const { data, error: lookupError } = await db.from('agent_runs').select('id').eq('owner_id',principal.userId).eq('request_key',request_key).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs)).single();
+  if (!data) { activityFailure('run_lookup',lookupError); return; }
   const id = data.id as string;
+  const startedAt = Date.now();
   const context: BuildRunContext = { id,
-   async emit(phase, detail={}) { try { const summary = detail.summary && process.env.LIVE_AGENT_CONTINUITY === 'true'; await db.rpc(summary ? 'agent_run_event_with_summary' : 'agent_run_event',{p_run:id,p_owner:principal.userId,p_phase:phase,
-    p_key:detail.key ?? phase,p_checkpoint:detail.checkpointVersion ?? null,p_revision:detail.revision ?? null,p_project:detail.projectId ?? null,...(summary && {p_summary:detail.summary,p_decision:detail.decision ?? null})}).abortSignal(AbortSignal.timeout(600)); } catch { /* Polling and receipts recover. */ } },
-   async bindSave(hash) { try { await db.from('agent_runs').update({save_hash:hash}).eq('id',id).eq('owner_id',principal.userId).abortSignal(AbortSignal.timeout(600)); } catch {} },
+   async emit(phase, detail={}) { try { const summariesEnabled = process.env.LIVE_AGENT_CONTINUITY === 'true'; const {error} = await db.rpc(summariesEnabled ? 'agent_run_event_with_summary' : 'agent_run_event',{p_run:id,p_owner:principal.userId,p_phase:phase,
+    p_key:detail.key ?? phase,p_checkpoint:detail.checkpointVersion ?? null,p_revision:detail.revision ?? null,p_project:detail.projectId ?? null,...(summariesEnabled && {p_summary:phaseActivitySummary(phase,Date.now()-startedAt,detail.summary),p_decision:detail.decision ? publicSummary(detail.decision) : null})}).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs)); if(error)activityFailure('event_write',error); } catch(error) { activityFailure('event_write',error); } },
+   async bindSave(hash) { try { const {error} = await db.from('agent_runs').update({save_hash:hash}).eq('id',id).eq('owner_id',principal.userId).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs)); if(error)activityFailure('save_binding',error); } catch(error) { activityFailure('save_binding',error); } },
    async completedBatch(batch) { for (const hook of [...batchHooks,...(extensions.completedBatch ? [extensions.completedBatch] : [])]) { try { await optionalHook(()=>hook({ ...batch,runId:id,ownerId:principal.userId,
     projectId:input.projectId,baseRevision:input.baseRevision,document:structuredClone(batch.document) })); } catch { /* Checkpoints never change build outcome. */ } } },
   };
   await context.emit('preparing');
   return context;
- } catch { return; }
+ } catch(error) { activityFailure('run_start',error); return; }
 }

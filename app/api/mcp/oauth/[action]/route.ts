@@ -99,6 +99,12 @@ async function exchange(request: Request) {
   if (error) throw error;
   if (!data) return oauthError('invalid_grant');
   if (data.limited) return oauthError('invalid_grant', 400, 'Revoke an existing connection in RoomSketch before connecting again.');
+  // The browser can confirm the native client finished without receiving credentials.
+  try {
+    const completion = await adminClient().from('mcp_oauth_completions')
+      .update({ completed_at: new Date().toISOString() }).eq('code_hash', hashToken(code));
+    if (completion.error) console.warn('MCP connection completion update failed.');
+  } catch { console.warn('MCP connection completion update failed.'); }
   return tokenResponse(token, data.scopes, refreshToken);
 }
 
@@ -143,8 +149,10 @@ async function consent(request: Request) {
   const grant = await authorizeRequest(form, resolveOAuthClient);
   if (!grant) return oauthError('invalid_request');
   const { input, scopes, client } = grant;
+  const browserCompletion = form.completion === 'true' && request.headers.get('accept') === 'application/json' &&
+    new URL(input.redirect_uri).protocol === 'http:';
   const callback = (result: { code: string } | { error: string }) =>
-    new Response(null, { status: 303, headers: {
+    browserCompletion && 'error' in result ? oauthError(result.error, 403) : new Response(null, { status: 303, headers: {
       Location: oauthRedirect(input, result).href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
     } });
   if (form.decision === 'deny') return callback({ error: 'access_denied' });
@@ -168,5 +176,17 @@ async function consent(request: Request) {
   if (error) throw error;
   const cleanup = await db.from('mcp_oauth_codes').delete().lt('expires_at', new Date().toISOString());
   if (cleanup.error) console.warn('MCP authorization code cleanup failed.');
+  if (browserCompletion) {
+    const id = randomBytes(32).toString('base64url');
+    const { error: completionError } = await db.from('mcp_oauth_completions').insert({
+      id, code_hash: hashToken(code), user_id: user.id,
+    });
+    if (completionError) throw completionError;
+    const expired = await db.from('mcp_oauth_completions').delete().lt('expires_at', new Date().toISOString());
+    if (expired.error) console.warn('MCP connection completion cleanup failed.');
+    return Response.json({ callback: oauthRedirect(input, { code }).href, completionId: id }, {
+      headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    });
+  }
   return callback({ code });
 }

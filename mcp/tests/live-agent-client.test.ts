@@ -44,7 +44,11 @@ test('one private subscription per tab, ordered hints, gap/reconnect/focus catch
  browser.dispatchEvent(new Event('focus'));expect(fetchMock).toHaveBeenCalledTimes(++count);
  authChange('SIGNED_OUT',null);finish({ok:true,json:async()=>({runs})});await flush();
  expect(getSnapshot()).toMatchObject({runs:[],loaded:false});
- second();expect(removeChannel).toHaveBeenCalledTimes(1);
+ authChange('SIGNED_IN',{access_token:'token',user:{id:'owner'}});await flush();
+ expect(db.channel).toHaveBeenCalledTimes(2);
+ expect(getSnapshot()).toMatchObject({runs,loaded:true});
+ expect(fetchMock).toHaveBeenCalledTimes(++count);
+ second();expect(removeChannel).toHaveBeenCalledTimes(2);
  browser.dispatchEvent(new Event('focus'));jest.advanceTimersByTime(30000);await flush();expect(fetchMock).toHaveBeenCalledTimes(count);
  expect(notificationIsNew({run_id:'run',sequence:NaN,phase:'building'},[])).toBe(false);
  expect(notificationIsNew(null,[])).toBe(false);

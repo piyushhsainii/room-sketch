@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { beginBuildRun, type BuildRunContext } from '@/lib/live-agent/server';
+import { beginBuildRun, liveAgentEnabled, type BuildRunContext } from '@/lib/live-agent/server';
+import { documentActivitySummary, operationEffects, failureActivitySummary } from '@/lib/live-agent/activity-summary';
+import { sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import { stairTypes, railingStyles } from './stair-schema';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { paymentGateEnabled } from '@/lib/payment-gate';
@@ -37,10 +39,12 @@ import { registerCustomObjectTools, resolveApprovedObjectPlacements } from './cu
 import { furnitureCatalog, materialCatalog, outdoorCatalog } from './catalog';
 import { recordCatalogGaps } from './catalog-gaps';
 import { registerWorkspaceBuildTools } from './workspace-build';
+import { registerBuildActivityTools } from './build-activity';
 import { contractVersion } from './contract-version';
+import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
-export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
+export const INSTRUCTIONS = `Read get_capabilities and get_project first. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. For the modern reference furniture family, read get_design_guidance topic furniture_models. For clickable 3D bulbs and saved power, read topic lighting; use update_light enabled and set_scene_lighting lights_enabled without changing intensity. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
@@ -49,6 +53,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     'For a complete workspace, read get_build_schema, inspect the draft image and findings from preview_workspace_build, then use save_workspace_build and verify the saved revision before sharing an editor link. ' + INSTRUCTIONS });
   const service = new ProjectService(principal);
   registerWorkspaceBuildTools(server, service, principal, origin);
+  registerBuildActivityTools(server, principal);
   registerInspectionTools(server, service);
   registerRasterPreviewTool(server, service, (projectId, operations) => resolveApprovedObjectPlacements(projectId, principal, operations));
   registerCustomObjectTools(server, principal, origin);
@@ -79,18 +84,28 @@ export function createServer(principal: McpPrincipal, origin: string) {
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
       access: { payment_gate_enabled: paymentGateEnabled(), project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
         features: Array.from(plan.features) },
-      features: { revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
+      features: { build_activity: liveAgentEnabled(), revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true, roofs: true,
+        reference_furniture: true, fixture_power_control: true, clickable_3d_light_controls: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
         editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
-        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
+        workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), furniture_material_editing: true, furniture_material_tint: true, stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       stairs: { types: stairTypes, railing_styles: railingStyles, railing_sides: ['left', 'right', 'both', 'none'], tread_modes: ['closed', 'floating'], per_flight_railing: true, operations: ['add_stair', 'update_stair'], catalog_kinds: ['stairs', 'stair_railings'] },
       roofs: { types: ['none', 'flat', 'gable', 'hip', 'shed'], pitch_unit: 'degrees', ridge_axes: ['x', 'z'], max_sections: 32,
         per_floor_visibility: true, visibility_field: 'floorVisibility', operation: 'set_roof' },
       guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
+      build_activity: { tool:'get_build_activity', run_id_source:'preview/save tool responses', pagination:'after_sequence', summaries_enabled:process.env.LIVE_AGENT_CONTINUITY==='true' },
+      furniture_finishes: { operations: ['place_furniture', 'move_furniture'], material_domain: 'furniture',
+        fields: ['material_id', 'material_tint', 'finish_palette'], guidance_topic: 'furniture_finishes', prompt: 'restyle_furniture' },
+      reference_furniture: { family: REFERENCE_FURNITURE_FAMILY, asset_ids: Object.keys(REFERENCE_FURNITURE_INFO),
+        guidance_topic: 'furniture_models', default_for: 'modern built-in furniture', schematic_appearance: 'approximate footprints' },
+      lighting_power: { operations: ['add_light', 'update_light', 'set_scene_lighting'], fixture_field: 'enabled',
+        master_field: 'lights_enabled', independent_brightness: 'intensity', preserves_brightness: true,
+        rgb_required: false, editor_controls: 'Bulb buttons above active-floor fixtures in 3D editing mode; Power in object properties.',
+        inspection_fields: ['enabled', 'is_on', 'effective_intensity', 'entity_hash'], guidance_topic: 'lighting' },
       custom_models: { asset_id: 'custom_model', shapes: ['box', 'cylinder'], max_parts: MAX_MODEL_PARTS },
       limitations: ['Polygon edits share matching vertices and edges. Moving a shared vertex requires every affected room ID.',
         'Stair and railing details render in the editor WebGL view. Schematic previews simplify non-straight stairs; elevator meshes do not use railings. Spiral stairs use one outer railing; side none hides it.',
@@ -226,11 +241,12 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const { project_id, operations, design_brief, request_text, requested_requirements, auto_repair } = input;
     const project = snapshot ?? await service.get(project_id), plan = await service.plan();
     const fullMaterials = plan.features.has('fullMaterials');
-    await run?.emit('building');
+    await run?.emit('building', { summary: sanitizeObservedSummary({ effects: ['Applying requested operations to a private draft.'], safe_arguments: { operation_count: operations.length, batch_count: 1, auto_repair: !!auto_repair } }) });
     const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
     const { preview, completion, repairs } = stageDesignPreview(project, resolved, fullMaterials,
       { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
     await run?.completedBatch({document:preview.document,batchIndex:0});
+    await run?.emit('building', { key: 'draft:completed', summary: documentActivitySummary(preview.document, operationEffects(operations)) });
     await run?.emit('validating');
     const layout = guardLayout(project.document, preview.document);
     const requirements = inspectRequirements(preview.document, request_text ?? design_brief?.brief, requested_requirements?.map(item => ({ ...item, room_id: item.room_id && preview.refs[item.room_id] || item.room_id, floor_id: item.floor_id && preview.refs[item.floor_id] || item.floor_id })));
@@ -304,9 +320,12 @@ export function createServer(principal: McpPrincipal, origin: string) {
       run=await beginBuildRun(principal,{requestId:randomUUID(),projectId:input.project_id,
         baseRevision:project.document.revision,identityHash:payloadHash(input)});
       const result=await previewBatchData(input,undefined,project,run);
-      await run?.emit(result.workspace_review.blocking ? 'needs_attention' : 'preview_ready');
+      await run?.emit(result.workspace_review.blocking ? 'needs_attention' : 'preview_ready', { summary: sanitizeObservedSummary({
+        effects: ['Preview prepared. No saved workspace changes have been made.'], checks: [{ code: 'workspace_review',
+          status: result.workspace_review.blocking ? 'failed' : 'passed', summary: result.workspace_review.blocking ? 'Workspace review found blocking issues.' : 'Workspace review found no blocking issues.' }],
+      }) });
       return {...result,...(run && {run_id:run.id,watch_url:origin+'/agent/runs/'+run.id})};
-    } catch(error) {await run?.emit('needs_attention');throw error;}
+    } catch(error) {await run?.emit('needs_attention',{summary:failureActivitySummary(error)});throw error;}
   });
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
     inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
@@ -394,7 +413,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       }
       const plan = await service.plan();
       const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
-      await run?.emit('building');
+      await run?.emit('building', { summary: sanitizeObservedSummary({ effects: ['Applying the previewed operations to a private draft.'], safe_arguments: { operation_count: operations.length, batch_count: 1, auto_repair: !!auto_repair } }) });
       const { preview: changed, completion, repairs } = stageDesignPreview(project, resolved, plan.features.has('fullMaterials'),
         { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
       if (preview_token) verifyPreview(preview_token, { actor: principal.userId,
@@ -404,6 +423,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
       if (rebased && completion) throw await conflict(project_id, base_revision, project);
       await run?.completedBatch({document:changed.document,batchIndex:0});
+      await run?.emit('building', { key: 'draft:completed', summary: documentActivitySummary(changed.document, operationEffects(operations)) });
       await run?.emit('validating');
       const layout = guardLayout(project.document, changed.document);
       const requested = requested_requirements?.map(item => ({ ...item, room_id: item.room_id && changed.refs[item.room_id] || item.room_id,
@@ -420,7 +440,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
           throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
       }
       await run?.completedBatch({document:changed.document,batchIndex:1,final:true});
-      await run?.emit('saving');
+      await run?.emit('saving', { summary: documentActivitySummary(changed.document, ['Saving the checked draft as a private workspace revision.']) });
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
         document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? []), ...repairs],
           diagnostics: [...changed.diagnostics, ...(completion?.diagnostics ?? [])],
@@ -435,7 +455,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       await recordCatalogGaps(principal, { projectId: project_id, revision: saved.revision,
         archetype: changed.document.projectFloorPlan.styleProfile?.buildingType ?? 'general', requirements });
       return { ...saved, ...(run && {run_id:run.id}), editor_url: link(project_id) };
-      } catch(error) {await run?.emit(error instanceof McpToolError && error.code==='revision_conflict'?'conflict':'needs_attention');throw error;}
+      } catch(error) {await run?.emit(error instanceof McpToolError && error.code==='revision_conflict'?'conflict':'needs_attention',{summary:failureActivitySummary(error)});throw error;}
     };
   const applyBatch = safe(applyBatchData);
   server.registerTool('apply_changes', { description: 'Apply a validated revision and return completion skips with reasons. Always include the previewed design_brief on new builds with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion uses the same defaults as preview. Retries must reuse request_id and identical arguments. Removes can be destructive.',
@@ -543,5 +563,8 @@ export function createServer(principal: McpPrincipal, origin: string) {
     server.registerPrompt(name, { description: 'Start a RoomSketch design brief.', argsSchema: { brief: z.string().min(1).max(4000) } },
       async ({ brief }) => ({ messages: [{ role: 'user', content: { type: 'text', text: `Design this in RoomSketch: ${brief}\n${WORKSPACE_BRIEF}` } }] }));
   }
+  server.registerPrompt('restyle_furniture', { description: 'Resize and restyle existing furniture with supported textures and colors.',
+    argsSchema: { brief: z.string().min(1).max(4000) } }, async ({ brief }) => ({ messages: [{ role: 'user',
+      content: { type: 'text', text: `Restyle furniture in RoomSketch: ${brief}\nRead get_capabilities, get_project, get_build_schema and get_design_guidance with topic furniture_finishes.\n${DESIGN_GUIDANCE.furniture_finishes.join('\n')}` } }] }));
   return server;
 }

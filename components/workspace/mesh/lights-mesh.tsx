@@ -184,9 +184,9 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     const itemTransparent = transparent || opacity < 1
 
     const effectiveCastShadow = forceCastShadow ?? false
-    const intensity = Math.max(0, light.intensity)
+    const intensity = light.enabled === false ? 0 : Math.max(0, light.intensity)
     const stripMode = roomRgbEnabled() && light.type === 'shelf_strip' ? light.mode : undefined
-    const stripGlow = SHELF_EMISSIVE_INTENSITY * (roomRgbEnabled() ? Math.min(1, intensity) : 1)
+    const stripGlow = intensity > 0 ? SHELF_EMISSIVE_INTENSITY * (roomRgbEnabled() ? Math.min(1, intensity) : 1) : 0
     const reduceMotion = useReducedMotion()
     const invalidate = useThree(state => state.invalidate)
     const diffuser = useRef<THREE.MeshStandardMaterial>(null)
@@ -325,7 +325,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     position={[0, -1.1, 2.8]}
                 />
 
-                {realLight && stripRealLight && stripIntensity > 0 && <spotLight
+                {realLight && stripRealLight && <spotLight
                     ref={stripSpot}
                     position={[0, -0.025, 0.055]}
                     target={targetRef.current}
@@ -394,7 +394,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                         position={[0, -3, 0]}
                     />
 
-                    {realLight && intensity > 0 && <spotLight
+                    {realLight && <spotLight
                         position={bulbPos}
                         target={targetRef.current}
                         color={light.color}
@@ -469,7 +469,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                 />
             </mesh>
 
-            {realLight && intensity > 0 && <pointLight
+            {realLight && <pointLight
                 position={bulbPos}
                 color={light.color}
                 intensity={

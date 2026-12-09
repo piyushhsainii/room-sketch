@@ -1,12 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { RoundedBox } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getFurnitureFootprint, PlacedFurniture } from '../lib/furniture-constants'
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 import { SceneTextures } from '../texture/scene-textures'
-import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, FURNITURE_SURFACES } from '../lib/furniture-surface'
+import { furnitureYaw } from '../lib/furniture-transform'
+import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -74,6 +76,7 @@ export function useTextureMaterialProps(
     flipY = true
 ) {
     const texturesEnabled = React.useContext(SceneTextures)
+    const invalidate = useThree(state => state.invalidate)
     const [tick, forceTick] = React.useState(0)
 
     const key = texturesEnabled && requestedUrls
@@ -156,6 +159,7 @@ export function useTextureMaterialProps(
     const views = React.useMemo(() => Object.fromEntries(Object.entries(textures).map(([role, source]) =>
         [role, furnitureTextureView(source, role, repeatX, repeatY, flipY)])), [textures, repeatX, repeatY, flipY])
     React.useEffect(() => () => Object.values(views).forEach(texture => texture.dispose()), [views])
+    React.useEffect(() => { invalidate() }, [views, invalidate])
 
     return { textures: views, status }
 }
@@ -223,10 +227,7 @@ export function FurnitureMesh({
 
     const { textures: overrideTex, status: overrideStatus } =
         useTextureMaterialProps(
-            overrideMat?.textureUrl
-                ? { map: overrideMat.textureUrl, ...(overrideMat.normalMapUrl && { normalMap: overrideMat.normalMapUrl }),
-                    ...(overrideMat.roughnessMapUrl && { roughnessMap: overrideMat.roughnessMapUrl }) }
-                : null,
+            furnitureMaterialUrls(overrideMat, f.materialTint),
             2.4,
             2.4
         );
@@ -239,13 +240,13 @@ export function FurnitureMesh({
     const bodyColor = !f.materialId
         ? defaultBodyColor
         : useOverride
-            ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
+            ? furnitureMaterialColor(overrideMat, !!overrideTex.map, f.materialTint)
             : defaultBodyColor
 
     const cushionColorResolved = !f.materialId
         ? defaultCushionColor
         : useOverride
-            ? (overrideTex.map ? '#FFFFFF' : overrideMat.swatch)
+            ? furnitureMaterialColor(overrideMat, !!overrideTex.map, f.materialTint)
             : defaultCushionColor
 
     const bodyMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: bodySurface } }
@@ -271,7 +272,7 @@ export function FurnitureMesh({
         setHovered(false)
         document.body.style.cursor = 'auto'
     }
-    const materialKey = useOverride ? `override:${f.materialId}:${overrideStatus}` : 'default'
+    const materialKey = useOverride ? `override:${f.materialId}:${f.materialTint}:${overrideStatus}` : 'default'
     const highlightH = f.type === 'wardrobe' ? 1.9 * s
         : f.type === 'led_strip' || f.type === 'painting' || f.type === 'wall_panel_pvc' || f.type === 'mirror' ? 0
             : 1.0 * s
@@ -315,14 +316,14 @@ export function FurnitureMesh({
                 }
             }
         })
-    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
+    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.materialTint, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
 
     return (
         <group
             ref={groupRef}
             userData={{ workspaceFurnitureAxes: true }}
             position={[f.x, f.heightOffset ?? 0, f.z]}
-            rotation={[0, f.rotation, 0]}
+            rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
             onClick={interactive ? handleClick : undefined}
             onPointerOver={interactive ? handleOver : undefined}
             onPointerOut={interactive ? handleOut : undefined}

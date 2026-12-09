@@ -6,6 +6,7 @@ All operations retain their existing names and inputs. Optional flags control re
 | --- | --- | --- |
 | list_revisions | project_id, limit, cursor | revision metadata, bounded summary, next |
 | get_revision | project_id, revision | parent/source/time and entity diff |
+| get_build_activity | run_id, optional after_sequence and limit | owner-scoped confirmed operations, batch progress, checks, save outcomes and a summary of the returned page |
 | get_changes_since | project_id, revision | current revision and bounded changes |
 | restore_revision | project_id, revision, base_revision, request_id | new revision receipt |
 | undo_last_agent_change | project_id, base_revision, request_id | guarded new revision receipt |

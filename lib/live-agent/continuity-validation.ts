@@ -20,6 +20,12 @@ export const observedSummarySchema = z.object({
   safe_arguments: z.object({
     batch_count: z.number().int().min(0).max(5).optional(),
     operation_count: z.number().int().min(0).max(500).optional(),
+    floor_count: z.number().int().min(0).max(100000).optional(),
+    room_count: z.number().int().min(0).max(100000).optional(),
+    opening_count: z.number().int().min(0).max(100000).optional(),
+    furniture_count: z.number().int().min(0).max(100000).optional(),
+    light_count: z.number().int().min(0).max(100000).optional(),
+    stair_count: z.number().int().min(0).max(100000).optional(),
     auto_repair: z.boolean().optional(),
     handoff: z.enum(['draft', 'reference_verified']).optional(),
   }).strict().optional(),

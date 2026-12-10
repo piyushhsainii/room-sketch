@@ -8,14 +8,14 @@ export const metadata: Metadata = {
     openGraph: {
         title: "Community Floor Plans | RoomSketch",
         description: "Browse public floor plans created by the RoomSketch community.",
-        images: ["/brand/roomsketch-social.jpg"],
+        images: ["/brand/roomsketch-homepage-preview.png"],
         type: "website",
     },
     twitter: {
         card: "summary_large_image",
         title: "Community Floor Plans | RoomSketch",
         description: "Browse public floor plans created by the RoomSketch community.",
-        images: ["/brand/roomsketch-social.jpg"],
+        images: ["/brand/roomsketch-homepage-preview.png"],
     },
 };
 

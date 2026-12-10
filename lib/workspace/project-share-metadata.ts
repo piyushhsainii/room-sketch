@@ -22,6 +22,7 @@ export function projectShareMetadata(project: SharedProject | null, access: { to
     : 'View this floor plan in interactive 2D/3D, built with roomsketch.';
   return {
     title, description,
+    alternates: { canonical: url },
     keywords: ['floor plan', 'floor plan design', '3D floor plan', 'interior design tool', project.project_name, 'roomsketch'],
     openGraph: { title, description, url, type: 'website', siteName: 'roomsketch',
       images: [{ url: image, width: 1200, height: 630, alt: `${project.project_name} floorplan preview` }] },

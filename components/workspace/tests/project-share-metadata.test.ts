@@ -11,6 +11,7 @@ test('share metadata uses the same revision as cards and an anonymous-accessible
   expect(image.pathname + image.search).toBe(projectPreviewUrl(project, { token: 'private-share' }));
   expect(graph.images[0]).toMatchObject({ width: 1200, height: 630 });
   expect(graph.url).toContain('/share/private-share');
+  expect(metadata.alternates?.canonical).toBe(graph.url);
   expect(metadata.twitter).toMatchObject({ card: 'summary_large_image', images: [image.href] });
 });
 
@@ -21,6 +22,7 @@ test('published project links have public social previews without a private shar
   expect(image.searchParams.get('public')).toBe('1');
   expect(image.searchParams.has('token')).toBe(false);
   expect(graph.url).toContain('/community/project');
+  expect(metadata.alternates?.canonical).toBe(graph.url);
 });
 
 test('preview links respect the configured public origin', () => {

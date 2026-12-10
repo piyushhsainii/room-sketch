@@ -11,7 +11,12 @@ export const referencePlanSchema = z.object({
     id: z.string().min(1).max(100),
     sources: z.array(z.object({ id: z.string().min(1).max(100), sha256: z.string().regex(/^[a-f0-9]{64}$/),
         width_px: z.number().int().positive().max(20000), height_px: z.number().int().positive().max(20000) }).strict()).min(1).max(8),
-    scale: z.object({ status: z.enum(['measured', 'inferred', 'conflicting']), explanation: z.string().min(1).max(1000) }).strict(),
+    scale: z.object({ status: z.enum(['measured', 'inferred', 'conflicting']), explanation: z.string().min(1).max(1000),
+        measurements: z.array(z.object({ source_id: z.string().min(1), image_points: z.tuple([pixel, pixel]),
+            length: z.number().finite().positive(), unit: z.enum(['m', 'cm', 'mm', 'ft', 'in']),
+            basis: z.enum(['explicit', 'inferred']), description: z.string().min(1).max(240),
+        }).strict()).max(32).optional(),
+    }).strict(),
     features: z.array(z.object({ id: z.string().min(1).max(100), source_id: z.string().min(1), floor_id: z.string().min(1),
         entity_id: z.string().min(1).optional(), kind: z.enum(['wall', 'opening', 'space', 'stair', 'dimension', 'annotation']),
         confidence: z.number().min(0).max(1), interpretation: z.enum(['confirmed', 'inferred', 'ambiguous']),
@@ -22,6 +27,11 @@ export const referencePlanSchema = z.object({
     requirements: requestedRequirementsSchema.min(1),
 }).strict().superRefine((plan, context) => {
     const sources = new Set(plan.sources.map(s => s.id)), ids = new Set<string>(), requirements = new Set<string>()
+    plan.scale.measurements?.forEach((measurement, i) => {
+        if (!sources.has(measurement.source_id)) context.addIssue({ code: 'custom', path: ['scale', 'measurements', i, 'source_id'], message: 'Measurement source image is missing.' })
+        const [a, b] = measurement.image_points
+        if (a.x === b.x && a.y === b.y) context.addIssue({ code: 'custom', path: ['scale', 'measurements', i, 'image_points'], message: 'Measurement endpoints must be distinct.' })
+    })
     plan.features.forEach((feature, i) => {
         if (ids.has(feature.id)) context.addIssue({ code: 'custom', path: ['features', i, 'id'], message: 'Feature IDs must be unique.' })
         ids.add(feature.id)
@@ -35,8 +45,59 @@ export const referencePlanSchema = z.object({
 })
 export type ReferencePlan = z.infer<typeof referencePlanSchema>
 
+/** Pixel lengths include the source aspect ratio; normalized x/y are not physical distances. */
+export function reviewReferenceScale(plan: ReferencePlan) {
+    const factors = { m: 1, cm: .01, mm: .001, ft: .3048, in: .0254 }
+    const findings: { feature_id: string; status: 'unverified' | 'mismatch'; reason: string }[] = []
+    const outlineRatios = (sourceId: string) => plan.features.filter(f => f.source_id === sourceId && f.kind === 'space' &&
+        f.world_points && f.image_points.length >= 3 && f.image_points.length === f.world_points.length).flatMap(f => {
+        const source = plan.sources.find(s => s.id === sourceId)!
+        return f.image_points.flatMap((a, i) => {
+            const j = (i + 1) % f.image_points.length, b = f.image_points[j], p = f.world_points![i], q = f.world_points![j]
+            const pixels = Math.hypot((b.x - a.x) * source.width_px, (b.y - a.y) * source.height_px)
+            return pixels > 1 ? [Math.hypot(q.x - p.x, q.z - p.z) / pixels] : []
+        })
+    })
+    const calibrations = plan.sources.flatMap(source => {
+        const samples = (plan.scale.measurements ?? []).filter(m => m.source_id === source.id).map(m => {
+            const [a, b] = m.image_points
+            return { basis: m.basis, value: m.length * factors[m.unit] / Math.hypot((b.x - a.x) * source.width_px, (b.y - a.y) * source.height_px) }
+        })
+        if (!samples.length) {
+            const ratios = outlineRatios(source.id).sort((a, b) => a - b)
+            return ratios.length ? [{ source_id: source.id, metres_per_pixel: ratios[Math.floor(ratios.length / 2)], basis: 'inferred' }] : []
+        }
+        const explicit = samples.filter(s => s.basis === 'explicit')
+        const ordered = (explicit.length ? explicit : samples).map(s => s.value).sort((a, b) => a - b)
+        const scale = ordered[Math.floor(ordered.length / 2)]
+        if (samples.some(s => Math.abs(s.value / scale - 1) > .05)) findings.push({ feature_id: `scale:${source.id}`, status: 'mismatch',
+            reason: 'Reference anchors disagree by more than 5%. Resolve units, endpoints or image distortion; do not rescale rooms independently.' })
+        if (plan.scale.status === 'measured' && !explicit.length) findings.push({ feature_id: `scale:${source.id}`, status: 'unverified',
+            reason: 'Only inferred anchors were supplied. Mark scale inferred and explain the uncertainty.' })
+        return [{ source_id: source.id, metres_per_pixel: scale, basis: explicit.length ? 'explicit' : 'inferred' }]
+    })
+    for (const feature of plan.features) {
+        // Only ordered corresponding outlines can establish proportion/scale; a symbol or two corners cannot.
+        if (feature.kind !== 'space' || !feature.world_points || feature.image_points.length < 3 || feature.image_points.length !== feature.world_points.length) continue
+        const source = plan.sources.find(s => s.id === feature.source_id)!
+        const calibration = calibrations.find(c => c.source_id === source.id)
+        const ratios = feature.image_points.flatMap((a, i) => {
+            const j = (i + 1) % feature.image_points.length, b = feature.image_points[j]
+            const pixels = Math.hypot((a.x - b.x) * source.width_px, (a.y - b.y) * source.height_px)
+            const p = feature.world_points![i], q = feature.world_points![j]
+            return pixels > 1 ? [Math.hypot(p.x - q.x, p.z - q.z) / pixels] : []
+        })
+        if (!ratios.length) continue
+        const expected = calibration?.metres_per_pixel ?? ratios.reduce((a, b) => a + b, 0) / ratios.length
+        if (ratios.some(r => Math.abs(r / expected - 1) > .08)) findings.push({ feature_id: feature.id, status: 'mismatch',
+            reason: 'Room outline changes the reference proportions or calibrated scale by more than 8%. Preserve the source aspect ratio and use one scale across adjoining rooms.' })
+    }
+    return { calibrations, findings }
+}
+
 export function reviewReferencePlan(document: DesignDocument, plan: ReferencePlan) {
-    const findings: { feature_id: string; status: 'matched' | 'unverified' | 'mismatch'; reason: string; measured_error_m?: number }[] = []
+    const scaleReview = reviewReferenceScale(plan)
+    const findings: { feature_id: string; status: 'matched' | 'unverified' | 'mismatch'; reason: string; measured_error_m?: number }[] = [...scaleReview.findings]
     for (const feature of plan.features) {
         const fail = (status: 'unverified' | 'mismatch', reason: string) => findings.push({ feature_id: feature.id, status, reason })
         if (feature.interpretation === 'ambiguous' || feature.confidence < .8) { fail('unverified', 'Resolve the low-confidence or ambiguous symbol before claiming a match.'); continue }
@@ -70,7 +131,7 @@ export function reviewReferencePlan(document: DesignDocument, plan: ReferencePla
             reason: 'Compared calibrated source annotation with compiled geometry.', measured_error_m: error })
     }
     const matched = findings.length > 0 && findings.every(f => f.status === 'matched') && plan.scale.status === 'measured'
-    return { status: matched ? 'annotation_match' as const : 'unverified' as const, source_manifest_hash: payloadHash(plan), findings,
+    return { status: matched ? 'annotation_match' as const : 'unverified' as const, source_manifest_hash: payloadHash(plan), findings, scale_review: scaleReview,
         limitation: 'This compares supplied symbol annotations with geometry. It is not independent OCR or proof that the annotations correctly interpret the image.' }
 }
 

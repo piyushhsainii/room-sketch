@@ -23,3 +23,15 @@ export const REFERENCE_FURNITURE_INFO: Record<string, string> = {
     kitchen_stove: 'Sage cooking cabinet with dark glass cooktop, four burner rings and separate oven front.',
 }
 export const REFERENCE_FURNITURE = new Set(Object.keys(REFERENCE_FURNITURE_INFO))
+
+/** Grounded template bounds in metres; kept data-only for anchors and MCP.
+ * Regression tests compare these values with the actual generated geometry. */
+export const REFERENCE_FURNITURE_HEIGHTS: Record<string, number> = {
+    sofa: .915, single_sofa: .915, lounge_recliner: .915,
+    chair: .8483333333, desk_chair: .9433333333, stool_bar: .7775,
+    desk: .7666666667, coffee_table: .4541666667, side_table: .54,
+    dining_table: .75, bookcase: 1.9066666667, cabinet_bed: .7091666667,
+    commode: .8, bathtub: .692, toilet: .795,
+    kitchen_cabinet_base: .964, kitchen_cabinet_wall: .716,
+    kitchen_island: .964, kitchen_sink: 1.21, kitchen_stove: .976,
+}

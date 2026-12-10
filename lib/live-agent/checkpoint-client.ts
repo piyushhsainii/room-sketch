@@ -4,6 +4,7 @@ type Options = {
   read: (after: number, signal: AbortSignal) => Promise<CheckpointRead>;
   apply: (checkpoint: LiveCheckpoint) => void;
   error?: (error: unknown) => void;
+  healthy?: () => void;
   initial?: LiveCheckpoint | null;
 };
 
@@ -41,6 +42,7 @@ export class CheckpointFollower {
     try {
       const result = await this.options.read(this.current?.version ?? 0, controller.signal);
       if (controller.signal.aborted || this.hidden || this.stopped) return;
+      this.options.healthy?.();
       // A newer version was announced during a slow read. Fetch latest before painting.
       const stale = result.version < this.wanted;
       retry = stale && epoch !== this.epoch;

@@ -5,27 +5,32 @@ import type {Group,Object3D,Scene,Texture,Mesh} from 'three';
 import {installSceneRenderGuard} from './lib/scene-render-guard';
 import {sceneShaderBatches} from './lib/scene-shader-batches';
 import {SceneWorkQueue,type SceneWorkProgress} from './lib/scene-work-queue';
-const Preparation=createContext<{queue:SceneWorkQueue;warm:(group:Object3D)=>Promise<void>;groups:Set<Object3D>;isBusy:()=>boolean}|null>(null);
-export function ScenePreparation({children,onProgress,assets,loaded,revision,frameLoop='demand',suspended=false}:{children:ReactNode;onProgress:(state:SceneWorkProgress)=>void;assets:boolean;loaded:number;revision:unknown;frameLoop?:"always"|"demand";suspended?:boolean}){
+const Preparation=createContext<{queue:SceneWorkQueue;warm:(group:Object3D)=>Promise<void>;groups:Set<Object3D>;reportError:(error:unknown)=>void;isBusy:()=>boolean}|null>(null);
+export function ScenePreparation({children,onProgress,onError,assets,loaded,revision,frameLoop='demand',suspended=false}:{children:ReactNode;onProgress:(state:SceneWorkProgress)=>void;onError?:(error:unknown)=>void;assets:boolean;loaded:number;revision:unknown;frameLoop?:"always"|"demand";suspended?:boolean}){
  const gl=useThree(state=>state.gl);const scene=useThree(state=>state.scene);const camera=useThree(state=>state.camera);
  // Canvas reconfiguration after a resize can reset frameloop to 'never'.
  // Subscribe here so the committed preparation controller restores it.
  useThree(state=>state.frameloop);
  const viewport=useThree(state=>state.size);
  const setFrameloop=useThree(state=>state.setFrameloop);const invalidate=useThree(state=>state.invalidate);const get=useThree(state=>state.get);
+ const failure=useRef(onError);
+ useLayoutEffect(()=>{failure.current=onError;},[onError]);
  const assetState=useRef(assets);const report=useRef(onProgress);const last=useRef<SceneWorkProgress>({busy:false,completed:0,pending:0});
  useLayoutEffect(()=>{assetState.current=assets;report.current=onProgress;},[assets,onProgress]);
  const runtime=useMemo(()=>{
+  const lifecycle={cancelled:false};
   // eslint-disable-next-line react-hooks/refs -- Constructor stores the callback; it runs after scene commits, never during render.
   const queue=new SceneWorkQueue(progress=>{
    last.current=progress;
    if(progress.busy&&get().frameloop!=='never')setFrameloop('never');
    report.current({...progress,busy:progress.busy||assetState.current});
-  },()=>{ /* A failed asset boundary can still display its normal fallback. */ });
+  // eslint-disable-next-line react-hooks/refs -- Queue stores this callback for later async failures.
+  },error=>failure.current?.(error));
   const uploaded=new WeakMap<Texture,number>();const reflected=new WeakSet<object>();
   const yieldFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-  return {queue,isBusy:()=>last.current.busy||assetState.current,groups:new Set<Object3D>(),warm:async(group:Object3D)=>{
-   if(gl.getContext().isContextLost())return;
+  return {queue,reportError:(error:unknown)=>failure.current?.(error),resume:()=>{lifecycle.cancelled=false;queue.resume();},dispose:()=>{lifecycle.cancelled=true;queue.dispose();},isBusy:()=>last.current.busy||assetState.current,groups:new Set<Object3D>(),warm:async(group:Object3D)=>{
+   if(lifecycle.cancelled)return;
+   if(gl.getContext().isContextLost())throw new Error('WebGL context lost');
    // Compile this batch against the complete light setup, not the entire building.
    // Keep readiness tied to program objects: Three's compileAsync polls mutable
    // material properties, which can disappear when an asset replaces its material.
@@ -36,9 +41,10 @@ export function ScenePreparation({children,onProgress,assets,loaded,revision,fra
    for(const program of [...gl.info.programs??[]]){
     if(reflected.has(program))continue;await yieldFrame();
     if(parallel){
-     while(gl.info.programs?.includes(program)&&!context.isContextLost()&&!context.getProgramParameter(program.program as WebGLProgram,parallel.COMPLETION_STATUS_KHR))await yieldFrame();
+     while(!lifecycle.cancelled&&gl.info.programs?.includes(program)&&!context.isContextLost()&&!context.getProgramParameter(program.program as WebGLProgram,parallel.COMPLETION_STATUS_KHR))await yieldFrame();
     }
-    if(context.isContextLost())return;
+    if(lifecycle.cancelled)return;
+    if(context.isContextLost())throw new Error('WebGL context lost');
     if(!gl.info.programs?.includes(program))continue;
     program.getUniforms();program.getAttributes();reflected.add(program);
    }
@@ -53,7 +59,8 @@ export function ScenePreparation({children,onProgress,assets,loaded,revision,fra
    });
    for(const texture of textures){
     if(texture.isRenderTargetTexture||!texture.image||uploaded.get(texture)===texture.version)continue;
-    await yieldFrame();if(gl.getContext().isContextLost())return;
+    await yieldFrame();if(lifecycle.cancelled)return;
+   if(gl.getContext().isContextLost())throw new Error('WebGL context lost');
     gl.initTexture(texture);uploaded.set(texture,texture.version);
    }
   }};
@@ -70,7 +77,7 @@ export function ScenePreparation({children,onProgress,assets,loaded,revision,fra
  },[assets,loaded,revision,runtime,setFrameloop,invalidate,scene,get]);
 
  useLayoutEffect(()=>installSceneRenderGuard(gl,scene,runtime),[gl,scene,runtime]);
- useLayoutEffect(()=>{runtime.queue.resume();return ()=>runtime.queue.dispose();},[runtime]);
+ useLayoutEffect(()=>{runtime.resume();return ()=>runtime.dispose();},[runtime]);
  // The outer Canvas always configures 'never'. Only committed scene state may
  // restart drawing; an outer React update must not race the preparation queue.
  useLayoutEffect(()=>{
@@ -97,7 +104,7 @@ export function SceneBatch({children}:{children:ReactNode}){
   if(!committed||!runtime||!group.current)return;
   let active=true;
   // Give React/Three a paint opportunity before starting the shader batch.
-  const frame=requestAnimationFrame(()=>{void runtime.warm(group.current!).catch(()=>{}).finally(()=>{if(active){setPrepared(true);committed.complete();}});});
+  const frame=requestAnimationFrame(()=>{void runtime.warm(group.current!).catch(error=>{if(active)runtime.reportError(error);}).finally(()=>{if(active){setPrepared(true);committed.complete();}});});
   return ()=>{active=false;cancelAnimationFrame(frame);committed.complete();};
  },[committed,runtime]);
  if(!runtime)return <>{children}</>;

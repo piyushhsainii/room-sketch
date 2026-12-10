@@ -16,6 +16,7 @@ import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib
 import { removeSurfaceMaps, SceneTextures } from '../texture/scene-textures'
 import { staticFurnitureTemplate } from '../lib/static-furniture-template'
 import { furnitureYaw } from '../lib/furniture-transform'
+import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
 import { SceneRenderOptimizations } from '../lib/render-policy'
 import { CheapPreviewGlass } from '../PreviewGlassMaterial'
 import { previewGlassParameters } from '../lib/preview-glass'
@@ -125,9 +126,9 @@ export function GLTFFurnitureMesh({
             (d / measuredSize[2]) *
             GLB_DEFAULT_SIZE_MULTIPLIER
 
-        const sy = f.targetHeight !== undefined
-            ? f.targetHeight * userScale / measuredSize[1]
-            : (f.heightScale ?? userScale) * GLB_DEFAULT_SIZE_MULTIPLIER
+        // Match reference meshes and host anchors, including registered heights.
+        // This branch is GLTF even for types that also have a reference template.
+        const sy = resolvedFurnitureHeight(f, measuredSize[1], def) / measuredSize[1]
 
         return [sx, sy, sz] as [number, number, number]
     }, [

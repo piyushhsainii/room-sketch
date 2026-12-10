@@ -12,7 +12,7 @@ import Scene3D, { type Scene3DHandle } from "./3DScene";
 import ResilientCanvas from "./ResilientCanvas";
 import { useSceneQuality } from './hooks/useSceneQuality';
 import { renderResolution } from './lib/render-resolution';
-import {ScenePreparation} from './ScenePreparation';
+import {ScenePreparation,useScenePreparing} from './ScenePreparation';
 import type {SceneWorkProgress} from './lib/scene-work-queue';
 import { SceneRenderOptimizations } from './lib/render-policy';
 
@@ -20,6 +20,7 @@ const PhotorealisticPreview = dynamic(() => import('./PhotorealisticPreview'), {
 
 type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal" | "showLightControls"> & {
     sceneRef: Ref<Scene3DHandle>;
+    previewRevision?: string | number;
     suspended?: boolean;
     photorealistic?: boolean;
     onExitPhotorealistic?: () => void;
@@ -27,21 +28,32 @@ type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal" | "showL
 };
 
 function FirstSceneFrame({ onReady }: { onReady: () => void }) {
+    const isPreparing = useScenePreparing();
     const scheduled = useRef(false);
     const frame = useRef<number | null>(null);
     useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current) }, []);
     useFrame(() => {
-        if (scheduled.current) return;
+        if (scheduled.current || isPreparing()) return;
         scheduled.current = true;
-        frame.current = requestAnimationFrame(onReady);
+        frame.current = requestAnimationFrame(() => { if (!isPreparing()) onReady(); else scheduled.current = false; });
     });
     return null;
 }
 
-export default function EditorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, ...sceneProps }: Props) {
+export default function EditorPreview(props: Props) {
+    const [showLightControls, setShowLightControls] = useState(true);
+    // Reset readiness and camera together; React discards callbacks from old sessions.
+    return <FloorPreview key={JSON.stringify([props.activeFloorId, props.viewMode, props.previewRevision])} {...props} showLightControls={showLightControls} toggleLightControls={() => setShowLightControls(value => !value)} />;
+}
+
+function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, previewRevision, showLightControls, toggleLightControls, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
+    void previewRevision;
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
-    const [showLightControls, setShowLightControls] = useState(true);
+    const [failure, setFailure] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const onError = () => setFailure('Could not prepare this floor.');
+    const floorName = sceneProps.floors.find(floor => floor.id === sceneProps.activeFloorId)?.label ?? 'selected floor';
     const [preparation,setPreparation]=useState({busy:true});
     // Progress is internal: do not rerender the Canvas for every queued batch.
     const onPreparation=useCallback((state:SceneWorkProgress)=>setPreparation(current=>current.busy===state.busy?current:{busy:state.busy}),[]);
@@ -70,7 +82,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
     const canTrace = !suspended && !preparation.busy && rendered && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
-        <div className="relative size-full" aria-busy={preparation.busy||loadingAssets} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
+        <div className="relative size-full" aria-busy={!rendered||preparation.busy||loadingAssets} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
             <ResilientCanvas
                 onContextLoss={onContextLoss}
                 // ANGLE's info-log query can synchronize the GPU for seconds even
@@ -95,19 +107,21 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
             >
                 <Suspense fallback={null}>
-                    <ScenePreparation onProgress={onPreparation} assets={loadingAssets} loaded={assetProgress.loaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
+                    <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={loadingAssets} loaded={assetProgress.loaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
                     <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} />
-                    </ScenePreparation>
                     <FirstSceneFrame onReady={() => setRendered(true)} />
+                    </ScenePreparation>
                 </Suspense>
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
-            {!rendered && (loadingPreview ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
+            {failure ? <div role="alert" className="absolute inset-0 z-[1001] grid place-content-center gap-3 bg-white/95 p-6 text-center">
+                <p>{failure}</p><button type="button" onClick={() => { setFailure(null); setRendered(false); setAttempt(value => value + 1); }}>Retry floor preview</button>
+            </div> : (!rendered || preparation.busy || loadingAssets) && (loadingPreview && !rendered ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={loadingPreview.src} alt={loadingPreview.alt} className="size-full object-contain" />
                 <p role="status" aria-live="polite" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-700 shadow-sm">Preparing interactive 3D view…</p>
-            </div> : <WorkspaceLoading label="Preparing 3D scene…" />)}
+            </div> : <WorkspaceLoading label={`Loading ${floorName}...`} />)}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>
@@ -115,7 +129,7 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
             {(sceneProps.onChangeFloor || sceneProps.onChangeObject) && !photorealistic && <button
                 type="button" aria-label="Show light icons" aria-pressed={showLightControls}
                 title={showLightControls ? 'Hide light icons' : 'Show light icons'}
-                onClick={() => setShowLightControls(value => !value)}
+                onClick={toggleLightControls}
                 className={`absolute right-3 z-20 inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 ${walkMode ? 'top-16' : 'top-3'} ${showLightControls ? 'border-neutral-800 bg-neutral-900 text-white hover:bg-neutral-800' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'}`}>
                 {showLightControls ? <Lightbulb size={14} aria-hidden="true" /> : <LightbulbOff size={14} aria-hidden="true" />}
                 Light icons

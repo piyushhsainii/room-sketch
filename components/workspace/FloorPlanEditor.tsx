@@ -21,6 +21,8 @@ import { PropsPanel } from './PropsPanel'
 import { SceneGraphPanel } from './objects/scene-graph'
 import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
 import { draw2D } from './2dDraw'
+import { useDisplayUnit } from './lib/measurement-preferences'
+import { DISPLAY_UNITS, DISPLAY_UNIT_LABELS, isDisplayUnit } from './lib/measurement-units'
 import WorkspaceNav from '../ui/WorkspaceNav'
 import { repairArchitecture } from './lib/architecture-review'
 import EditorPerformanceMonitor from './EditorPerformanceMonitor'
@@ -134,7 +136,8 @@ export default function FloorPlanEditor({
     const canvasDivRef = useRef<HTMLDivElement>(null)
     const editorRef = useRef<HTMLDivElement>(null)
     const [zoom, setZoom] = useState(1)
-    const [planClarity, setPlanClarity] = useState<'clean' | 'detailed'>('clean')
+    const [planClarity, setPlanClarity] = useState<'clean' | 'detailed' | 'measurements'>('clean')
+    const [displayUnit, changeDisplayUnit] = useDisplayUnit()
     const zoomRef = useRef(zoom)
     const [pan, setPan] = useState({ x: 30, y: 30 })
     const panRef = useRef(pan)
@@ -173,12 +176,16 @@ export default function FloorPlanEditor({
     const floorViewId = useId()
     const closeFloorView = useCallback(() => setLayersOpen(false), [])
 
+    const floorTransition = useWorkspaceTransition()
     const switchToFloor = useCallback((newFloorId: string) => {
         if (newFloorId === activeFloorId || !floors.some(floor => floor.id === newFloorId)) return
-        switchFloor(newFloorId)
-        setSelectedId(null)
-        setSelectedIds([])
-    }, [activeFloorId, floors, switchFloor])
+        const floor = floors.find(floor => floor.id === newFloorId)!
+        floorTransition.run(`Loading ${floor.label}...`, () => {
+            switchFloor(newFloorId)
+            setSelectedId(null)
+            setSelectedIds([])
+        }, 'floor')
+    }, [activeFloorId, floors, switchFloor, floorTransition.run])
 
     const deleteFloor = useCallback((floorId: string) => {
         deleteProjectFloor(floorId)
@@ -762,7 +769,7 @@ export default function FloorPlanEditor({
                 openingsIndexRef.current.byRoom, openingsIndexRef.current.bySegment,
                 shapesIndexRef.current, marqueeRectRef.current,
                 nodesByIdRef.current, roomsByIdRef.current,
-                sceneConfig.showFurniture, sceneConfig.showLabels, planClarity
+                sceneConfig.showFurniture, sceneConfig.showLabels, planClarity, displayUnit
             )
             drawAlignmentGuides(ctx, fpRef.current, selectedId, pan, zoom)
             if (revisionHighlights?.length) {
@@ -782,7 +789,7 @@ export default function FloorPlanEditor({
                 ctx.restore()
             }
         })
-    }, [tool, selectedId, selectedIds, zoom, pan, overlappingIds, sceneConfig.showFurniture, sceneConfig.showLabels, planClarity,
+    }, [tool, selectedId, selectedIds, zoom, pan, overlappingIds, sceneConfig.showFurniture, sceneConfig.showLabels, planClarity, displayUnit,
         revisionHighlights, activeFloorId])
 
     useEffect(() => {
@@ -3672,6 +3679,7 @@ export default function FloorPlanEditor({
 
                     />
                 </div>
+                {floorTransition.loading && <WorkspaceLoading label={floorTransition.label} />}
                 {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
                 <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0, position: 'relative' }}>
@@ -3900,12 +3908,21 @@ export default function FloorPlanEditor({
 
                         />
 
-                        <div role="group" aria-label="Plan clarity" className="absolute bottom-3 left-3 flex gap-0.5 rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
-                            {(['clean', 'detailed'] as const).map(mode => <button key={mode} type="button" aria-pressed={planClarity === mode}
+                        <div role="group" aria-label="Plan clarity" className="absolute bottom-3 left-3 right-3 flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-0.5 rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
+                            {(['clean', 'detailed', 'measurements'] as const).map(mode => <button key={mode} type="button" aria-pressed={planClarity === mode}
                                 onClick={() => setPlanClarity(mode)} title={`Plan clarity · ${mode}`}
                                 className={`min-h-10 rounded-md px-2.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-indigo-700 ${planClarity === mode ? 'bg-indigo-800 text-white' : 'text-neutral-800 hover:bg-neutral-100'}`}>
                                 {mode}
                             </button>)}
+                            <label className="flex min-h-10 items-center gap-1 border-l border-neutral-200 px-2 text-xs text-neutral-800" title="Display units only. Drawing inputs, snapping and saved geometry use metres.">
+                                <span>Units</span>
+                                <select aria-label="2D display units (inputs remain metres)" value={displayUnit}
+                                    onChange={event => { if (isDisplayUnit(event.target.value)) changeDisplayUnit(event.target.value) }}
+                                    className="min-h-9 max-w-32 rounded border border-neutral-300 bg-white px-1 text-xs focus-visible:outline-2 focus-visible:outline-indigo-700">
+                                    {DISPLAY_UNITS.map(unit => <option key={unit} value={unit}>{DISPLAY_UNIT_LABELS[unit]}</option>)}
+                                </select>
+                            </label>
+                            <span className="basis-full px-2 pb-1 text-[11px] text-neutral-600">Display only / inputs in metres{planClarity === 'measurements' ? ' / Zoom in for more dimensions' : ''}</span>
                         </div>
                         {/* Tool hint */}
                         <ToolHintBar

@@ -14,6 +14,7 @@ import { checkpointFloor, type CheckpointRead, type LiveCheckpoint } from '@/lib
 const EditorPreview = dynamic(() => import('@/components/workspace/EditorPreview'), { ssr: false });
 type Props = {
   runId: string;
+  runPhase?: import('@/lib/live-agent/types').RunPhase;
   projectId?: string | null;
   initialCheckpoint?: LiveCheckpoint | null;
   checkpointVersion?: number;
@@ -23,12 +24,12 @@ type Props = {
 };
 
 export function LiveAgentWatchViewer({ runId, projectId, initialCheckpoint = null,
-  checkpointVersion = 0, activityRail, readCheckpoint }: Props) {
+  checkpointVersion = 0, activityRail, readCheckpoint, runPhase }: Props) {
   // A run change is a distinct viewer session. Geometry versions never key this component/canvas.
-  return <WatchSession key={runId} {...{ runId, projectId, initialCheckpoint, checkpointVersion, activityRail, readCheckpoint }} />;
+  return <WatchSession key={runId} {...{ runId, projectId, initialCheckpoint, checkpointVersion, activityRail, readCheckpoint, runPhase }} />;
 }
 
-function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVersion = 0, activityRail, readCheckpoint }: Props) {
+function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVersion = 0, activityRail, readCheckpoint, runPhase }: Props) {
   const [checkpoint, setCheckpoint] = useState(initialCheckpoint);
   const [following, setFollowing] = useState(true);
   const [selectedFloor, setSelectedFloor] = useState<string | null>(null);
@@ -51,6 +52,7 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
     const sync = new CheckpointFollower({ initial: initialCheckpoint,
       read: readCheckpoint ?? ((after, signal) => fetchCheckpoint(runId, after, signal)),
       apply: next => { setCheckpoint(next); setError(''); },
+      healthy: () => setError(''),
       error: problem => setError(problem instanceof Error ? problem.message : 'Draft refresh paused. Retrying.'),
     });
     follower.current = sync;
@@ -99,10 +101,10 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
   return <main className="fixed inset-0 flex flex-col bg-[#eeefeb] text-[#252822]">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3">
       <div><div className="text-sm font-semibold">RoomSketch <span className="font-normal text-neutral-500">/ Watch build</span></div>
-        <p className="text-xs text-neutral-500">Live draft · Read only{checkpoint ? ` · Checkpoint ${checkpoint.version}` : ''}</p></div>
+        <p className="text-xs text-neutral-500">Build draft · Read only{checkpoint ? ` · Checkpoint ${checkpoint.version}` : ''}</p></div>
       <div className="flex items-center gap-3 text-sm">
         <button type="button" className="rounded-full bg-[#e2e9d8] px-4 py-2" onClick={following ? pause : resume}>
-          {following ? 'Following build' : 'Resume following'}</button>
+          {following ? (['saved','inactive','needs_attention','conflict'].includes(runPhase ?? '') ? 'Inspecting draft' : 'Following build') : 'Resume following'}</button>
         <Link href={projectId ? `/projects/${encodeURIComponent(projectId)}` : '/dashboard'} className="underline underline-offset-4">
           {projectId ? 'Back to editing' : 'Back to projects'}</Link>
       </div>
@@ -112,7 +114,7 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
         {activityRail ?? <><h1 className="font-semibold">RoomSketch activity</h1><p className="mt-3 text-sm text-neutral-500">
           {checkpoint ? 'A completed build batch is ready to inspect.' : 'Preparing the first draft checkpoint…'}</p>
           {checkpoint && <p className="mt-3 text-xs text-neutral-500">Last confirmed checkpoint: {new Date(checkpoint.createdAt).toLocaleTimeString()}</p>}</>}
-        <p className="mt-5 text-xs text-neutral-500">{following ? 'Following the active build floor.' : 'View paused. Geometry continues updating.'}</p>
+        <p className="mt-5 text-xs text-neutral-500">{following ? 'Following the latest confirmed draft floor.' : 'View paused. New confirmed geometry will still appear.'}</p>
         {error && <p role="status" className="mt-3 text-sm text-amber-800">{error}</p>}
       </aside>
       <section ref={canvasHost} aria-label="Draft canvas" className="relative flex min-h-0 flex-1 flex-col">
@@ -125,7 +127,7 @@ function WatchSession({ runId, projectId, initialCheckpoint = null, checkpointVe
           <button type="button" onClick={() => { pause(); scene.current?.frameInspection('preset-iso'); }}>Frame view</button>
           <span className="ml-auto text-xs text-neutral-500" role="status">{highlighted.length ? 'Updated geometry highlighted' : 'Read-only draft'}</span>
         </nav>
-        {!checkpoint || !floor || !plan ? <div role="status" className="m-auto p-8 text-sm text-neutral-500">Waiting for the first completed build batch…</div> :
+        {!checkpoint || !floor || !plan ? <div role="status" className="m-auto p-8 text-sm text-neutral-500">{error || (runPhase==='saved' ? 'Build completed without a draft preview. Open the saved project to inspect the committed result.' : ['inactive','needs_attention','conflict'].includes(runPhase ?? '') ? 'No draft preview is available. Review the build activity for details.' : 'Waiting for the first completed build batch…')}</div> :
           <div className="relative min-h-0 flex-1">
             <div className="absolute inset-y-0 right-0" style={{width:mode==='split'?'50%':'100%',visibility:mode!=='2d'&&!unavailable3d?'visible':'hidden'}}
               onContextMenu={event => event.preventDefault()}>

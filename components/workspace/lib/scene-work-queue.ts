@@ -2,7 +2,7 @@ export type SceneWorkProgress = {busy:boolean;completed:number;pending:number};
 type Job = {key:object;run:()=>Promise<void>;cancelled:boolean};
 /** One bounded scene commit at a time, yielding to input and paint between commits. */
 export class SceneWorkQueue {
- private pending:Job[]=[];private active=false;private disposed=false;private frame:number|undefined;private completed=0;
+ private pending:Job[]=[];private active=false;private disposed=false;private frame:number|undefined;private completed=0;private generation=0;
  constructor(private report:(progress:SceneWorkProgress)=>void,private failure:(error:unknown)=>void=()=>{}){}
  enqueue(key:object,run:()=>Promise<void>){
   this.pending=this.pending.filter(job=>job.key!==key);
@@ -16,9 +16,10 @@ export class SceneWorkQueue {
  private async next(){
   if(this.disposed)return;let job=this.pending.shift();while(job?.cancelled)job=this.pending.shift();
   if(!job){this.publish();return;}
+  const generation=this.generation;
   this.active=true;this.publish();
-  try{await job.run();}catch(error){if(!this.disposed)this.failure(error);}finally{this.active=false;this.completed++;this.publish();if(this.pending.length)this.schedule();}
+  try{await job.run();}catch(error){if(!this.disposed&&generation===this.generation)this.failure(error);}finally{if(generation!==this.generation)return;this.active=false;this.completed++;this.publish();if(this.pending.length)this.schedule();}
  }
  resume(){this.disposed=false;}
- dispose(){this.disposed=true;this.pending=[];if(this.frame!==undefined)cancelAnimationFrame(this.frame);this.frame=undefined;}
+ dispose(){this.generation++;this.active=false;this.disposed=true;this.pending=[];if(this.frame!==undefined)cancelAnimationFrame(this.frame);this.frame=undefined;}
 }

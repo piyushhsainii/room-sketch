@@ -1,3 +1,5 @@
+import { drawMeasurements } from './lib/measurement-overlay';
+import { formatLength, type DisplayUnit } from './lib/measurement-units';
 import { drawStairIcon, getSegmentOpeningWorldPos, toCanvas } from "@/lib/helpers";
 import { EditorTool, FloorPlanState, LineNode, MIN_ROOM, PX_PER_M, STAIRS_LABELS, WALL_DECOR_LABELS } from "./lib/constants";
 import { LIGHT_FIXTURE_LABELS, LIGHT_PLACEMENT_KIND } from "./lights-constant";
@@ -28,10 +30,6 @@ function measureCached(ctx: CanvasRenderingContext2D, text: string, font: string
         labelWidthCache.set(key, w)
     }
     return w
-}
-
-function quantizeMeters(m: number, precision = 100): number {
-    return Math.round(m * precision) / precision
 }
 
 let placedLabelRects: { x: number; y: number; w: number; h: number }[] = []
@@ -234,7 +232,8 @@ export function draw2D(
     roomsById: Map<string, FloorPlanState['rooms'][number]>,
     showFurniture: boolean = true,
     showLabels: boolean = true,
-    detail: 'clean' | 'detailed' | 'ghost' = 'detailed',
+    detail: 'clean' | 'detailed' | 'measurements' | 'ghost' = 'detailed',
+    displayUnit: DisplayUnit = 'm',
 ) {
     const W = ctx.canvas.width
     const H = ctx.canvas.height
@@ -244,9 +243,11 @@ export function draw2D(
     placedLabelRects = []
 
 
+    const measurements = detail === 'measurements'
+    if (measurements) showFurniture = false
     const detailed = showLabels && detail === 'detailed'
     const ghost = detail === 'ghost'
-    const visibleLabel = (id: string) => showLabels && (selectedIds.includes(id) || hoveredId === id)
+    const visibleLabel = (id: string) => !measurements && showLabels && (selectedIds.includes(id) || hoveredId === id)
     const roomLabels: Array<() => void> = []
     const detailLabels: Array<() => void> = []
     const drawChipLabel = (canvas: CanvasRenderingContext2D, options: ChipLabelOpts) => {
@@ -270,7 +271,7 @@ export function draw2D(
 
     const wallT = 0.15 * scale
     const outdoorObjects = positionedOutdoorObjects(fp)
-    for (const object of outdoorObjects) {
+    for (const object of measurements ? [] : outdoorObjects) {
         if (!OUTDOOR_FLAT_TYPES.has(object.type)) continue
         const selected = selectedIds.includes(object.id)
         const footprint = outdoorFootprint(object)
@@ -313,13 +314,13 @@ export function draw2D(
         // (no background chip). Rooms tile the whole plan, so a boxed
         // label per room reads as visual clutter; the halo alone gives
         // enough contrast against both light and dark room fills.
-        if (showLabels) roomLabels.push(() => {
+        if (showLabels || measurements) roomLabels.push(() => {
             drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 - (detailed ? 10 : 0), room.label, {
-                fontSize: Math.max(12, Math.min(18, 14 * zoom)),
+                fontSize: measurements ? 13 : Math.max(12, Math.min(18, 14 * zoom)),
                 weight: 700,
                 color: isSel ? '#4F46E5' : '#1a1a1a',
             })
-            if (detailed) drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 13, `${room.width.toFixed(1)}m × ${room.depth.toFixed(1)}m`, {
+            if (detailed) drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 13, `${formatLength(room.width, displayUnit)} × ${formatLength(room.depth, displayUnit)}`, {
                 fontSize: Math.max(9, 10.5 * zoom),
                 weight: 500,
                 color: isSel ? 'rgba(79,70,229,0.75)' : 'rgba(30,30,30,0.65)',
@@ -654,7 +655,7 @@ export function draw2D(
         })
     }
     // ── Lights ─────────────────────────────────────────────────────────────
-    for (const l of fp.lights ?? []) {
+    for (const l of measurements ? [] : fp.lights ?? []) {
         const isSel = selectedIds.includes(l.id)
         const isHov = hoveredId === l.id
         const label = LIGHT_FIXTURE_LABELS[l.type] ?? l.type
@@ -798,12 +799,11 @@ export function draw2D(
         ctx.fillRect(rx, rz, rw, rd)
         ctx.strokeRect(rx, rz, rw, rd)
         ctx.setLineDash([])
-        // Quantized to 0.1m so the live label (and its measureCached entry)
-        // don't churn on every sub-mm cursor jitter while dragging out a room.
-        const wLabel = quantizeMeters(Math.abs(drawRect.w), 10).toFixed(1)
-        const dLabel = quantizeMeters(Math.abs(drawRect.d), 10).toFixed(1)
+        // Round only the displayed value; the drawing geometry remains in metres.
+        const wLabel = formatLength(Math.abs(drawRect.w), displayUnit)
+        const dLabel = formatLength(Math.abs(drawRect.d), displayUnit)
         drawChipLabel(ctx, {
-            x: rx + rw / 2, y: rz + rd / 2, text: `${wLabel}m × ${dLabel}m`,
+            x: rx + rw / 2, y: rz + rd / 2, text: `${wLabel} × ${dLabel}`,
             dotColor: DOT_DIMENSION, zoom, selected: true,
         })
         ctx.restore()
@@ -833,10 +833,10 @@ export function draw2D(
             ctx.setLineDash([5, 4])
             ctx.strokeRect(brx, brz, brw, brd)
             ctx.setLineDash([])
-            const bwLabel = quantizeMeters(bw, 10).toFixed(1)
-            const bdLabel = quantizeMeters(bd, 10).toFixed(1)
+            const bwLabel = formatLength(bw, displayUnit)
+            const bdLabel = formatLength(bd, displayUnit)
             drawChipLabel(ctx, {
-                x: brx + brw / 2, y: brz + brd / 2, text: `${bwLabel}m × ${bdLabel}m`,
+                x: brx + brw / 2, y: brz + brd / 2, text: `${bwLabel} × ${bdLabel}`,
                 dotColor: DOT_DIMENSION, zoom,
             })
         }
@@ -882,9 +882,9 @@ export function draw2D(
         // wall stroke and grid.
         if (detailed || visibleLabel(seg.id)) for (let i = 0; i < nodes.length - 1; i++) {
             const a = nodes[i]!, b = nodes[i + 1]!
-            const lenM = quantizeMeters(Math.hypot(b.x - a.x, b.z - a.z)).toFixed(2)
+            const lenM = formatLength(Math.hypot(b.x - a.x, b.z - a.z), displayUnit)
             const midX = cx((a.x + b.x) / 2), midZ = cy((a.z + b.z) / 2)
-            drawChipLabel(ctx, { x: midX, y: midZ - 12, text: `${lenM}m`, zoom })
+            drawChipLabel(ctx, { x: midX, y: midZ - 12, text: lenM, zoom })
         }
         ctx.restore()
         // Draw openings on line segments
@@ -1022,7 +1022,7 @@ export function draw2D(
                 const midX = cx((a.x + b.x) / 2), midZ = cy((a.z + b.z) / 2)
                 if (detailed || visibleLabel(seg.id)) {
                     drawChipLabel(ctx, {
-                        x: midX, y: midZ + 16, text: `H: ${seg.height.toFixed(2)}m`,
+                        x: midX, y: midZ + 16, text: `H: ${formatLength(seg.height, displayUnit)}`,
                         dotColor: DOT_LIGHT, zoom,
                     })
                 }
@@ -1075,9 +1075,9 @@ export function draw2D(
         const cz_ = nodes.reduce((s, n) => s + n.z, 0) / nodes.length
         const minX = Math.min(...nodes.map(n => n.x)), maxX = Math.max(...nodes.map(n => n.x))
         const minZ = Math.min(...nodes.map(n => n.z)), maxZ = Math.max(...nodes.map(n => n.z))
-        if (showLabels) roomLabels.push(() => {
-        drawPlainLabel(ctx, cx(cx_), cy(cz_) - (detailed ? 9 : 0), shapeMatch?.label || 'Area', { fontSize: Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
-        if (detailed) drawPlainLabel(ctx, cx(cx_), cy(cz_) + 13, `${(maxX - minX).toFixed(1)}m × ${(maxZ - minZ).toFixed(1)}m`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? '#4F46E5' : '#454545' })
+        if (showLabels || measurements) roomLabels.push(() => {
+        drawPlainLabel(ctx, cx(cx_), cy(cz_) - (detailed ? 9 : 0), shapeMatch?.label || 'Area', { fontSize: measurements ? 13 : Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
+        if (detailed) drawPlainLabel(ctx, cx(cx_), cy(cz_) + 13, `${formatLength(maxX - minX, displayUnit)} × ${formatLength(maxZ - minZ, displayUnit)}`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? '#4F46E5' : '#454545' })
         })
         ctx.restore()
     }
@@ -1220,7 +1220,7 @@ export function draw2D(
     // ── Annotations ──────────────────────────────────────────────────────────
     for (const ann of fp.annotations ?? []) {
         roomLabels.push(() => {
-        if (!ann.text || !showLabels) return
+        if (measurements || !ann.text || !showLabels) return
         let ax = cx(ann.x), az = cy(ann.z)
         const isSel = selectedIds.includes(ann.id)
         const isHov = hoveredId === ann.id
@@ -1262,7 +1262,7 @@ export function draw2D(
         })
     }
     // ── Outdoor Objects ───────────────────────────────────────────────────
-    for (const o of outdoorObjects) {
+    for (const o of measurements ? [] : outdoorObjects) {
         const isSel = selectedIds.includes(o.id)
         const isHov = hoveredId === o.id
         const label = OUTDOOR_OBJECT_LABELS[o.type]
@@ -1352,7 +1352,7 @@ export function draw2D(
                 // Quantized to 1cm — stabilizes the measureCached key so
                 // rapid mousemove during drag doesn't mint (and permanently
                 // cache) a fresh string on every single frame.
-                const label = `${quantizeMeters(lenM).toFixed(2)}m`
+                const label = formatLength(lenM, displayUnit)
                 ctx.translate(midX, midZ)
                 ctx.rotate(display)
                 drawChipLabel(ctx, { x: 0, y: -18, text: label, dotColor: DOT_DIMENSION, zoom, selected: true })
@@ -1386,7 +1386,7 @@ export function draw2D(
             // renderer with a "ruler" dot so it visually matches every
             // other measurement/dimension label on the plan.
             if (lenM > 0.02) {
-                const tagLabel = `${quantizeMeters(lenM).toFixed(2)}m`
+                const tagLabel = formatLength(lenM, displayUnit)
                 const tagOffsetX = 26, tagOffsetY = 22
                 drawChipLabel(ctx, {
                     x: tx + tagOffsetX, y: tz + tagOffsetY, text: tagLabel,
@@ -1399,4 +1399,5 @@ export function draw2D(
     }
     roomLabels.forEach(draw => draw())
     detailLabels.forEach(draw => draw())
+    if (measurements) drawMeasurements(ctx, fp, displayUnit, (x, z) => ({ x: cx(x), y: cy(z) }), placedLabelRects)
 }

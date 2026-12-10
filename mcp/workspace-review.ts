@@ -11,6 +11,8 @@ import type { Operation } from './schemas';
 import { reviewArchitecture, repairArchitecture } from '@/components/workspace/lib/architecture-review';
 import { inspectStairAccess } from './stairs';
 import { inspectCirculation } from './circulation';
+import { reviewRoomProportions } from './room-proportions';
+import { referencePlanSchema, reviewReferenceScale } from './reference-plan';
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; z: number };
@@ -151,6 +153,20 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
     else omitted++;
   };
   const connections = getStairConnections(document.projectFloorPlan.floors);
+  const reference = referencePlanSchema.safeParse(document.projectFloorPlan.referencePlan?.manifest);
+  if (reference.success) {
+    const plan = reference.data;
+    if (plan.scale.status !== 'measured') add({ code: 'reference_scale_uncertain', severity: 'review', floor_id: floors[0].id,
+      entity_ids: [], message: `Reference scale is ${plan.scale.status}: ${plan.scale.explanation}`,
+      suggestion: 'Confirm a reference measurement and original units. Until then use one global scale per image, preserve adjacency/aspect ratios, and report dimensions as inferred.' });
+    for (const finding of reviewReferenceScale(plan).findings) {
+      const feature = plan.features.find(f => f.id === finding.feature_id);
+      if (options.floor && feature && feature.floor_id !== options.floor) continue;
+      add({ code: 'reference_scale_mismatch', severity: 'review', floor_id: feature?.floor_id ?? floors[0].id,
+        entity_ids: feature?.entity_id ? [feature.entity_id] : [], message: finding.reason,
+        suggestion: 'Review scale.measurements, source units and corresponding outline points. Preserve explicit dimensions; resolve conflicts before claiming a reference match.', evidence: finding });
+    }
+  }
   const circulation = inspectCirculation(document);
   for (const route of circulation.routes.filter(r => !r.connected && (!options.floor || r.floor_id === options.floor)))
     add({ code: 'room_route_blocked', severity: 'blocking', floor_id: route.floor_id, entity_ids: [route.room_id],
@@ -175,6 +191,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
     if (reachable.has(connection.source.id)) reachable.add(connection.destination.id);
   }
   for (const floor of floors) {
+    for (const finding of reviewRoomProportions(floor)) add(finding);
     const fp = floor.state;
     if (!reachable.has(floor.id) && zones(fp).length) {
       add({ code: 'missing_floor_connection', severity: 'blocking', floor_id: floor.id, entity_ids: [],

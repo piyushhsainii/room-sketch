@@ -30,3 +30,27 @@ test('errors release the queue; disposal cancels frames and Strict Mode restart 
  expect(calls).toEqual(['next']);queue.resume();queue.enqueue({},async()=>{calls.push('resumed');});
  await jest.advanceTimersByTimeAsync(16);expect(calls).toEqual(['next','resumed']);queue.dispose();
 });
+
+
+test('rapid floor replacements cannot publish stale readiness or errors after disposal', async () => {
+ const progress:SceneWorkProgress[]=[], failure=jest.fn();
+ let rejectOld!:(error:Error)=>void, finishCurrent!:()=>void;
+ const queue=new SceneWorkQueue(state=>progress.push(state),failure);
+ queue.enqueue({},()=>new Promise((_,reject)=>{rejectOld=reject}));
+ await jest.advanceTimersByTimeAsync(16);
+ queue.dispose();queue.resume();
+ queue.enqueue({},()=>new Promise(resolve=>{finishCurrent=resolve}));
+ await jest.advanceTimersByTimeAsync(16);
+ rejectOld(Error('old floor'));await Promise.resolve();await Promise.resolve();
+ expect(failure).not.toHaveBeenCalled();expect(progress.at(-1)?.busy).toBe(true);
+ finishCurrent();await Promise.resolve();await Promise.resolve();
+ expect(progress.at(-1)).toMatchObject({busy:false,pending:0});queue.dispose();
+});
+
+test('an empty floor needs no jobs and remains available for later preparation', async () => {
+ const progress:SceneWorkProgress[]=[];const queue=new SceneWorkQueue(state=>progress.push(state));
+ const cancel=queue.enqueue({},async()=>{});cancel();
+ expect(progress.at(-1)).toMatchObject({busy:false,pending:0});
+ await jest.advanceTimersByTimeAsync(16);
+ expect(progress.at(-1)?.busy).toBe(false);queue.dispose();
+});

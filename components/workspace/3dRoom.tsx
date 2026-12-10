@@ -190,7 +190,9 @@ function Room3D({
         }
     }
 
-    const floorGeometry = useMemo(() => buildSlabGeometry(room, cutouts, T), [room.x, room.z, W, D, T, cutouts])
+    // Floors cover the authored footprint, including thresholds beneath walls.
+    // Insetting by wall thickness leaves holes wherever an opening removes a wall.
+    const floorGeometry = useMemo(() => buildSlabGeometry(room, cutouts), [room, cutouts])
     useEffect(() => () => floorGeometry.dispose(), [floorGeometry])
 
     return (
@@ -248,7 +250,7 @@ function Room3D({
                         onPointerOut: () => { document.body.style.cursor = 'auto' },
                     } : {}
                     return (
-                        <group key={wall.name} position={wPos} rotation={[0, angle, 0]} userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
+                        <group key={wall.name} position={[wPos[0], 0, wPos[2]]} rotation={[0, angle, 0]} userData={{ workspaceId: wallId, walkBlocker: true }} {...wallClickHandlers}>
                             <Railing3D
                                 from={[-wallLen / 2, 0, 0]}
                                 to={[wallLen / 2, 0, 0]}

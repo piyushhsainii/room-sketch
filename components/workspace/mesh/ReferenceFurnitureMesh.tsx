@@ -8,7 +8,7 @@ import { furnitureYaw } from '../lib/furniture-transform'
 import { applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { SceneTextures } from '../texture/scene-textures'
-import { FURNITURE_MODELS } from './furniture-model-registry'
+import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
 import { useTextureMaterialProps } from './furnitureMesh'
 
 const materials = new Map(getMaterialsFor('furniture').map(material => [material.id, material]))
@@ -47,9 +47,7 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
     useEffect(() => () => ownedMaterials.forEach(material => material.dispose()), [ownedMaterials])
     useEffect(() => { invalidate() }, [object, invalidate])
     const { w, d } = getFurnitureFootprintFor(f)
-    const defaults = FURNITURE_MODELS[f.type]
-    const height = f.targetHeight !== undefined ? f.targetHeight * f.scale :
-        (defaults?.defaultTargetHeight ?? size.y) * (f.heightScale ?? f.scale)
+    const height = resolvedFurnitureHeight(f, size.y)
     return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
         userData={{ workspaceFurnitureAxes: true, __id: f.id, __meshType: f.type }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>

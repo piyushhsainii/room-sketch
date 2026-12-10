@@ -24,12 +24,16 @@ function start(){
   inFlight=true;
   const requestEpoch=epoch;
   try{
-   const response=await fetch('/api/live-agent/runs',{cache:'no-store',signal:controller.signal});
+   const response=await fetch('/api/live-agent/runs',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
    if(!response.ok)throw new Error();
    const {runs}=await response.json() as {runs:AgentRun[]};
    if(active && requestEpoch===epoch){
-    const changed=runs.some(run=>run.committed_revision && run.sequence>(snapshot.runs.find(old=>old.id===run.id)?.sequence ?? 0));
-    publish({...snapshot,runs,loaded:true,error:false});
+    const reconciled=runs.map(run=>{
+     const previous=snapshot.runs.find(old=>old.id===run.id);
+     return previous && previous.sequence>run.sequence ? previous : run;
+    });
+    const changed=reconciled.some(run=>run.committed_revision && run.committed_revision!==snapshot.runs.find(old=>old.id===run.id)?.committed_revision);
+    publish({...snapshot,runs:reconciled,loaded:true,error:false});
     if(changed)window.dispatchEvent(new Event('roomsketch:projects-changed'));
    }
   }catch{if(active && requestEpoch===epoch)publish({...snapshot,error:true});}

@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto';
 import { rasterPreviewEnabled, renderRasterPreviews } from './raster-preview';
 import { editorReviewConfig, renderEditorReview } from './editor-review-render';
 import { checkRoute } from './routes';
-import { referencePlanSchema, reviewReferencePlan, referenceOverlay } from './reference-plan';
+import { referencePlanSchema, reviewReferencePlan, reviewReferenceScale, referenceOverlay } from './reference-plan';
 import { spaceTopology } from '@/components/workspace/lib/space-topology';
 
 const routePoint = z.object({ x: z.number().finite().min(-1000).max(1000), z: z.number().finite().min(-1000).max(1000) }).strict();
@@ -108,7 +108,8 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       authorize(principal, 'projects:read');
       return toolResult({ source_manifest_hash: payloadHash(reference_plan),
         uncertain_features: reference_plan.features.filter(f => f.confidence < .8 || f.interpretation === 'ambiguous').map(f => f.id),
-        scale: reference_plan.scale, overlays: reference_plan.sources.map(s => ({ source_id: s.id, svg: referenceOverlay(reference_plan, s.id) })),
+        scale: reference_plan.scale, scale_review: reviewReferenceScale(reference_plan),
+        overlays: reference_plan.sources.map(s => ({ source_id: s.id, svg: referenceOverlay(reference_plan, s.id) })),
         next_steps: ['Compare each overlay with its source image. Resolve walls versus zone labels, door swing arcs and uphill stair arrows before creating geometry.'],
       });
     } catch (error) { return toolFailure(planError(error)); }

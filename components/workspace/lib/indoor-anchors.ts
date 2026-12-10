@@ -1,6 +1,5 @@
 import type { FloorPlanState } from './constants'
-import { CUSTOM_ASSETS, isCustomAsset } from './custom-furniture'
-import { FURNITURE_MODELS } from '../mesh/furniture-model-registry'
+import { resolvedFurnitureHeight } from './furniture-dimensions'
 import { getFurnitureFootprintFor, type PlacedFurniture } from './furniture-constants'
 import { facadePoint, rotateOutdoorOffset } from './outdoor-anchors'
 
@@ -9,8 +8,7 @@ export type IndoorAnchor =
     | { kind: 'room_edge'; targetId: string; side: 'north' | 'south' | 'east' | 'west'; position: number; level: 'wall' | 'baseboard' | 'cove'; offsetY?: number }
 
 export function furnitureHeight(item: PlacedFurniture) {
-    const native = isCustomAsset(item.type) ? CUSTOM_ASSETS[item.type].size[1] : FURNITURE_MODELS[item.type]?.nativeSize?.[1]
-    return (item.targetHeight ?? native ?? .75) * (item.scale ?? 1)
+    return resolvedFurnitureHeight(item)
 }
 
 export function resolveIndoorAnchor(anchor: IndoorAnchor, fp: FloorPlanState, seen = new Set<string>()):
@@ -34,7 +32,8 @@ export function resolveIndoorAnchor(anchor: IndoorAnchor, fp: FloorPlanState, se
     const base = host.indoorAnchor ? resolveIndoorAnchor(host.indoorAnchor, fp, new Set([...seen, host.id])) :
         { x: host.x, z: host.z, y: host.heightOffset ?? 0, rotation: 0 }
     if (!base) return
-    const rotation = base.rotation + host.rotation
+    // rotationOffset is a Three yaw correction, so its sign reverses in plan angles.
+    const rotation = base.rotation + host.rotation - (host.rotationOffset ?? 0)
     const offset = rotateOutdoorOffset(anchor.offsetX ?? 0, anchor.offsetZ ?? 0, -rotation)
     const y = base.y + furnitureHeight(host) - (anchor.kind === 'underside' ? .1 : 0) + (anchor.offsetY ?? 0)
     if (y < 0 || y > fp.roomHeight) return

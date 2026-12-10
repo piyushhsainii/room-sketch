@@ -7,7 +7,8 @@ export const architecturalFields = {
     id: z.string().min(1).max(100).optional(), source_feature_id: z.string().min(1).max(100).optional(),
     kind: z.enum(['catalog', 'room_count', 'connection', 'reachability', 'dimensions', 'stair_direction']).optional(),
     target_room_id: z.string().min(1).optional(), room_label: z.string().max(120).optional(),
-    width: z.number().positive().max(100).optional(), depth: z.number().positive().max(100).optional(),
+    width: z.number().positive().max(100000).optional(), depth: z.number().positive().max(100000).optional(),
+    unit: z.enum(['m', 'cm', 'mm', 'ft', 'in']).optional(),
     rotation: z.number().min(-360).max(360).optional(), tolerance: z.number().min(0).max(2).optional(),
     exact: z.boolean().optional(), clearance: z.number().min(.4).max(2).optional(),
     from: z.object({ x: z.number().finite(), z: z.number().finite() }).strict().optional(),
@@ -48,10 +49,12 @@ export function inspectArchitectureRequirement(document: DesignDocument, require
     }
     if (requirement.kind === 'dimensions') {
         if (!room) return result(false, 'The target space is missing.')
+        if (requirement.width === undefined && requirement.depth === undefined) return result(false, 'Supply at least one explicit width or depth and its unit (default metres).')
+        const factor = { m: 1, cm: .01, mm: .001, ft: .3048, in: .0254 }[requirement.unit ?? 'm']
         const xs = room.polygon.map(p => p.x), zs = room.polygon.map(p => p.z), tolerance = requirement.tolerance ?? .05
         const width = Math.max(...xs) - Math.min(...xs), depth = Math.max(...zs) - Math.min(...zs)
-        return result((requirement.width === undefined || Math.abs(width - requirement.width) <= tolerance) &&
-            (requirement.depth === undefined || Math.abs(depth - requirement.depth) <= tolerance),
+        return result((requirement.width === undefined || Math.abs(width - requirement.width * factor) <= tolerance) &&
+            (requirement.depth === undefined || Math.abs(depth - requirement.depth * factor) <= tolerance),
             `Measured bounding dimensions ${width.toFixed(3)} × ${depth.toFixed(3)} m; tolerance ${tolerance} m.`, [room.id])
     }
     if (requirement.kind === 'stair_direction') {

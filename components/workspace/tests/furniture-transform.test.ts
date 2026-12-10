@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
-import { Vector3 } from 'three'
+import { Box3, Matrix4, Quaternion, Vector3 } from 'three'
 import { furnitureYaw } from '../lib/furniture-transform'
 import { FURNITURE_MODELS } from '../mesh/furniture-model-registry'
 import { resolveIndoorAnchor } from '../lib/indoor-anchors'
@@ -14,23 +14,33 @@ test.each([
     expect(front.z).toBeCloseTo(z)
 })
 
-test.each(['sofa', 'single_sofa', 'chair', 'lounge_recliner'])('%s model backrest stays behind the floor-plan front edge', type => {
+test.each(['sofa', 'single_sofa', 'chair', 'desk_chair', 'lounge_recliner'])('%s model backrest stays behind the floor-plan front edge', type => {
     const def = FURNITURE_MODELS[type]!
     const bytes = readFileSync(resolve(process.cwd(), 'public' + def.url))
     const jsonLength = bytes.readUInt32LE(12)
     const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString())
-    const attribute = json.accessors[json.meshes[0].primitives[0].attributes.POSITION]
-    const view = json.bufferViews[attribute.bufferView]
-    const centerZ = (attribute.min[2] + attribute.max[2]) / 2
-    const back: number[] = []
-    for (let i = 0; i < attribute.count; i++) {
-        const offset = 28 + jsonLength + (view.byteOffset ?? 0) + (attribute.byteOffset ?? 0) + i * (view.byteStride ?? 12)
-        if (bytes.readFloatLE(offset + 4) < attribute.max[1] * .95) continue
-        const point = new Vector3(bytes.readFloatLE(offset) - (attribute.min[0] + attribute.max[0]) / 2,
-            0, bytes.readFloatLE(offset + 8) - centerZ)
-        point.applyAxisAngle(new Vector3(0, 1, 0), def.rotationOffset?.[1] ?? 0)
-        back.push(point.z)
+    const points: Vector3[] = []
+    function visit(index: number, parent = new Matrix4()) {
+        const node = json.nodes[index]
+        const local = node.matrix ? new Matrix4().fromArray(node.matrix) : new Matrix4().compose(
+            new Vector3().fromArray(node.translation ?? [0, 0, 0]),
+            new Quaternion().fromArray(node.rotation ?? [0, 0, 0, 1]),
+            new Vector3().fromArray(node.scale ?? [1, 1, 1]))
+        const world = parent.clone().multiply(local)
+        if (node.mesh !== undefined) for (const primitive of json.meshes[node.mesh].primitives) {
+            const attribute = json.accessors[primitive.attributes.POSITION]
+            const view = json.bufferViews[attribute.bufferView]
+            for (let i = 0; i < attribute.count; i++) {
+                const offset = 28 + jsonLength + (view.byteOffset ?? 0) + (attribute.byteOffset ?? 0) + i * (view.byteStride ?? 12)
+                points.push(new Vector3(bytes.readFloatLE(offset), bytes.readFloatLE(offset + 4), bytes.readFloatLE(offset + 8)).applyMatrix4(world))
+            }
+        }
+        for (const child of node.children ?? []) visit(child, world)
     }
+    for (const node of json.scenes[json.scene ?? 0].nodes) visit(node)
+    const bounds = new Box3().setFromPoints(points), center = bounds.getCenter(new Vector3())
+    const back = points.filter(point => point.y >= bounds.max.y * .95).map(point =>
+        point.clone().sub(center).applyAxisAngle(new Vector3(0, 1, 0), def.rotationOffset?.[1] ?? 0).z)
     expect(back.length).toBeGreaterThan(0)
     expect(Math.min(...back)).toBeGreaterThan(0)
 })

@@ -18,6 +18,9 @@ import * as THREE from "three"
 import type { Scene3DHandle } from '@/components/workspace/3DScene'
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
 import { QualityControl } from '@/components/workspace/QualityControl'
+import { projectPreviewUrl } from '@/lib/workspace/project-preview'
+import { migrateToMultiFloor } from '@/components/workspace/lib/migrateToMultiFloor'
+import type { FloorPlanState } from '@/components/workspace/lib/constants'
 
 const EditorPreview=dynamic(()=>import('@/components/workspace/EditorPreview'),{ssr:false,loading:()=> <WorkspaceLoading label="Loading 3D viewer…"/>});
 
@@ -53,6 +56,7 @@ function ViewToggle<T extends string>({
 export default function ShareView({ token, initialData }: { token?: string; initialData: ShareProject }) {
 
     const data = initialData
+    const preview = { src: projectPreviewUrl(data, token ? { token } : { public: true }), alt: `${data.project_name} floorplan preview` }
 
     // ── Convert to a full multi-floor wrapper ─────────────────────────────
     // floorplan_editor_state is the real, live save the editor writes on
@@ -63,19 +67,19 @@ export default function ShareView({ token, initialData }: { token?: string; init
     // for old rows saved before floorplan_editor_state existed.
     const converted = useMemo(() => {
         const editorState = data.floorplan_editor_state as
-            | { projectFloorPlan?: ProjectFloorPlan; sceneConfig?: unknown }
+            | { projectFloorPlan?: ProjectFloorPlan; floorPlanState?: FloorPlanState; sceneConfig?: unknown }
             | null
             | undefined
 
-        if (editorState?.projectFloorPlan) {
+        if (editorState?.projectFloorPlan || editorState?.floorPlanState) {
             return {
-                projectFloorPlan: editorState.projectFloorPlan,
+                projectFloorPlan: editorState.projectFloorPlan ?? migrateToMultiFloor(editorState.floorPlanState!),
                 sceneConfig: editorState.sceneConfig ?? DEFAULT_SCENE_CONFIG,
             }
         }
 
         // Legacy row — no floorplan_editor_state yet.
-        return sceneJSONToFloorPlanState(data.scene_json as SceneJSON)
+        return data.scene_json ? sceneJSONToFloorPlanState(data.scene_json as SceneJSON) : null
     }, [data.floorplan_editor_state, data.scene_json])
 
     const projectFloorPlan: ProjectFloorPlan | null = converted?.projectFloorPlan ?? null
@@ -229,12 +233,14 @@ export default function ShareView({ token, initialData }: { token?: string; init
                     </aside>
                 )}
                 {!fp ? (
-                    <p className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-neutral-600">
-                        This floor plan isn’t available.
-                    </p>
+                    <div className="absolute inset-0 bg-[#f7f6f2]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={preview.src} alt={preview.alt} className="size-full object-contain" />
+                    </div>
                 ) : view === "3d" ? (
                     <SceneErrorBoundary fallback={<p role="status" className="p-6">The 3D view is unavailable. You can still open the 2D floor plan.</p>}>
                         <EditorPreview sceneRef={scene3DRef} exportRootRef={exportRootRef} activeFp={fp}
+                            loadingPreview={preview}
                             activeFloorId={activeFloor?.id??''} floors={floors} showUnderlay={showUnderlay}
                             viewMode={viewMode} selectedId={null} sceneConfig={sceneConfig} walkMode={walkMode}
                             onExitWalk={exitWalk} interactiveMode={false} cutoutDrawInProgress={false}

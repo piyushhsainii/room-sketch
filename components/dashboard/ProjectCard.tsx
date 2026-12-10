@@ -60,7 +60,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   const aiError = !!run && ['needs_attention', 'conflict'].includes(run.phase);
   const aiLabel = aiError ? `AI · ${phaseLabel(run!.phase)}` : active ? `AI Active · ${phaseLabel(run!.phase)}` : 'AI Inactive';
   const draft = isWorkspaceDraft(project);
-  const thumbnail = draft ? null : readOnly ? project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1` : projectPreviewUrl(project);
+  const thumbnail = draft ? null : projectPreviewUrl(project, { public: readOnly });
   const metrics = useMemo(() => projectMetrics(project), [project]);
   const failed = project.status === 'failed' || project.status === 'error';
   const status = failed ? 'Error' : published ? 'Published' : draft ? 'Draft' : 'Uploaded';
@@ -129,11 +129,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
     <div className={styles.media}>
       {(!thumbnail || imageFailed) && <div className={styles.placeholder}><LayoutTemplate aria-hidden="true" /><span>{imageFailed ? 'Preview unavailable' : 'No layout saved yet'}</span></div>}
       {thumbnail && !loaded && !imageFailed && <div className={`${styles.placeholder} ${styles.skeleton}`} aria-hidden="true" />}
-      {thumbnail && !imageFailed && <motion.img ref={receiveImage} key={thumbnail} className={styles.thumbnailImage} layoutId={reduced ? undefined : `project-thumbnail-${project.id}`} src={thumbnail} alt="" loading="lazy" initial={{ opacity: 0 }} animate={{ opacity: loaded ? 1 : 0, scale: hovered && !reduced ? timing.zoom : 1 }} transition={{ duration: timing.standard, ease: timing.entrance }} onLoad={() => setLoaded(true)} onError={event => {
-        const fallback = `/api/projects/${project.id}/snapshot?${readOnly ? 'public=1&' : ''}v=${encodeURIComponent(project.updated_at ?? '')}`;
-        if (event.currentTarget.dataset.fallback) setImageFailed(true);
-        else { event.currentTarget.dataset.fallback = 'true'; event.currentTarget.src = fallback; }
-      }} />}
+      {thumbnail && !imageFailed && <motion.img ref={receiveImage} key={thumbnail} className={styles.thumbnailImage} layoutId={reduced ? undefined : `project-thumbnail-${project.id}`} src={thumbnail} alt="" loading="lazy" initial={{ opacity: 0 }} animate={{ opacity: loaded ? 1 : 0, scale: hovered && !reduced ? timing.zoom : 1 }} transition={{ duration: timing.standard, ease: timing.entrance }} onLoad={() => setLoaded(true)} onError={() => setImageFailed(true)} />}
       <AnimatePresence mode="wait" initial={false}><motion.span key={status} className={styles.overlayChip} data-tone={failed ? "danger" : published ? "success" : "neutral"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: timing.micro }}><StatusIcon aria-hidden="true" />{status}</motion.span></AnimatePresence>
     </div>
     <div className={styles.content}>

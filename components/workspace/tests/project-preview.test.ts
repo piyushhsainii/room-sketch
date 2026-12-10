@@ -18,16 +18,25 @@ test('an empty agent-created workspace stays visible as a draft until its layout
   expect(isWorkspaceDraft(saved)).toBe(false);
 });
 
-test('saved layouts use a revision-specific snapshot instead of uploads or unversioned thumbnails', () => {
+test('saved layouts always use the same revision-specific snapshot, including camera thumbnails for that revision', () => {
   const saved = { ...project(), thumbnail_url: '/old-thumbnail.jpg' };
   expect(projectPreviewUrl(saved)).toBe('/api/projects/project/snapshot?v=revision');
   saved.thumbnail_url = 'https://storage.test/project/revision/image.jpg';
-  expect(projectPreviewUrl(saved)).toBe(saved.thumbnail_url);
+  expect(projectPreviewUrl(saved)).toBe('/api/projects/project/snapshot?v=revision');
   saved.floorplan_editor_state.revision = 'new-revision';
   expect(projectPreviewUrl(saved)).toBe('/api/projects/project/snapshot?v=new-revision');
 });
 
-test('projects without an editable workspace retain their original image', () => {
+test('upload-only projects also use the authorized preview endpoint', () => {
   expect(isWorkspaceDraft({ id: 'upload' })).toBe(false);
-  expect(projectPreviewUrl({ id: 'upload', floorplan_url: '/upload.jpg' })).toBe('/upload.jpg');
+  expect(projectPreviewUrl({ id: 'upload', floorplan_url: '/upload.jpg' })).toBe('/api/projects/upload/snapshot?v=');
+});
+
+test('owner, published and shared previews differ only by their access credentials', () => {
+  const saved = project();
+  expect(projectPreviewUrl(saved, { public: true })).toBe('/api/projects/project/snapshot?public=1&v=revision');
+  const shared = new URL(projectPreviewUrl(saved, { token: 'share/token?&' }), 'https://example.test');
+  expect(shared.searchParams.get('token')).toBe('share/token?&');
+  expect(shared.searchParams.get('v')).toBe('revision');
+  expect(shared.searchParams.has('public')).toBe(false);
 });

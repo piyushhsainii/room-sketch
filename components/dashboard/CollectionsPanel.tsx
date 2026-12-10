@@ -4,6 +4,7 @@ import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { useEffect, useMemo, useState } from "react";
 import StarButton from "../workspace/dashboard/StarButton";
+import { projectPreviewUrl } from '@/lib/workspace/project-preview';
 
 function SearchIcon() {
     return (
@@ -109,6 +110,7 @@ type StarredProject = {
     thumbnail_url: string | null;
     author_name: string | null;
     starred_at: string;
+    updated_at?: string;
     star_count: number;
 };
 
@@ -178,7 +180,7 @@ export default function CollectionsPanel({
                 id: p.id,
                 name: p.name ?? "Untitled Project",
                 meta: timeAgo(p.updatedAt ?? p.updated_at ?? p.createdAt ?? p.created_at),
-                thumbnail: p.thumbnailUrl ?? p.thumbnail_url ?? p.thumbnail ?? null,
+                thumbnail: projectPreviewUrl({ ...p, updated_at: p.updatedAt ?? p.updated_at }),
                 updatedAt: new Date(p.updatedAt ?? p.updated_at ?? p.createdAt ?? p.created_at ?? 0).getTime(),
             })),
         [projects]
@@ -438,7 +440,7 @@ function StarredCard({
                 }}
             >
                 {project.id ? (
-                    <img src={project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    <img src={projectPreviewUrl(project, { public: true })} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
                 ) : (
                     <DraftsIcon />
                 )}

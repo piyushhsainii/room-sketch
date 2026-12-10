@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { ACESFilmicToneMapping } from 'three';
+import { Lightbulb, LightbulbOff } from 'lucide-react';
 
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from "react";
 import { useFrame } from '@react-three/fiber';
@@ -17,11 +18,12 @@ import { SceneRenderOptimizations } from './lib/render-policy';
 
 const PhotorealisticPreview = dynamic(() => import('./PhotorealisticPreview'), { ssr: false })
 
-type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal"> & {
+type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal" | "showLightControls"> & {
     sceneRef: Ref<Scene3DHandle>;
     suspended?: boolean;
     photorealistic?: boolean;
     onExitPhotorealistic?: () => void;
+    loadingPreview?: { src: string; alt: string };
 };
 
 function FirstSceneFrame({ onReady }: { onReady: () => void }) {
@@ -36,9 +38,10 @@ function FirstSceneFrame({ onReady }: { onReady: () => void }) {
     return null;
 }
 
-export default function EditorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, ...sceneProps }: Props) {
+export default function EditorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, ...sceneProps }: Props) {
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
+    const [showLightControls, setShowLightControls] = useState(true);
     const [preparation,setPreparation]=useState({busy:true});
     // Progress is internal: do not rerender the Canvas for every queued batch.
     const onPreparation=useCallback((state:SceneWorkProgress)=>setPreparation(current=>current.busy===state.busy?current:{busy:state.busy}),[]);
@@ -93,18 +96,30 @@ export default function EditorPreview({ sceneRef, suspended = false, photorealis
             >
                 <Suspense fallback={null}>
                     <ScenePreparation onProgress={onPreparation} assets={loadingAssets} loaded={assetProgress.loaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
-                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} />
+                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} />
                     </ScenePreparation>
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                 </Suspense>
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
-            {!rendered && <WorkspaceLoading label="Preparing 3D scene…" />}
+            {!rendered && (loadingPreview ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={loadingPreview.src} alt={loadingPreview.alt} className="size-full object-contain" />
+                <p role="status" aria-live="polite" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-700 shadow-sm">Preparing interactive 3D view…</p>
+            </div> : <WorkspaceLoading label="Preparing 3D scene…" />)}
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>
             <div ref={panelPortal} className="pointer-events-none absolute inset-0" />
+            {(sceneProps.onChangeFloor || sceneProps.onChangeObject) && !photorealistic && <button
+                type="button" aria-label="Show light icons" aria-pressed={showLightControls}
+                title={showLightControls ? 'Hide light icons' : 'Show light icons'}
+                onClick={() => setShowLightControls(value => !value)}
+                className={`absolute right-3 z-20 inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 ${walkMode ? 'top-16' : 'top-3'} ${showLightControls ? 'border-neutral-800 bg-neutral-900 text-white hover:bg-neutral-800' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'}`}>
+                {showLightControls ? <Lightbulb size={14} aria-hidden="true" /> : <LightbulbOff size={14} aria-hidden="true" />}
+                Light icons
+            </button>}
         </div>
     );
 }

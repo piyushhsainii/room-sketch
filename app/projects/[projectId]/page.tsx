@@ -22,7 +22,7 @@ const WorkspaceContainer = dynamic(
 
 const FloorPlanEditor = dynamic(
     () => import("@/components/workspace/FloorPlanEditor"),
-    { ssr: false, loading: () => <ProjectLoading label="Opening floor plan editorâ€¦" /> }
+    { ssr: false, loading: () => <ProjectLoading label="Opening floor plan editor..." /> }
 );
 
 function ProjectLoading({ label }: { label: string }) {
@@ -155,7 +155,7 @@ export default function ProjectViewerPage() {
 
     if (loading) {
         return (
-            <ProjectLoading label="Loading floor planâ€¦" />
+            <ProjectLoading label="Loading floor plan..." />
         );
     }
 
@@ -286,7 +286,7 @@ export default function ProjectViewerPage() {
         );
     }
 
-    // AI-extracted floor plan â€” original extraction flow, unchanged, out of
+    // AI-extracted floor plan - original extraction flow, unchanged, out of
     // multi-floor scope per Phase 3 discussion.
     return (
         <WorkspaceContainer

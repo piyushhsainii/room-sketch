@@ -23,7 +23,7 @@ export async function GET() {
       `
       created_at,
       projects (
-        id, name, thumbnail_url, published_at,
+        id, name, thumbnail_url, published_at, updated_at,
         users:user_id ( full_name, avatar_url )
       )
     `,
@@ -60,6 +60,7 @@ export async function GET() {
       id: p.id,
       name: p.name,
       thumbnail_url: p.thumbnail_url,
+      updated_at: p.updated_at,
       published_at: p.published_at,
       author_name: p.users?.full_name ?? null,
       author_avatar: p.users?.avatar_url ?? null,

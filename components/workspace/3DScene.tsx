@@ -67,6 +67,7 @@ type Scene3DProps = {
     showUnderlay: boolean
     sceneConfig?: SceneConfig
     showTextures?: boolean
+    showLightControls?: boolean
     walkMode?: boolean
     walkPoseRef?: RefObject<WalkPose | null>
     onExitWalk?: () => void
@@ -102,6 +103,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         showUnderlay,
         sceneConfig,
         showTextures = true,
+        showLightControls = true,
         walkMode = false,
         walkPoseRef,
         onExitWalk,
@@ -534,7 +536,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                         <meshBasicMaterial color="#2563eb" depthTest={false} depthWrite={false} />
                     </mesh>
                 )) : null}
-            {floorsToRender.map(floor => {
+            {showLightControls && floorsToRender.map(floor => {
                 const onChange = onChangeFloor ? (update: (current: FloorPlanState) => FloorPlanState) => onChangeFloor(floor.id, update)
                     : floor.id === activeFloorId ? onChangeObject : undefined
                 return onChange && <group key={'light-controls:' + floor.id} position={[0, floorY(floor), 0]}>

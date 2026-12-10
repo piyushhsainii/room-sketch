@@ -2,11 +2,13 @@
 
 import StarButton from "@/components/workspace/dashboard/StarButton";
 import { useEffect, useMemo, useState } from "react";
+import { projectPreviewUrl } from '@/lib/workspace/project-preview';
 
 type StarredProject = {
     id: string;
     name: string;
     thumbnail_url: string | null;
+    updated_at?: string;
     published_at: string | null;
     author_name: string | null;
     author_avatar: string | null;
@@ -173,7 +175,7 @@ function StarredCard({
                 }}
             >
                 {project.id ? (
-                    <img src={project.thumbnail_url || `/api/projects/${project.id}/snapshot?public=1`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    <img src={projectPreviewUrl(project, { public: true })} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
                 ) : (
                     <span style={{ fontSize: 12, color: "rgba(15,23,42,0.35)" }}>No preview</span>
                 )}

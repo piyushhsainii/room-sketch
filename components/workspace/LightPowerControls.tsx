@@ -26,12 +26,12 @@ export function LightPowerControls({ fp, onChange }: {
                     event.stopPropagation()
                     onChange(current => toggleWorkspaceLight(current, light.id))
                 }}
-                style={{ pointerEvents: 'auto', display: 'grid', placeItems: 'center', width: 30, height: 30,
+                style={{ pointerEvents: 'auto', display: 'grid', placeItems: 'center', width: 24, height: 24,
                     borderRadius: '50%', border: `1px solid ${on && masterEnabled ? '#e6bf70' : '#aaa69d'}`,
                     color: on && masterEnabled ? '#ffe1a0' : '#dedbd5', background: 'rgba(48,44,38,.78)',
-                    boxShadow: on && masterEnabled ? '0 0 14px #f7c97745' : '0 2px 8px #0002',
+                    boxShadow: on && masterEnabled ? '0 0 8px #f7c97730' : '0 1px 4px #0002',
                     cursor: masterEnabled ? 'pointer' : 'default', opacity: masterEnabled ? 1 : .5 }}>
-                <Lightbulb size={16} strokeWidth={1.7} fill={on && masterEnabled ? '#e6b85355' : 'none'} />
+                <Lightbulb size={13} strokeWidth={1.7} fill={on && masterEnabled ? '#e6b85355' : 'none'} />
             </button>
         </Html>
     })}</>

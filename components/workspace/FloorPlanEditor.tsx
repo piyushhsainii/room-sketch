@@ -3441,37 +3441,17 @@ export default function FloorPlanEditor({
         if (onDraftChange) onDraftChange(getProjectFloorPlanForSave(), sceneConfig)
     }, [fp, sceneConfig, getProjectFloorPlanForSave, onDraftChange])
 
-    const updateThumbnail = useCallback(async (saved: { projectId: string; revision: string }, capture: Promise<Blob | null | undefined>) => {
-        try {
-            const blob = await capture
-            if (!blob) return
-
-            const formData = new FormData()
-            formData.append('project_id', saved.projectId)
-            formData.append('revision', saved.revision)
-            formData.append('thumbnail', blob, 'thumbnail.jpg')
-            const res = await fetch('/api/workspace/thumbnail', { method: 'POST', body: formData })
-            if (!res.ok && res.status !== 409) {
-                console.warn('[FloorPlanEditor] thumbnail upload failed:', await res.text())
-            }
-        } catch (err) {
-            console.warn('[FloorPlanEditor] thumbnail capture failed:', err)
-        }
-    }, [])
-
-    const handleSaveWithThumbnail = useCallback(async (fp: FloorPlanState, sceneConfig: SceneConfig) => {
+    const handleSave = useCallback(async (fp: FloorPlanState, sceneConfig: SceneConfig) => {
         if (!onSave) return
         const current = getProjectFloorPlanForSave()
         const plan = { ...current, floors: current.floors.map(floor =>
             floor.id === current.activeFloorId ? { ...floor, state: fp } : floor
         ) }
-        // Capture before the network save: edits made while it is pending must
-        // never become the thumbnail for the revision being saved now.
-        const capture = Promise.resolve(scene3DRef.current?.captureSnapshot()).catch(() => null)
-        const saved = await onSave(plan, sceneConfig)
+        // Previews are derived from this saved revision on the server, never
+        // from the current camera or edits made while the save is pending.
+        await onSave(plan, sceneConfig)
         setLastSavedSnapshot({ plan, sceneConfig })
-        void updateThumbnail(saved, capture)
-    }, [onSave, getProjectFloorPlanForSave, updateThumbnail])
+    }, [onSave, getProjectFloorPlanForSave])
 
     const handleDividerMouseUp = useCallback(() => {
         dragStateRef.current = null
@@ -3667,7 +3647,7 @@ export default function FloorPlanEditor({
                         onDiscardDraft={onDiscardDraft}
                         saveAccess={saveAccess}
                         onSignInToSave={onSignInToSave}
-                        onSave={handleSaveWithThumbnail}
+                        onSave={handleSave}
                         projectId={projectId}
                         floors={floors}
                         activeFloorId={activeFloorId}
@@ -4123,7 +4103,7 @@ export default function FloorPlanEditor({
                                         sceneConfig={sceneConfig}
                                         pushHistory={pushHistory}
                                         scene3DRef={scene3DRef}
-                                        onSave={handleSaveWithThumbnail}
+                                        onSave={handleSave}
                                     />
                                 ) : null
                             }

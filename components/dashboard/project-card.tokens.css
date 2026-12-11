@@ -1,5 +1,12 @@
 /* Gallery contract. Neutral canvas/cards ~60%, media/controls ~30%, action/focus ~10%. */
 .theme {
+  --pc-tile-min: 48px; --pc-tile-radius: 14px; --pc-action-icon: 20px; --pc-action-stroke: 1.75;
+  --pc-title-height: 48px; --pc-active-dot: 6px; --pc-count-font: 500 10px/12px var(--pc-font);
+  --pc-tile-tint: 8%; --pc-tile-hover-tint: 14%; --pc-tile-active-tint: 18%;
+  --pc-glow-color: rgba(49,90,60,.12); --pc-neutral-glow: rgba(32,40,32,.05);
+  --glow: var(--pc-glow-color); --pc-glow-rest: .7; --pc-glow-scale: 1.04; --pc-glow-reach: 50%;
+  --pc-glow-fade: 400ms; --pc-glow-hover: 500ms; --pc-tooltip-duration: 120ms;
+  --pc-grain-opacity: .015;
   --pc-space-1: 4px; --pc-space-2: 8px; --pc-space-3: 12px;
   --pc-space-4: 16px; --pc-space-6: 24px; --pc-space-8: 32px; --pc-space-12: 48px;
   --pc-radius-card: 20px; --pc-radius-media: 12px; --pc-radius-button: 10px; --pc-radius-chip: 999px;
@@ -25,6 +32,7 @@
   --pc-tooltip-layer: 30; --pc-menu-layer: 40; --pc-toast-layer: 100; --pc-transition-layer: 90;
 }
 .theme:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *) {
+  --pc-glow-color: rgba(164,214,166,.16); --pc-neutral-glow: rgba(244,247,242,.05);
   --pc-page: #151b17; --pc-card: #202922; --pc-well: #303c32; --pc-control: #3e4b40;
   --pc-primary: #f4f7f2; --pc-secondary: #d9e1d6; --pc-tertiary: #bdcbb9;
   --pc-accent: #a4d6a6; --pc-on-accent: #17251a;
@@ -32,4 +40,3 @@
   --pc-danger: #ffd4d4; --pc-danger-bg: #632c2c;
   --pc-border: rgba(244,247,242,.22); --pc-ui-border: rgba(244,247,242,.60);
 }
-

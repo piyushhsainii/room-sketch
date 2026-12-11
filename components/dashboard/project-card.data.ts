@@ -6,7 +6,7 @@ export interface GalleryProject {
   published?: boolean | null; starred?: boolean; star_count?: number | null;
   thumbnail_url?: string | null; render_url?: string | null; floorplan_url?: string | null;
   updated_at?: string | null; created_at?: string | null; author_name?: string;
-  room_count?: number | null; area_m2?: number | null;
+  floor_count?: number | null; room_count?: number | null; area_m2?: number | null;
   floorplan_editor_state?: { revision?: string | null; projectFloorPlan?: ProjectFloorPlan; floorPlanState?: FloorPlanState } | null;
 }
 

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {createPortal} from 'react-dom';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {ArrowUpRight, Check, CircleAlert, Loader2, Sparkles, X} from 'lucide-react';
 import {useAgentActivity} from '@/lib/live-agent/client';
 import {useRunEvents} from '@/lib/live-agent/useRunEvents';
@@ -10,9 +10,11 @@ import {presentTimeline,type TimelineTab} from '@/lib/live-agent/timeline-presen
 import {liveAgentClientEnabled,phaseLabel,type AgentRun} from '@/lib/live-agent/types';
 import styles from './ArchitectAgentMenu.module.css';
 
-export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;editor?:boolean}){
+type ArchitectTrigger = { buttonRef: RefObject<HTMLButtonElement | null>; onClick: () => void; expanded: boolean; controls?: string };
+export function ArchitectAgentMenu({projectId,editor=false,renderTrigger,onOpenChange}:{projectId?:string;editor?:boolean;renderTrigger?:(props:ArchitectTrigger)=>ReactNode;onOpenChange?:(open:boolean)=>void}){
  const {runs,connected,error}=useAgentActivity();
- const [open,setOpen]=useState(false);
+ const [open,setOpenState]=useState(false);
+ function setOpen(value:boolean){setOpenState(value);onOpenChange?.(value);}
  const [selection,setSelection]=useState('');
  const [anchor,setAnchor]=useState({left:12,top:80});
  const trigger=useRef<HTMLButtonElement>(null);
@@ -49,6 +51,7 @@ export function ArchitectAgentMenu({projectId,editor=false}:{projectId?:string;e
    <footer className={styles.footer}><Link href={selected?'/agent/runs/'+selected.id:'/mcp'}>{selected?'Open full activity':'Agent connections'}<ArrowUpRight size={13}/></Link></footer>
   </div>
  </aside>;
+ if(renderTrigger)return <>{renderTrigger({buttonRef:trigger,onClick:()=>open?close():show(),expanded:open,controls:open?id:undefined})}{panel?createPortal(panel,document.body):null}</>;
  return <div style={editor?{position:'absolute',left:12,top:12,width:40,height:40,zIndex:45,border:0,background:'transparent'}:undefined} className={editor?styles.dock:undefined}>
   <button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():show()}>
    <Sparkles size={16} aria-hidden="true"/>{!editor&&<>Architect{active&&<span className={styles.dot} aria-label="Build in progress"/>}</>}

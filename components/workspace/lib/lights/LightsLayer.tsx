@@ -10,6 +10,7 @@ import { PlacedLight } from "../../lights-constant"
 
 import { poweredLight } from '../light-power'
 import { SceneLightsEnabled } from '../render-policy'
+import { resolveLightContainment } from './light-containment'
 
 type LightsLayerProps = {
     fp: FloorPlanState
@@ -29,6 +30,7 @@ export function LightsLayer({
     realLightIds,
 }: LightsLayerProps) {
     const enabled = useContext(SceneLightsEnabled)
+    const containment = useMemo(() => new Map((fp.lights ?? []).map(light => [light.id, resolveLightContainment(light, fp)])), [fp])
     const shadowEligibleIds = useMemo(
         () => sceneShadowIds ?? resolveShadowEligibleLightIds(fp),
         [sceneShadowIds, fp]
@@ -52,7 +54,7 @@ export function LightsLayer({
     return (
         <>
             {stringLights.map((light) => (
-                <group key={light.id} userData={{ workspaceId: light.id }}>
+                <group key={light.id} userData={{ workspaceId: light.id, fixtureContainment: containment.get(light.id) }}>
                     <StringLightsMesh
                         light={poweredLight(light, enabled)}
                         fp={fp}
@@ -67,7 +69,7 @@ export function LightsLayer({
                 if (!t) return null
 
                 return (
-                    <group key={light.id} userData={{ workspaceId: light.id }}>
+                    <group key={light.id} userData={{ workspaceId: light.id, fixtureContainment: containment.get(light.id) }}>
                         <LightFixtureMesh
                             light={poweredLight(light, enabled)}
                             realLight={realLightIds?.has(light.id) ?? true}

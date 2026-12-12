@@ -15,6 +15,8 @@ import type { FloorPlanState } from "./lib/constants"
 import type { SceneConfig } from "./lib/scene-config"
 import type { RefObject } from "react"
 import { LightsLayer } from "./lib/lights/LightsLayer"
+import { resolveLightContainment } from './lib/lights/light-containment'
+import { furnitureLight } from './lib/light-controls'
 import { FurnitureRenderer } from "./FurnitureRenderer"
 import { CutoutGuard3D } from "./objects/CutoutGuard"
 
@@ -122,7 +124,8 @@ function FloorGeometryImpl({
                 points={[[anchorGuide.from.x, 0.16, anchorGuide.from.z], [anchorGuide.x, Math.max(0.26, anchorGuide.y), anchorGuide.z]]}
                 raycast={() => {}} />}
             {cfg.showFurniture !== false && (fp.furniture ?? []).map(f => (
-                <SceneBatch key={f.id}><group userData={{ workspaceId: f.id }}>
+                <SceneBatch key={f.id}><group userData={{ workspaceId: f.id,
+                    fixtureContainment: furnitureLight(f) ? resolveLightContainment(furnitureLight(f)!, fp) : undefined }}>
                     <FurnitureRenderer
                         f={f}
                         realLight={realLightIds?.has(f.id) ?? true}

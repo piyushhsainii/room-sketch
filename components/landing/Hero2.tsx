@@ -1,10 +1,15 @@
 import { isWaitlistMode } from "@/lib/flags";
 import WaitlistForm from "./Waitlistform";
 import StartSketchingCta from "./StartSketchingCta";
+import HeroShowcase from "./HeroShowcase";
+import styles from "./HeroShowcase.module.css";
+
+// One-switch rollback: false restores the original hero artwork and layout.
+const SHOWCASE_EXPERIMENT_ENABLED = true;
 
 export default function Hero2() {
     return (
-        <div className="w-full">
+        <div className={SHOWCASE_EXPERIMENT_ENABLED ? styles.experiment : "w-full"}>
             <section className="relative px-4 pb-4 sm:px-8">
                 <div className="mx-auto flex max-w-[1000px] flex-col items-center px-2 pt-[clamp(6rem,12svh,7.5rem)] text-center">
                     <h1
@@ -77,7 +82,7 @@ export default function Hero2() {
                 </div>
 
                 {/* Pre-encoded variants keep the hero off the on-demand image optimizer. */}
-                <img
+                {SHOWCASE_EXPERIMENT_ENABLED ? <HeroShowcase /> : <img
                     src="/hero-floorplan-1440.webp"
                     srcSet="/hero-floorplan-480.webp 480w, /hero-floorplan-960.webp 960w, /hero-floorplan-1440.webp 1440w, /hero-floorplan-2172.webp 2172w"
                     sizes="(min-width: 640px) min(calc(100vw - 64px), 1152px, 96svh), min(calc(100vw - 32px), 96svh)"
@@ -86,7 +91,7 @@ export default function Hero2() {
                     fetchPriority="high"
                     alt="An apartment floor plan being drawn on the left and the furnished isometric 3D model on the right"
                     className="hero-illustration mx-auto block h-auto"
-                />
+                />}
             </section>
         </div>
     );

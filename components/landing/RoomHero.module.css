@@ -1,0 +1,253 @@
+.hero {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: center;
+  padding: clamp(7.5rem, 15vh, 10rem) 1.5% clamp(3rem, 7vh, 6rem) 5%;
+  min-height: min(94svh, 57rem);
+  overflow: clip;
+}
+
+.copy {
+  z-index: 1;
+  padding-bottom: 2rem;
+}
+
+.copy h1 {
+  font-size: clamp(3.125rem, 5.55vw, 4.45rem);
+  font-weight: 580;
+  line-height: 1.045;
+  letter-spacing: -.068em;
+}
+
+.copy h1 span {
+  position: relative;
+  color: #1c4c88;
+}
+
+.copy h1 svg {
+  position: absolute;
+  width: 127%;
+  left: -9%;
+  bottom: -8%;
+  transform: rotate(-2deg);
+}
+
+.intro {
+  margin-block: 2rem;
+  max-width: min(25em, 94%);
+  font-size: clamp(1rem, 1.46vw, 1.16rem);
+  line-height: 1.6;
+  letter-spacing: -.018em;
+  color: #494949;
+  text-wrap: pretty;
+}
+
+.actions, .tools, .demo, .tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.demo {
+  min-height: 50px;
+  gap: 10px;
+  padding: 0 22px;
+  border: 1px solid var(--landing-line);
+  border-radius: 100px;
+  background: white;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 2px 4px #00000008;
+  cursor: pointer;
+}
+
+.demo:hover { border-color: #999; }
+
+.note, .waitlist p {
+  color: var(--landing-muted);
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+.note span { margin-inline: 5px; }
+
+.waitlist {
+  max-width: 26rem;
+  scroll-margin-top: 7rem;
+}
+
+.dialog {
+  margin: auto;
+  width: min(90vw, 68rem, 146svh);
+  border-radius: 18px;
+  background: var(--landing-ink);
+  box-shadow: 0 30px 120px #0005;
+}
+
+.dialog::backdrop { background: #101112b8; }
+.dialog video { width: 100%; aspect-ratio: 16 / 9; }
+.dialog button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  padding: 10px;
+  background: white;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.preview {
+  position: relative;
+  isolation: isolate;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 720 / 594;
+}
+
+.stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -10% -12%;
+  background: repeating-linear-gradient(26.565deg, transparent 0 31px, #243a5c19 31px 32px),
+              repeating-linear-gradient(-26.565deg, transparent 0 31px, #243a5c19 31px 32px);
+  mask-image: radial-gradient(ellipse, black 30%, transparent 71%);
+}
+
+.stage[data-flat="true"]::before {
+  background: linear-gradient(#243a5c19 1px, transparent 1px),
+              linear-gradient(90deg, #243a5c19 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.plan, .model {
+  position: absolute;
+  inset: 0;
+  transition: opacity 280ms ease, transform 420ms ease;
+}
+
+.stage[data-flat="false"] .plan, .stage[data-flat="true"] .model {
+  opacity: 0;
+  transform: translateY(2%) scale(.95);
+  pointer-events: none;
+}
+
+.stage [data-layer] { transition: opacity 240ms ease; }
+.stage[data-night="false"] [data-layer="night"],
+.stage[data-furnished="false"] [data-layer="furniture"],
+.stage[data-measured="false"] [data-layer="dimensions"] { opacity: 0; }
+
+.tools {
+  position: relative;
+  width: fit-content;
+  margin: 8px auto 0;
+  background: white;
+  padding: 5px;
+  gap: 3px;
+  border: 1px solid var(--landing-line);
+  border-radius: 100px;
+  box-shadow: 0 8px 20px #18181c0d, 0 2px 4px #18181c06;
+}
+
+.tools button {
+  position: relative;
+  border-radius: 100px;
+  height: 40px;
+  padding: 0 15px;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 520;
+  cursor: pointer;
+  transition: background 180ms;
+}
+
+.tools svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.tools button:hover { background: var(--landing-canvas); }
+.tools button[aria-pressed="true"]:not(.layer) { background: var(--landing-ink); color: white; }
+.divider { width: 1px; height: 20px; background: var(--landing-line); margin: 0 6px; }
+.tools .layer { padding: 0; width: 40px; }
+.layer:not(:last-child)[aria-pressed="false"] { color: #666; }
+.layer:not(:last-child)[aria-pressed="false"]::after {
+  content: "";
+  position: absolute;
+  width: 23px;
+  height: 1.5px;
+  background: currentColor;
+  transform: rotate(-45deg);
+  box-shadow: 0 1px white;
+}
+.layer:last-child[aria-pressed="true"] { background: #193355; color: white; }
+
+.layer span {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  white-space: nowrap;
+  background: var(--landing-ink);
+  color: white;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.layer:focus-visible span { visibility: visible; }
+@media (hover: hover) {
+  .layer:hover span { visibility: visible; }
+}
+
+@media (max-width: 1020px) {
+  .hero { padding-inline: 4% 0; min-height: auto; }
+  .actions { gap: 8px; }
+  .demo { padding-inline: 14px; }
+}
+
+@media (max-width: 880px) {
+  .hero {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 20px;
+    padding: 122px 12px 36px;
+    text-align: center;
+  }
+  .copy { padding: 0; width: 100%; }
+  .copy h1 { font-size: clamp(2.6rem, 10.2vw, 3.9rem); }
+  .intro { margin: 24px auto; max-width: min(95%, 28rem); line-height: 1.5; }
+  .actions { justify-content: center; }
+  .waitlist { margin: auto; }
+  .preview { width: min(100%, 36rem); }
+  .note { margin-top: 14px; }
+}
+
+@media (max-width: 480px) {
+  .hero { padding-top: 112px; }
+  .intro { font-size: 15px; max-width: min(94%, 22rem); }
+  .note { font-size: 12px; }
+  .demo, .actions > div, .actions > div > button { min-height: 46px; font-size: 13px; }
+  .demo, .actions > div > button { padding-inline: 15px; gap: 8px; }
+  .tools button:not(.layer) { padding-inline: 9px; }
+  .tools { gap: 1px; }
+  .stage text { font-size: 21px; }
+}
+
+@media (max-width: 360px) {
+  .copy h1 { font-size: 10.5vw; }
+  .demo, .actions > div > button { padding-inline: 10px; gap: 6px; font-size: 12px; }
+  .tools button:not(.layer) { font-size: 12px; padding-inline: 6px; gap: 4px; }
+  .tools .layer { width: 36px; }
+  .divider { margin-inline: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage [data-layer], .plan, .model, .tools button { transition: none; }
+}

@@ -14,11 +14,31 @@ const fragmentShader = /* glsl */`
     uniform sampler2D sampleMap, historyMap, currentDepth, previousDepth;
     uniform mat4 clipToWorld, previousViewProjection;
     uniform vec2 texel;
-    uniform float historyWeight, radius;
+    uniform float historyWeight, historyTolerance, radius;
+    uniform bool reprojectOnly;
 
     float traceLuma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
+    vec4 reprojectTexel(float depth) {
+        if (historyWeight <= 0.0 || depth >= 0.999999) return vec4(0.0);
+        vec4 world = clipToWorld * vec4(uvScreen * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+        vec4 prior = previousViewProjection * (world / world.w);
+        if (prior.w <= 0.0) return vec4(0.0);
+        vec3 ndc = prior.xyz / prior.w;
+        vec2 uv = ndc.xy * 0.5 + 0.5;
+        if (any(lessThanEqual(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return vec4(0.0);
+        float savedDepth = texture2D(previousDepth, uv).r;
+        if (savedDepth >= 0.999999 || abs(savedDepth - (ndc.z * 0.5 + 0.5)) >= 0.00012) return vec4(0.0);
+        return vec4(texture2D(historyMap, uv).rgb, 1.0);
+    }
+
     void main() {
+        float centerDepth = texture2D(currentDepth, uvScreen).r;
+        vec4 history = reprojectTexel(centerDepth);
+        if (reprojectOnly) {
+            gl_FragColor = history;
+            return;
+        }
         vec3 center = texture2D(sampleMap, uvScreen).rgb;
         float low1 = 1e10;
         float low2 = 1e10;
@@ -39,7 +59,6 @@ const fragmentShader = /* glsl */`
 
         float ceiling = low5 * 3.0 + 0.08;
         center *= min(1.0, ceiling / max(0.0001, traceLuma(center)));
-        float centerDepth = texture2D(currentDepth, uvScreen).r;
         vec3 total = vec3(0.0);
         vec3 localMin = center;
         vec3 localMax = center;
@@ -63,21 +82,12 @@ const fragmentShader = /* glsl */`
         }
         vec3 result = total / max(0.0001, totalWeight);
 
-        if (historyWeight > 0.0 && centerDepth < 0.999999) {
-            vec4 world = clipToWorld * vec4(uvScreen * 2.0 - 1.0, centerDepth * 2.0 - 1.0, 1.0);
-            vec4 previousClip = previousViewProjection * (world / world.w);
-            if (previousClip.w > 0.0) {
-                vec3 previousNdc = previousClip.xyz / previousClip.w;
-                vec2 previousUv = previousNdc.xy * 0.5 + 0.5;
-                if (all(greaterThan(previousUv, vec2(0.0))) && all(lessThan(previousUv, vec2(1.0)))) {
-                    float expectedDepth = previousNdc.z * 0.5 + 0.5;
-                    float savedDepth = texture2D(previousDepth, previousUv).r;
-                    if (savedDepth < 0.999999 && abs(savedDepth - expectedDepth) < 0.00012) {
-                        vec3 history = texture2D(historyMap, previousUv).rgb;
-                        result = mix(result, clamp(history, localMin, localMax), historyWeight);
-                    }
-                }
-            }
+        if (history.a > 0.0) {
+            // Early samples often miss indirect light. Tighten the bounds as
+            // fresh rays establish the new view.
+            vec3 allowance = max(vec3(0.035), abs(history.rgb) * historyTolerance);
+            vec3 bounded = clamp(history.rgb, localMin - allowance, localMax + allowance);
+            result = mix(result, bounded, historyWeight);
         }
         gl_FragColor = vec4(result, 1.0);
     }
@@ -101,10 +111,10 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
     const material = new THREE.ShaderMaterial({
         vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false,
         uniforms: {
-            sampleMap: { value: null }, historyMap: { value: null },
+            sampleMap: { value: null }, historyMap: { value: null }, reprojectOnly: { value: false },
             currentDepth: { value: null }, previousDepth: { value: null },
             clipToWorld: { value: clipToWorld }, previousViewProjection: { value: previousViewProjection },
-            texel: { value: new THREE.Vector2() }, historyWeight: { value: 0 }, radius: { value: 1 },
+            texel: { value: new THREE.Vector2() }, historyWeight: { value: 0 }, historyTolerance: { value: 0 }, radius: { value: 1 },
         },
     })
     const presentMaterial = new THREE.ShaderMaterial({
@@ -122,7 +132,50 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
     })
     const quad = new FullScreenQuad(material)
 
+    function updateDepth(camera: THREE.PerspectiveCamera) {
+        const originalMaterial = scene.overrideMaterial
+        scene.overrideMaterial = depthMaterial
+        renderer.setRenderTarget(next.depth)
+        try {
+            renderer.render(scene, camera)
+        } finally {
+            scene.overrideMaterial = originalMaterial
+            renderer.setRenderTarget(null)
+        }
+        clipToWorld.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+        material.uniforms.historyMap.value = previous.color.texture
+        material.uniforms.currentDepth.value = next.depth.depthTexture
+        material.uniforms.previousDepth.value = previous.depth.depthTexture
+    }
+
+    function presentBuffer() {
+        presentMaterial.uniforms.tracedColor.value = next.color.texture
+        quad.material = presentMaterial
+        quad.render(renderer)
+    }
+
+    function drawFilter() {
+        quad.material = material
+        renderer.setRenderTarget(next.color)
+        try {
+            quad.render(renderer)
+        } finally {
+            renderer.setRenderTarget(null)
+        }
+        presentBuffer()
+    }
+
     return {
+        reproject(camera: THREE.PerspectiveCamera) {
+            if (!hasHistory) return false
+            updateDepth(camera)
+            // A valid sampler is required even though this path doesn't read it.
+            material.uniforms.sampleMap.value = previous.color.texture
+            material.uniforms.reprojectOnly.value = true
+            material.uniforms.historyWeight.value = 1
+            drawFilter()
+            return true
+        },
         resize(width: number, height: number) {
             for (const frame of [previous, next]) {
                 frame.color.setSize(width, height)
@@ -131,36 +184,16 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
             hasHistory = false
         },
         present(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, sampleCount: number, moving: boolean) {
-            const originalMaterial = scene.overrideMaterial
-            scene.overrideMaterial = depthMaterial
-            renderer.setRenderTarget(next.depth)
-            try {
-                renderer.render(scene, camera)
-            } finally {
-                scene.overrideMaterial = originalMaterial
-                renderer.setRenderTarget(null)
-            }
-
-            clipToWorld.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+            updateDepth(camera)
             const uniforms = material.uniforms
             uniforms.sampleMap.value = target.texture
-            uniforms.historyMap.value = previous.color.texture
-            uniforms.currentDepth.value = next.depth.depthTexture
-            uniforms.previousDepth.value = previous.depth.depthTexture
+            uniforms.reprojectOnly.value = false
             uniforms.texel.value.set(1 / target.width, 1 / target.height)
-            uniforms.radius.value = moving ? 1 : 1.5
-            uniforms.historyWeight.value = hasHistory ? moving ? 0.65 : sampleCount < 8 ? 0.35 : 0 : 0
-            quad.material = material
-            renderer.setRenderTarget(next.color)
-            try {
-                quad.render(renderer)
-            } finally {
-                renderer.setRenderTarget(null)
-            }
-
-            presentMaterial.uniforms.tracedColor.value = next.color.texture
-            quad.material = presentMaterial
-            quad.render(renderer)
+            uniforms.radius.value = moving ? 1 : sampleCount < 48 ? 1.5 : 1
+            const earlyWeight = Math.max(0, 0.9 * (1 - sampleCount / 24))
+            uniforms.historyWeight.value = hasHistory ? moving ? 0.9 : earlyWeight : 0
+            uniforms.historyTolerance.value = moving ? 0.85 : earlyWeight * 0.75
+            drawFilter()
             previousViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
             const completed = next
             next = previous

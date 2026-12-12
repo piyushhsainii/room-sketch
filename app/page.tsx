@@ -4,7 +4,7 @@ import ComparisonStrip from "@/components/landing/ComparisonStrip";
 import Faq from "@/components/landing/FAQ";
 import FinalCta from "@/components/landing/FinalCta";
 import Footer from "@/components/landing/Footer";
-import Hero2 from "@/components/landing/Hero2";
+import RoomHero from "@/components/landing/RoomHero";
 import HowItWorks from "@/components/landing/HowItWorks";
 import Nav from "@/components/landing/Nav";
 import McpFeature from "@/components/landing/McpFeature";
@@ -21,7 +21,7 @@ export default function Home() {
       <div className="landing-content">
         <ScrollReveal />
         <Nav />
-        <Hero2 />
+        <RoomHero />
         <AudienceStrip />
         <VideoShowcase />
         <HowItWorks />

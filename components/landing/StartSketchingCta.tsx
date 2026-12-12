@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 export default function StartSketchingCta() {
@@ -21,8 +23,10 @@ export default function StartSketchingCta() {
     return (
         <div
             ref={container}
-            className={`inline-flex min-h-[47px] max-w-full items-center rounded-full bg-black text-[14px] font-normal tracking-[-0.01em] text-white transition-[width] duration-200 motion-reduce:transition-none ${expanded ? "w-[290px] p-1" : "w-[246px]"}`}
-            style={{ boxShadow: "-5px -5px 10px rgba(155,155,155,0.2), 5px 5px 14px rgba(0,0,0,0.4)" }}
+            className="relative inline-flex min-h-[50px] max-w-full items-center rounded-full bg-neutral-900 text-[14px] font-medium tracking-[-0.01em] text-white shadow-md"
+            onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+            }}
             onKeyDown={event => {
                 if (event.key === "Escape") {
                     setExpanded(false);
@@ -30,33 +34,34 @@ export default function StartSketchingCta() {
                 }
             }}
         >
-            {expanded ? (
-                <div role="group" aria-label="Choose how to get started" className="flex w-full items-center gap-1">
-                    <a
+            <button
+                ref={trigger}
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(true)}
+                className={`group flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-full px-5 hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black sm:px-6 ${expanded ? "invisible" : ""}`}
+            >
+                Start sketching free
+                <ArrowRight size={18} className="transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
+            </button>
+            {expanded && (
+                <div role="group" aria-label="Choose how to get started" className="absolute inset-1 flex items-stretch gap-1">
+                    <Link
                         ref={signIn}
                         href="/login?redirectTo=/dashboard"
-                        className="flex min-h-[39px] flex-1 items-center justify-center rounded-full px-4 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
+                        className="flex flex-1 items-center justify-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
                     >
                         Sign in
-                    </a>
-                    <a
+                    </Link>
+                    <Link
                         href="/projects/new"
-                        className="group flex min-h-[39px] flex-[1.6] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-4 text-black hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-black"
+                        prefetch={false}
+                        aria-label="Start sketching"
+                        className="group flex flex-[1.3] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white text-black hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-black"
                     >
-                        Start sketching <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
-                    </a>
+                        Sketch <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    </Link>
                 </div>
-            ) : (
-                <button
-                    ref={trigger}
-                    type="button"
-                    aria-expanded={false}
-                    onClick={() => setExpanded(true)}
-                    className="group flex min-h-[47px] w-full items-center justify-center gap-2 rounded-full px-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
-                >
-                    Start sketching free
-                    <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
-                </button>
             )}
         </div>
     );

@@ -1,0 +1,37 @@
+{
+  "generator": "Built-in image_gen",
+  "styleReference": "public/hero-floorplan-1440.webp",
+  "assets": [
+    {
+      "key": "personal",
+      "prompt": "Use case: stylized-concept. Create a new architectural marketing illustration for RoomSketch, using the reference ONLY as a style reference, not an edit target. Match its exact quiet monochrome isometric architectural pen drawing style: very fine charcoal outlines, white building faces, delicate light-gray hatching and soft contact shadows, faint local isometric construction grid that fades away. No colors, no photorealism, no glossy CGI, no solid black large fills. True transparent background and generous clean transparent margin. Show a floor-plan drawing on a thin tilted drafting sheet transforming through one thin curved connector line into the SAME building as a roofless furnished isometric cutaway. The floor plan and cutaway must correspond in outline, room placement, stairs and circulation. All architectural forms fully inside frame, readable coherent geometry. NO words, letters, titles, logos, labels, watermark, UI, arrows or frames. The art should look like one coherent designed asset, not pasted images. Soft gray interiors should remain light and clean. Asset: wide landscape composition about 2:1, plan at left and cutaway at right, balanced equal scale. Subject: a sophisticated two-story family courtyard home, L-shaped wings around a small planted court, a visible connecting stair, open-plan kitchen/dining and lounge, study, four bedrooms, bathrooms, balconies and small terrace. Show upper floor partially cut away/exploded only a little so both levels are understandable. More architecturally complex than the simple apartment reference, yet legible and elegant. The house is a genuine small multi-level residential building, not a giant palace.",
+      "master": "public/landing/hero-showcase-v1/personal.png",
+      "webVariants": [
+        "public/landing/hero-showcase-v1/personal-480.webp",
+        "public/landing/hero-showcase-v1/personal-960.webp",
+        "public/landing/hero-showcase-v1/personal-1600.webp"
+      ]
+    },
+    {
+      "key": "commercial",
+      "prompt": "Use case: stylized-concept. Create a new architectural marketing illustration for RoomSketch, using the reference ONLY as a style reference, not an edit target. Match its exact quiet monochrome isometric architectural pen drawing style: very fine charcoal outlines, white building faces, delicate light-gray hatching and soft contact shadows, faint local isometric construction grid that fades away. No colors, no photorealism, no glossy CGI, no solid black large fills. True transparent background and generous clean transparent margin. Show a floor-plan drawing on a thin tilted drafting sheet transforming through one thin curved connector line into the SAME building as a roofless furnished isometric cutaway. The floor plan and cutaway must correspond in outline, room placement, stairs and circulation. All architectural forms fully inside frame, readable coherent geometry. NO words, letters, titles, logos, labels, watermark, UI, arrows or frames. The art should look like one coherent designed asset, not pasted images. Soft gray interiors should remain light and clean. Asset: portrait composition about 4:5 for the LEFT flank of a webpage hero. The larger detailed 3D cutaway occupies the upper two thirds and the matching tilted plan sheet sits below-left in the lower third, with clear spacing and one fine connector. Subject: a substantial two-level creative office and neighborhood retail building with a central atrium, visible staircase, ground-floor reception and cafe, glazed meeting rooms, a boardroom, shared work tables, private offices and a terrace. Clear structural column rhythm, realistic circulation, purposeful room divisions. Roof omitted, partial upper story cutaway reveals both floors. Intricate professional architectural linework while retaining plenty of breathing room.",
+      "master": "public/landing/hero-showcase-v1/commercial.png",
+      "webVariants": [
+        "public/landing/hero-showcase-v1/commercial-480.webp",
+        "public/landing/hero-showcase-v1/commercial-960.webp",
+        "public/landing/hero-showcase-v1/commercial-1600.webp"
+      ]
+    },
+    {
+      "key": "industrial",
+      "prompt": "Use case: stylized-concept. Create a new architectural marketing illustration for RoomSketch, using the reference ONLY as a style reference, not an edit target. Match its exact quiet monochrome isometric architectural pen drawing style: very fine charcoal outlines, white building faces, delicate light-gray hatching and soft contact shadows, faint local isometric construction grid that fades away. No colors, no photorealism, no glossy CGI, no solid black large fills. True transparent background and generous clean transparent margin. Show a floor-plan drawing on a thin tilted drafting sheet transforming through one thin curved connector line into the SAME building as a roofless furnished isometric cutaway. The floor plan and cutaway must correspond in outline, room placement, stairs and circulation. All architectural forms fully inside frame, readable coherent geometry. NO words, letters, titles, logos, labels, watermark, UI, arrows or frames. The art should look like one coherent designed asset, not pasted images. Soft gray interiors should remain light and clean. Asset: portrait composition about 4:5 for the RIGHT flank of a webpage hero. The larger 3D cutaway occupies the upper two thirds and the matching tilted plan sheet sits below-right in the lower third, with clear spacing and one fine connector. Subject: a complex light-industrial manufacturing and distribution hall with a high-bay production floor, two clearly defined assembly lines, storage racks and pallet shelving, loading dock doors, service yard edge, plus a connected two-story office/mezzanine block with a visible stair and small quality-control/testing rooms. Show structural frame and selective roof beams, but remove roof so interiors and aisles are clearly visible. Realistic industrial architecture, no smokestacks, no fantasy factory and no people.",
+      "master": "public/landing/hero-showcase-v1/industrial.png",
+      "webVariants": [
+        "public/landing/hero-showcase-v1/industrial-480.webp",
+        "public/landing/hero-showcase-v1/industrial-960.webp",
+        "public/landing/hero-showcase-v1/industrial-1600.webp"
+      ]
+    }
+  ],
+  "rollback": "Set SHOWCASE_EXPERIMENT_ENABLED to false in components/landing/Hero2.tsx. The original artwork and layout are preserved."
+}

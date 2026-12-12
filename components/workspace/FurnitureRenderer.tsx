@@ -1,3 +1,4 @@
+import { partGeometry } from './lib/part-geometry'
 // FurnitureRenderer.tsx
 import { Suspense, useContext } from 'react'
 import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
@@ -69,7 +70,7 @@ function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactiv
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         {parts.map((part, index) => <mesh key={index} position={part.position} scale={part.size}
             rotation={[part.pitch ?? 0, part.yaw ?? 0, 0]} castShadow={part.alpha === 1} receiveShadow>
-            {part.shape === 'cylinder' ? <cylinderGeometry args={[.5, .5, 1, part.sides ?? 24]} /> : <boxGeometry args={[1, 1, 1]} />}
+            <primitive object={partGeometry(asset, part)} attach="geometry" />
             <meshStandardMaterial color={part.color} metalness={part.metalness}
                 roughness={part.alpha < 1 ? .12 : part.metalness >= .5 ? .28 : .65}
                 emissive={part.glow ? part.color : '#000000'} emissiveIntensity={part.glow ?? 0}

@@ -1,3 +1,4 @@
+import type { FurnitureVariantId } from './furniture-variants'
 import {
   FURNITURE_CATALOG,
   FURNITURE_MODELS,
@@ -8,6 +9,7 @@ import { GAMING_ASSETS, isGamingAsset } from './gaming-catalog';
 import type { IndoorAnchor } from './indoor-anchors';
 
 export type FurnitureType =
+  | FurnitureVariantId
   | CustomAssetId
   | "sofa"
   | "sofa_l"
@@ -172,6 +174,9 @@ export const FURNITURE_COLORS: Record<FurnitureType, string> = {
   cabinet_bed: "rgba(80,68,58,0.88)", // near `wardrobe`
   coat_rack: "rgba(100,85,68,0.88)",
   ceiling_fan: '#7F8286',
+  sofa_loveseat: '#806B50', sofa_daybed: '#826B54',
+  bed_platform: '#81725A', bed_canopy: '#915943',
+  cabinet_tall: '#866649', cabinet_fluted: '#A97D54',
   sofa_l: '#8A7E6B',
   bed_single: '#877C9E',
   bed_double: "rgba(128,116,152,0.88)",

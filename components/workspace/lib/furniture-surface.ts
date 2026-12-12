@@ -1,4 +1,4 @@
-import { DataTexture, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
+import { LinearFilter, LinearMipmapLinearFilter, DataTexture, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
 import type { MeshStandardMaterial, Texture } from 'three'
 import type { PlacedFurniture } from './furniture-constants'
 
@@ -19,7 +19,7 @@ export function furnitureSurface(name: string): FurnitureSurface | undefined {
 }
 
 export function furnitureBodySurface(type: string): FurnitureSurface {
-    return /sofa|chair|recliner|bench|bed(?:_|$)|stool/.test(type) ? 'upholstery' : 'wood'
+    return /sofa|chair|recliner|bench|^bed(?:_|$)|stool/.test(type) ? 'upholstery' : 'wood'
 }
 
 export function furnitureOverrideAllowed(name: string, slots?: readonly string[], category?: string) {
@@ -57,20 +57,44 @@ export function applyFurnitureGlazing(material: MeshStandardMaterial, mirror = f
 // Small, shared normal maps add a material response without downloading assets.
 // Neutral normal vectors and restrained amplitudes keep detail below furniture scale.
 const detailMaps = new Map<FurnitureSurface, DataTexture>()
+const grains = new Map<FurnitureSurface, DataTexture>()
+export function furnitureGrain(surface: FurnitureSurface) {
+    surfaceDetail(surface)
+    return grains.get(surface)!
+}
+
 function surfaceDetail(surface: FurnitureSurface) {
     let map = detailMaps.get(surface)
     if (map) return map
-    const size = 64, data = new Uint8Array(size * size * 4)
+    const size = 128, data = new Uint8Array(size * size * 4)
+    const tones = new Uint8Array(data.length)
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         const offset = (y * size + x) * 4
-        const grain = Math.sin(y * Math.PI / 4 + .4 * Math.sin(x * Math.PI / 16))
-        data[offset] = surface === 'wood' ? 128 + Math.round(grain * 9) : 128 + (x % 2 ? 9 : -9)
-        data[offset + 1] = surface === 'wood' ? 128 + Math.round(grain * 3) : 128 + (y % 2 ? 9 : -9)
+        const u = x * Math.PI * 2 / size, v = y * Math.PI * 2 / size
+        const grain = Math.sin(v*19 + 2*Math.sin(u) + .75*Math.sin(3*u + 5*v))
+        const pores = Math.sin(v*46 + Math.cos(u*4)) * Math.cos(u*5 + v)
+        const weave = (x % 4 < 2) === (y % 4 < 2) ? 1 : -1
+        data[offset] = 128 + Math.round(surface === 'wood' ? 5*pores : 19*weave*Math.sin(32*u))
+        data[offset + 1] = 128 + Math.round(surface === 'wood' ? 17*grain+8*pores : -19*weave*Math.sin(32*v))
+        const value = surface === 'wood' ? 238 + grain*10 + pores*6 : 246 + weave*7
+        tones.fill(Math.round(value), offset, offset + 3)
+        tones[offset + 3] = 255
         data[offset + 2] = 255
         data[offset + 3] = 255
     }
+    const albedo = new DataTexture(tones, size, size, RGBAFormat)
+    albedo.wrapS = albedo.wrapT = RepeatWrapping
+    albedo.colorSpace = SRGBColorSpace
+    albedo.generateMipmaps = true
+    albedo.minFilter = LinearMipmapLinearFilter
+    albedo.magFilter = LinearFilter
+    albedo.needsUpdate = true
+    grains.set(surface, albedo)
     map = new DataTexture(data, size, size, RGBAFormat)
     map.wrapS = map.wrapT = RepeatWrapping
+    map.generateMipmaps = true
+    map.minFilter = LinearMipmapLinearFilter
+    map.magFilter = LinearFilter
     map.colorSpace = NoColorSpace
     map.needsUpdate = true
     detailMaps.set(surface, map)

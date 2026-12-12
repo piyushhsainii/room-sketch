@@ -22,7 +22,7 @@ import { SceneGraphPanel } from './objects/scene-graph'
 import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
 import { draw2D } from './2dDraw'
 import { useDisplayUnit } from './lib/measurement-preferences'
-import { DISPLAY_UNITS, DISPLAY_UNIT_LABELS, isDisplayUnit } from './lib/measurement-units'
+import { PlanDisplayControl } from './PlanDisplayControl'
 import WorkspaceNav from '../ui/WorkspaceNav'
 import { repairArchitecture } from './lib/architecture-review'
 import EditorPerformanceMonitor from './EditorPerformanceMonitor'
@@ -171,6 +171,10 @@ export default function FloorPlanEditor({
     activeFloorIdRef.current = activeFloorId
     const fpRef = useRef(fp); fpRef.current = fp
     const [layersOpen, setLayersOpen] = useState(false);
+    const [planSettingsOpen, setPlanSettingsOpen] = useState(false)
+    const planSettingsId = useId()
+    const planSettingsTriggerRef = useRef<HTMLButtonElement>(null)
+    const closePlanSettings = useCallback(() => setPlanSettingsOpen(false), [])
     const dockRef = useRef<HTMLDivElement>(null)
     const floorViewTriggerRef = useRef<HTMLButtonElement>(null)
     const floorViewId = useId()
@@ -3861,7 +3865,7 @@ export default function FloorPlanEditor({
 
                     </div>
 
-                    <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
+                    <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', position: 'relative' }}>
                     {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
                     {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 60, zIndex: 35 }}>
                         <WorkspaceViewTabs value={workspaceView} onChange={setWorkspaceView} />
@@ -3871,7 +3875,7 @@ export default function FloorPlanEditor({
                     <div
                         ref={canvasDivRef}
                         style={{
-                            cursor: canvasCursor, flex: 1, minWidth: 0, position: 'relative',
+                            cursor: canvasCursor, flex: 1, minWidth: 0, minHeight: 0, position: 'relative',
                             display: workspaceView === '3d' ? 'none' : undefined,
                             overflow: 'hidden', alignSelf: 'stretch', background: THEME.bgCanvas,
                             animation: 'canvasFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1)',
@@ -3881,8 +3885,7 @@ export default function FloorPlanEditor({
                         <canvas
                             ref={canvasRef}
                             style={{
-                                position: 'relative', width: '100%', height: '100%', display: 'block', maxHeight
-                                    : "800px"
+                                position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
                             }}
                             onMouseDown={handleMouseDown}
                             onMouseMove={handleMouseMove}
@@ -3908,22 +3911,6 @@ export default function FloorPlanEditor({
 
                         />
 
-                        <div role="group" aria-label="Plan clarity" className="absolute bottom-3 left-3 right-3 flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-0.5 rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
-                            {(['clean', 'detailed', 'measurements'] as const).map(mode => <button key={mode} type="button" aria-pressed={planClarity === mode}
-                                onClick={() => setPlanClarity(mode)} title={`Plan clarity · ${mode}`}
-                                className={`min-h-10 rounded-md px-2.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-indigo-700 ${planClarity === mode ? 'bg-indigo-800 text-white' : 'text-neutral-800 hover:bg-neutral-100'}`}>
-                                {mode}
-                            </button>)}
-                            <label className="flex min-h-10 items-center gap-1 border-l border-neutral-200 px-2 text-xs text-neutral-800" title="Display units only. Drawing inputs, snapping and saved geometry use metres.">
-                                <span>Units</span>
-                                <select aria-label="2D display units (inputs remain metres)" value={displayUnit}
-                                    onChange={event => { if (isDisplayUnit(event.target.value)) changeDisplayUnit(event.target.value) }}
-                                    className="min-h-9 max-w-32 rounded border border-neutral-300 bg-white px-1 text-xs focus-visible:outline-2 focus-visible:outline-indigo-700">
-                                    {DISPLAY_UNITS.map(unit => <option key={unit} value={unit}>{DISPLAY_UNIT_LABELS[unit]}</option>)}
-                                </select>
-                            </label>
-                            <span className="basis-full px-2 pb-1 text-[11px] text-neutral-600">Display only / inputs in metres{planClarity === 'measurements' ? ' / Zoom in for more dimensions' : ''}</span>
-                        </div>
                         {/* Tool hint */}
                         <ToolHintBar
                             tool={tool}
@@ -4133,13 +4120,27 @@ export default function FloorPlanEditor({
                     className={`relative mx-auto flex w-fit max-w-[calc(100%-16px)] items-center gap-2 sm:gap-3 ${inter.variable}`}
                     style={{ fontFamily: 'var(--landing-font), system-ui, sans-serif' }}
                     onBlur={event => {
+                        if (planSettingsOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closePlanSettings()
                         if (layersOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeFloorView()
                     }}
                 >
                     <FloatingDock compact
-                        activeId={layersOpen ? 'layers' : sheetOpen ? rightTab : null}
+                        activeId={planSettingsOpen ? 'plan-settings' : layersOpen ? 'layers' : sheetOpen ? rightTab : null}
                         shortcutsEnabled={!walkMode}
                         items={[
+                            {
+                                id: 'plan-settings',
+                                title: 'Floor Plan',
+                                shortcut: '4',
+                                icon: <Icons.SlidersHorizontal className="w-full" />,
+                                controls: planSettingsOpen ? planSettingsId : undefined,
+                                buttonRef: planSettingsTriggerRef,
+                                onClick: () => {
+                                    closeFloorView()
+                                    setSheetOpen(false)
+                                    setPlanSettingsOpen(open => !open)
+                                },
+                            },
                             {
                                 id: 'layers',
                                 title: 'Floor View',
@@ -4154,6 +4155,7 @@ export default function FloorPlanEditor({
                                 controls: layersOpen ? floorViewId : undefined,
                                 buttonRef: floorViewTriggerRef,
                                 onClick: () => {
+                                    closePlanSettings()
                                     setSheetOpen(false)
                                     setLayersOpen(open => !open)
                                 },
@@ -4171,6 +4173,7 @@ export default function FloorPlanEditor({
                                     </svg>
                                 ),
                                 onClick: () => {
+                                    closePlanSettings()
                                     closeFloorView()
                                     if (sheetOpen && rightTab === 'properties') setSheetOpen(false)
                                     else { setRightTab('properties'); setSheetOpen(true) }
@@ -4188,6 +4191,7 @@ export default function FloorPlanEditor({
                                     </svg>
                                 ),
                                 onClick: () => {
+                                    closePlanSettings()
                                     closeFloorView()
                                     if (sheetOpen && rightTab === 'scene') setSheetOpen(false)
                                     else { setRightTab('scene'); setSheetOpen(true) }
@@ -4196,8 +4200,11 @@ export default function FloorPlanEditor({
                         ]}
                     />
                     <WeatherControl config={sceneConfig} shortcutsEnabled={!walkMode}
-                        onInteract={()=>{closeFloorView();setSheetOpen(false)}}
+                        onInteract={()=>{closePlanSettings();closeFloorView();setSheetOpen(false)}}
                         onChange={patch=>workspaceTransition.run('Updating sunlight and weather…',()=>setSceneConfig(prev=>({...prev,...patch})))}/>
+                    {planSettingsOpen && <PlanDisplayControl id={planSettingsId}
+                        clarity={planClarity} onClarity={setPlanClarity} unit={displayUnit} onUnit={changeDisplayUnit}
+                        onClose={closePlanSettings} dockRef={dockRef} triggerRef={planSettingsTriggerRef} />}
                     {layersOpen && (
                         <ViewModeControl
                             id={floorViewId}

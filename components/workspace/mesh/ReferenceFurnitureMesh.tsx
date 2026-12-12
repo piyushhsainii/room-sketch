@@ -1,3 +1,4 @@
+import { referenceFitHeight } from '../lib/reference-furniture-info'
 import { useContext, useEffect, useMemo } from 'react'
 import * as T from 'three'
 import { useThree } from '@react-three/fiber'
@@ -5,7 +6,7 @@ import type { FurnitureRenderer } from '../FurnitureRenderer'
 import { getFurnitureFootprintFor } from '../lib/furniture-constants'
 import { referenceFurnitureTemplate } from '../lib/reference-furniture'
 import { furnitureYaw } from '../lib/furniture-transform'
-import { applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
+import { furnitureGrain, applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { SceneTextures } from '../texture/scene-textures'
 import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
@@ -29,15 +30,17 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
                 const surface = material.userData.furnitureSurface
                 if (surface) {
                     applyFurnitureSurface(material, surface, f.finishPalette, showTextures)
+                    if (showTextures && surface !== 'metal') material.map = furnitureGrain(surface)
                     if (override && surface === furnitureBodySurface(f.type)) {
+                        material.map = null
                         Object.assign(material, textures)
                         material.color.set(furnitureMaterialColor(override, !!textures.map, f.materialTint))
                         material.roughness = textures.roughnessMap ? 1 : override.roughness ?? .7
                         material.metalness = override.metalness ?? 0
                     }
                 }
-                material.opacity = opacity
-                material.transparent = transparent || opacity < 1
+                material.opacity = original.opacity * opacity
+                material.transparent = original.transparent || transparent || opacity < 1
                 clones.set(original, material)
             }
             node.material = clones.get(original)!
@@ -47,11 +50,13 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
     useEffect(() => () => ownedMaterials.forEach(material => material.dispose()), [ownedMaterials])
     useEffect(() => { invalidate() }, [object, invalidate])
     const { w, d } = getFurnitureFootprintFor(f)
+    // Place countertop accessories above the anchor, without shrinking the cabinet.
     const height = resolvedFurnitureHeight(f, size.y)
+    const verticalScale = height / referenceFitHeight(f.type, size.y)
     return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
         userData={{ workspaceFurnitureAxes: true, __id: f.id, __meshType: f.type }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
-        <primitive object={object} scale={[w / size.x, height / size.y, d / size.z]} dispose={null} />
+        <primitive object={object} scale={[(f.type === 'sofa_l' && f.orientation === 'left' ? -w : w) / size.x, verticalScale, d / size.z]} dispose={null} />
         {interactive && (selected || overlapping) && <mesh position={[0, height / 2, 0]} userData={{ workspaceIgnorePicking: true }}>
             <boxGeometry args={[w + .025, height + .025, d + .025]} />
             <meshBasicMaterial wireframe color={overlapping ? '#f87171' : '#3b82f6'} />

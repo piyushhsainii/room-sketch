@@ -135,7 +135,12 @@ export function FloatingMenu({
                             {onTogglePhotorealistic && process.env.NEXT_PUBLIC_PHOTOREALISTIC !== '0' && <>
                                 <button type="button" aria-pressed={!!photorealistic} disabled={!photorealistic&&photorealisticUnavailable}
                                     aria-describedby={`${displayId}-photorealistic-hint`}
-                                    onClick={()=>{if(!photorealistic)announceToggle(onTogglePhotorealistic, "Photorealistic display selected.")}}
+                                    onClick={() => {
+                                        if (photorealistic) return;
+                                        announceToggle(onTogglePhotorealistic, "Photorealistic display selected.");
+                                        setDisplayOpen(false);
+                                        displayRef.current?.querySelector("button")?.focus();
+                                    }}
                                     className={cn(menuRow,"flex w-full items-center gap-2 text-left disabled:cursor-not-allowed disabled:opacity-40",photorealistic?menuSelected:"text-neutral-700 hover:bg-neutral-50")}>
                                     <Sparkles size={16} aria-hidden="true"/><span className="flex-1">Photorealistic</span>{photorealistic&&<Check size={16} aria-hidden="true"/>}
                                 </button>

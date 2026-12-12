@@ -1,3 +1,4 @@
+import { furnitureVariants } from '../lib/furniture-variants'
 // furniture-model-registry.ts
 import { CUSTOM_ASSET_ENTRIES } from "../lib/custom-furniture";
 import { SEATING_MODEL_YAW } from '../lib/furniture-transform';
@@ -6,7 +7,7 @@ import type {
   FurnitureType,
   PlacedFurniture,
 } from "../lib/furniture-constants";
-import { FurnitureCatalogEntry } from "../lib/constants";
+import type { FurnitureCatalogEntry } from "../lib/constants";
 
 export interface FurnitureModelDef {
   url: string;
@@ -23,8 +24,14 @@ export interface FurnitureModelDef {
 }
 
 export function getPreviewUrl(type: string): string | undefined {
-  return FURNITURE_MODELS[type]?.previewUrl;
+  return FURNITURE_CATALOG.find(entry => entry.type === type)?.previewUrl ?? legacyPreviews.get(type);
 }
+
+const legacyPreviews = new Map(Object.entries({
+  bed: 'bed_double', wardrobe: 'cabinet_tall', shoe_rack: 'shoe_rack', chimney: 'chimney',
+  painting: 'painting', led_strip: 'led_strip', wall_panel_pvc: 'wall_panel_pvc',
+  kitchen_countertop_slab: 'kitchen_countertop_slab', kitchen_backsplash_panel: 'kitchen_backsplash_panel',
+}).map(([type, image]) => [type, '/previews/studio/Furniture-' + image + '.webp']));
 
 const P = (name: string) => `/previews/${name}.png`;
 const M = (name: string) => `/models/${name}.glb`;
@@ -330,7 +337,13 @@ export const FURNITURE_MODELS: Partial<Record<string, FurnitureModelDef>> = {
   },
 };
 
+for (const { type, base, size } of furnitureVariants) {
+  const [defaultTargetWidth, defaultTargetHeight, defaultTargetDepth] = size;
+  FURNITURE_MODELS[type] = { ...FURNITURE_MODELS[base]!, defaultTargetWidth, defaultTargetHeight, defaultTargetDepth };
+}
+
 export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
+    ...furnitureVariants,
   // Seating
   { type: "sofa", label: "Sofa", icon: "Sofa", category: "seating" },
   {
@@ -497,4 +510,10 @@ export function resolveFootprintScale(
   const sz = d / def.nativeSize[2];
   const sy = f.heightScale ?? f.scale;
   return [sx, sy, sz];
+}
+
+for (const entry of FURNITURE_CATALOG) {
+  entry.previewUrl = `/previews/studio/Furniture-${entry.type}.webp`;
+  const model = FURNITURE_MODELS[entry.type];
+  if (model) model.previewUrl = entry.previewUrl;
 }

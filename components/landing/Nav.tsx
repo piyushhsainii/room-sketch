@@ -9,6 +9,7 @@ import { isWaitlistMode } from "@/lib/flags";
 
 const menus = {
   Product: [
+    { title: "Asset library", description: "Materials, furniture, and the finer details", href: "/assets" },
     { title: "How it works", description: "From your first sketch to a finished space", href: "/#how-it-works" },
     { title: "Agents", description: "Build and edit with AI over MCP", href: "/#mcp" },
     { title: "Editor", description: "Your floor plan, brought to life in 3D", href: "/projects/new" },

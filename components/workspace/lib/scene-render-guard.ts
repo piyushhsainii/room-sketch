@@ -1,10 +1,10 @@
-import type {Object3D,Scene,WebGLRenderer} from 'three';
+import type {Camera,Object3D,Scene,WebGLRenderer} from 'three';
 import type {SceneWorkQueue} from './scene-work-queue';
 import {sceneLightTopology} from './scene-light-topology';
 import {sceneShaderBatches} from './scene-shader-batches';
 /** Guard the main draw after all roots commit. Auxiliary depth/reflection passes
  * must not replace its readiness or endlessly restart preparation. */
-export function installSceneRenderGuard(gl:WebGLRenderer,scene:Scene,resources:{queue:SceneWorkQueue;groups:Set<Object3D>;warm:(group:Object3D)=>Promise<void>}){
+export function installSceneRenderGuard(gl:WebGLRenderer,scene:Scene,resources:{queue:SceneWorkQueue;groups:Set<Object3D>;warm:(group:Object3D)=>Promise<void>;beforeDraw?:(world:Object3D,camera:Camera)=>void}){
  const original=gl.render,topologyKey={};let prepared:string|null=null,pending=false,disposed=false;let stop:(()=>void)|undefined;
  gl.render=(world,view)=>{
   if(world===scene&&!scene.overrideMaterial&&!gl.getRenderTarget?.()&&!gl.getContext().isContextLost()){
@@ -24,6 +24,7 @@ export function installSceneRenderGuard(gl:WebGLRenderer,scene:Scene,resources:{
     return;
    }
   }
+  if(world===scene&&!scene.overrideMaterial&&!gl.getRenderTarget?.())resources.beforeDraw?.(world,view);
   original.call(gl,world,view);
  };
  return ()=>{disposed=true;stop?.();gl.render=original};

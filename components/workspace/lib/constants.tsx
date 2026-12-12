@@ -1,3 +1,4 @@
+import { FURNITURE_CATALOG as modelCatalog } from '../mesh/furniture-model-registry'
 import type { SceneConfig } from "../lib/scene-config"
 import { PlacedLight } from "../lights-constant"
 import { MaterialCategory } from "../texture/materials-registry"
@@ -1125,7 +1126,7 @@ export interface FurnitureCatalogEntry {
     previewUrl?: string // only new addition
 }
 
-export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
+const legacyCatalog: FurnitureCatalogEntry[] = [
     ...CUSTOM_ASSET_ENTRIES,
     { type: 'sofa', label: 'Sofa', icon: 'Sofa', category: 'seating' },
     { type: 'single_sofa', label: 'Armchair', icon: 'Armchair', category: 'seating' },
@@ -1228,6 +1229,11 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
         category: 'kitchen',
     },
 
+]
+
+export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
+    ...legacyCatalog,
+    ...modelCatalog.filter(entry => !legacyCatalog.some(existing => existing.type === entry.type)),
 ]
 
 export interface FurnitureMaterial {

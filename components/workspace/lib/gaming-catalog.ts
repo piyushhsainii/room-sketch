@@ -50,10 +50,12 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
     const panel = (x: number, y: number, w: number, h: number) => {
         add([x, y, -.26], [w, h, .19], black)
         add([x, y, -.155], [w * .94, h * .91, .035], screen, { glow: .42 })
+        add([x+w*.401,y-h*.466,-.14],[w*.031,h*.013,.029],cool,{glow:1})
         add([x, y - h * .38, -.13], [w * .9, h * .035, .024], accent, { glow: 1.2 })
     }
     const dial = (position: Dimensions, dimensions: Dimensions, color: string, glow = 0) =>
-        add(position, dimensions, color, { shape: 'cylinder', pitch: Math.PI / 2, glow })
+        add(position, [dimensions[0], Math.min(.06,dimensions[1])*size[2]/size[1], dimensions[2]*size[1]/size[2]],
+            color, { shape: 'cylinder', pitch: Math.PI / 2, glow })
 
     switch (id) {
         case 'gaming_pc':
@@ -92,6 +94,12 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
             break
         }
         case 'gaming_chair':
+            add([0,.874,-.194],[.5,.117,.143],dark,{pitch:-.12})
+            add([0,.563,-.143],[.61,.106,.169],black)
+            for (let i=0;i<10;i++) {
+                const a=i*Math.PI/5
+                dial([.421*Math.sin(a),.032,.421*Math.cos(a)],[.065,.061,.041],black)
+            }
             add([0,.43,0],[.8,.12,.81],dark)
             add([0,.73,-.31],[.84,.49,.17],trim,{ pitch: -.12 })
             for (const x of [-.4,.4]) {
@@ -103,6 +111,7 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
             for (let i = 0; i < 5; i++) add([0,.042,0],[.089,.07,.89],trim,{ yaw: i * Math.PI / 5 })
             break
         case 'gaming_console':
+            for (const x of [-.108,.108]) add([x,.27,.341],[.062,.11,.079],black,{ shape:'cylinder' })
             add([0,.38,-.16],[.96,.76,.64],dark)
             add([0,.72,-.16],[.97,.14,.66],'#B2B9CE')
             add([0,.53,.164],[.84,.045,.035],cool,{ glow: 1.2 })
@@ -111,7 +120,11 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
             break
         case 'gaming_media_wall':
             add([0,.14,0],[1,.28,1],dark)
-            add([0,.71,-.41],[.98,.57,.13],trim)
+            add([0,.637,-.41],[.98,.726,.13],trim)
+            for (const x of [-.326,0,.326]) {
+                add([x,.14,.49],[.319,.237,.047],trim)
+                add([x,.198,.523],[.15,.01,.028],black)
+            }
             panel(0,.72,.9,.54)
             break
         case 'gaming_soundbar':
@@ -119,22 +132,33 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
             for (const x of id === 'gaming_soundbar' ? [0] : [-.36,.36]) {
                 add([x,.5,0],[id === 'gaming_soundbar' ? 1 : .28,1,1],dark)
                 for (const dx of id === 'gaming_soundbar' ? [-.22,.22] : [0])
-                    dial([x+dx,.52,.505],[id === 'gaming_soundbar' ? .08 : .17,.03,.61],trim)
+                {
+                    const width=id === 'gaming_soundbar' ? .067 : .17
+                    dial([x+dx,.52,.505],[width,.03,.61],trim)
+                    dial([x+dx,.52,.523],[width*.67,.023,.41],black)
+                    dial([x+dx,.52,.54],[width*.3,.019,.18],trim)
+                }
             }
             break
         case 'gaming_headphones':
             add([0,.05,0],[.9,.1,.86],dark,{ shape: 'cylinder' })
             add([0,.45,0],[.14,.82,.15],trim)
-            for (let i = -3; i <= 3; i++) add([i*.126,.91 - i*i*.024,0],[.16,.064,.21],dark,{ pitch: 0 })
-            for (const x of [-.39,.39]) dial([x,.64,0],[.2,.38,.32],accent)
+            for (let i=-9;i<=9;i++) {
+                const angle=i*Math.PI/18
+                add([.39*Math.sin(angle),.64+.31*Math.cos(angle),0],[.096,.068,.21],dark)
+            }
+            for (const sign of [-1,1]) {
+                add([sign*.39,.612,0],[.214,.349,.541],accent)
+                add([sign*.27,.612,0],[.112,.324,.508],dark)
+            }
             break
         case 'gaming_bean_bag':
-            for (const [y,w,d] of [[.17,.83,.83],[.34,.97,.97],[.56,.86,.86],[.74,.63,.63],[.89,.44,.42]])
-                add([0,y,-(y-.4)*.12],[w,.25,d],'#514866',{ shape:'cylinder', sides:32, metalness:0 })
+            add([0,.32,.02],[1,.64,.95],'#514866',{shape:'cylinder',metalness:0})
+            add([0,.57,-.246],[.84,.86,.51],'#625776',{shape:'cylinder',metalness:0,pitch:-.18})
             break
         case 'gaming_acoustic_panels':
             for (const [x,y] of [[-.3,.35],[0,.35],[.3,.35],[-.15,.67],[.15,.67]])
-                add([x,y,0],[.325,.8,.37],y > .4 ? trim : dark,{ shape:'cylinder', pitch:Math.PI/2, sides:6, metalness:0 })
+                add([x,y,0],[.302,.7*size[2]/size[1],.37*size[1]/size[2]],y > .4 ? trim : dark,{ shape:'cylinder', pitch:Math.PI/2, sides:6, metalness:0 })
             break
         case 'gaming_neon_sign':
             add([0,.5,-.1],[.96,.86,.14],black)
@@ -149,13 +173,19 @@ export function gamingParts(id: GamingAssetId, size: Dimensions, accent = '#9876
             break
         case 'gaming_blind':
             add([0,.93,0],[1,.14,.94],trim)
+            add([0,.029,.035],[.98,.034,.29],trim)
             add([0,.46,.035],[.97,.9,.12],'#B1ABB1',{ metalness:0 })
             break
         case 'gaming_rug_round':
         case 'gaming_rug_rect':
-            add([0,.5,0],[1,1,1],'#644334',{ shape:id === 'gaming_rug_round' ? 'cylinder' : 'box', sides:48, metalness:0 })
+            add([0,.5,0],[1,1,1],'#726880',{ shape:id === 'gaming_rug_round' ? 'cylinder' : 'box', sides:48, metalness:0 })
             break
-        default:
+        case 'gaming_display_ledge':
+            add([0,.15,0],[1,.3,1],dark)
+            add([0,.6,-.45],[1,.8,.1],trim)
+            add([0,.4,.45],[1,.21,.07],accent)
+            break
+        case 'gaming_cable_tray':
             add([0,.28,0],[1,.56,1],dark)
             for (const z of [-.46,.46]) add([0,.71,z],[1,.58,.075],trim)
     }

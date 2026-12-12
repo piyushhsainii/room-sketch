@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, Quaternion } from 'three'
+import { SphereGeometry, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, Quaternion } from 'three'
 import { GAMING_ASSETS, gamingParts, isGamingAsset } from './gaming-catalog'
 
 export const CUSTOM_ASSETS = {
@@ -49,11 +49,14 @@ export function isCustomAsset(id: string): id is CustomAssetId {
 }
 
 export type GlbPart = { shape: ModelPart['shape']; position: Dimensions; size: Dimensions; color: string; metalness: number; alpha: number;
-    yaw?: number; pitch?: number; glow?: number; sides?: number; roughness?: number; vertices?: number[] }
+    padded?: boolean; yaw?: number; pitch?: number; glow?: number; sides?: number; roughness?: number; vertices?: number[] }
 
 export function resolveFurnitureParts(id: CustomAssetId, size: Dimensions, palette = DEFAULT_FURNITURE_PALETTE,
     modelParts = DEFAULT_MODEL_PARTS): GlbPart[] {
-    if (isGamingAsset(id)) return gamingParts(id, size, palette.upholstery === DEFAULT_FURNITURE_PALETTE.upholstery ? undefined : palette.upholstery)
+    if (isGamingAsset(id)) {
+        const gaming = gamingParts(id, size, palette.upholstery === DEFAULT_FURNITURE_PALETTE.upholstery ? undefined : palette.upholstery)
+        return id === 'gaming_bean_bag' ? gaming.map(part => ({ ...part, padded: true })) : gaming
+    }
     if (id === 'custom_model') {
         const bounds = modelBounds(modelParts)
         const scale = size.map((value, axis) => value / bounds.size[axis])
@@ -67,24 +70,34 @@ export function resolveFurnitureParts(id: CustomAssetId, size: Dimensions, palet
     const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, metalness = 0, alpha = 1) => {
         parts.push({ shape: 'box', position: [x * size[0], y * size[1], z * size[2]], size: [w * size[0], h * size[1], d * size[2]], color, metalness, alpha })
     }
+    const round = (...args: Parameters<typeof box>) => {
+        box(...args)
+        parts[parts.length - 1].shape = 'cylinder'
+    }
     const { wood, upholstery, metal } = palette
     if (id === 'work_surface') {
         box(0, .96, 0, 1, .08, 1, wood)
+        for (const z of [-.42,.42]) box(0,.873,z,.88,.095,.046,wood)
+        for (const x of [-.44,.44]) box(x,.163,0,.042,.062,.856,metal,.52)
         for (const x of [-.44, .44]) for (const z of [-.42, .42]) box(x, .46, z, .06, .92, .08, metal, .5)
     } else if (id === 'open_shelving') {
         for (const x of [-.48, .48]) box(x, .5, 0, .04, 1, 1, metal, .35)
+        for (const y of [.1625,.6125]) box(.131,y,0,.024,.175,.98,wood)
         for (const y of [.05, .275, .5, .725, .975]) box(0, y, 0, .92, .05, 1, wood)
     } else if (id === 'room_divider') {
-        box(0, .53, 0, 1, .94, .28, upholstery)
+        for (const y of [.09,.97]) box(0,y,0,1,.06,.38,wood)
+        for (let i=-9;i<=9;i++) box(i*.053,.53,0,.036,.82,.28,i%3 ? wood : upholstery)
         for (const x of [-.42, .42]) box(x, .04, 0, .10, .08, 1, metal, .4)
     } else if (id === 'cafe_counter') {
         box(0, .08, 0, .94, .16, .86, wood)
         box(0, .53, 0, .97, .82, .94, upholstery)
         box(0, .96, 0, 1, .08, 1, '#F4E6CE')
+        box(0,.906,.483,.965,.025,.028,metal,.68)
         for (let index = 0; index < 26; index++) box((index - 12.5) * .036, .53, .473, .018, .8, .022, wood)
     } else if (id === 'cafe_banquette') {
         box(0, .19, 0, .94, .38, .86, wood)
-        box(0, .43, .02, 1, .13, .96, upholstery)
+        box(0,.365,.44,.936,.021,.026,metal,.62)
+        for (let i=-1;i<=1;i++) box(i*.333,.43,.02,.329,.13,.96,upholstery)
         box(0, .73, -.41, 1, .54, .18, upholstery)
         for (let index = 0; index < 6; index++) box((index - 2.5) * .162, .75, -.305, .151, .45, .09, upholstery)
     } else if (id === 'cafe_espresso') {
@@ -92,6 +105,9 @@ export function resolveFurnitureParts(id: CustomAssetId, size: Dimensions, palet
         box(0, .56, -.17, 1, .88, .63, upholstery)
         box(0, .86, .255, 1, .22, .33, metal, .75)
         for (const x of [-.27, 0, .27]) {
+            round(x,.286,.289,.129,.182,.181,'#f8f2e9')
+            round(x,.38,.289,.109,.01,.15,'#572e1d')
+            round(x,.196,.289,.181,.021,.254,'#eee6d8')
             box(x, .70, .23, .11, .12, .14, metal, .75)
             box(x, .64, .33, .07, .045, .26, wood)
             box(x, .86, .429, .055, .065, .024, '#211F1C')
@@ -104,6 +120,12 @@ export function resolveFurnitureParts(id: CustomAssetId, size: Dimensions, palet
         }
         box(0, .97, 0, 1, .035, .98, '#BBDEE8', .05, .28)
         box(0, .59, .482, .96, .78, .018, '#BBDEE8', .05, .28)
+        for (const y of [.204,.566]) for (const x of [-.33,0,.33]) {
+            round(x,y+.014,0,.257,.028,.51,'#f7ede1')
+            round(x,y+.087,0,.184,.119,.365,x===0?'#673625':'#BE793D')
+            round(x,y+.16,0,.191,.031,.38,x===0?'#D6A882':'#FAEAD5')
+            round(x,y+.194,0,.04,.042,.08,'#A03C36')
+        }
         box(0, .55, 0, .97, .027, .82, '#ECE4D5')
     }
     return parts
@@ -115,13 +137,13 @@ export function buildFurnitureGlb(id: CustomAssetId, size: Dimensions, palette?:
 }
 
 export function packRoomSketchGlb(parts: GlbPart[]): ArrayBuffer {
-    const shapeKey = (part: GlbPart) => part.vertices ? `mesh-${parts.indexOf(part)}` : part.shape === 'box' ? 'box' : String(part.sides ?? 24)
+    const shapeKey = (part: GlbPart) => part.padded ? 'padded' : part.vertices ? `mesh-${parts.indexOf(part)}` : part.shape === 'box' ? 'box' : String(part.sides ?? 24)
     const shapes = [...new Set(parts.map(shapeKey))]
     const data: Uint8Array[] = []
     const bufferViews: { buffer: number; byteOffset: number; byteLength: number; target: number }[] = []
     let byteLength = 0
     const accessors = shapes.flatMap(shape => {
-        const geometry = shape.startsWith('mesh-') ? new BufferGeometry() : shape === 'box' ? new BoxGeometry(1, 1, 1) : new CylinderGeometry(.5, .5, 1, Number(shape))
+        const geometry = shape === 'padded' ? new SphereGeometry(.5,24,16) : shape.startsWith('mesh-') ? new BufferGeometry() : shape === 'box' ? new BoxGeometry(1, 1, 1) : new CylinderGeometry(.5, .5, 1, Number(shape))
         if (shape.startsWith('mesh-')) {
             const vertices = parts[Number(shape.slice(5))].vertices!
             geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))

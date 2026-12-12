@@ -502,7 +502,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             <group ref={group => { geometryRef.current = group; if (exportRootRef) exportRootRef.current = group }}>
             {roofBatches}
                 {floorsToRender.map(floor => (
-                    <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]}>
+                    <group key={floor.id} ref={floor.id === activeFloorId ? activeFloorRef : undefined} position={[0, floorY(floor), 0]} userData={{ fixtureFloorElevation: floorY(floor) }}>
                         <FloorGeometry
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}

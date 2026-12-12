@@ -1,12 +1,11 @@
 'use client';
 
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'motion/react';
-import { ArrowUpRight, Archive, Check, CircleAlert, EyeOff, FileClock, Globe, LayoutTemplate, MoreHorizontal, Info, Pencil, Share2, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { Archive, Check, Lock, LockOpen, LayoutTemplate, MoreHorizontal, Info, Pencil, Share2, Star, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ShareDialog } from '../ui/ExportShareable';
 import { isWorkspaceDraft, projectPreviewUrl } from '@/lib/workspace/project-preview';
-import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu';
 import { ProjectActionTile } from './ProjectActionTile';
 import { projectMetrics, relativeEdited, type GalleryProject } from './project-card.data';
 import { useGalleryFeedback } from './GalleryProvider';
@@ -36,7 +35,6 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   const publishQueue = useRef(Promise.resolve());
   const publishVersion = useRef(0);
   const confirmedPublication = useRef(!!project.published);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [toolbarIndex, setToolbarIndex] = useState(0);
   const toolbar = useRef<HTMLDivElement>(null);
@@ -62,8 +60,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   const thumbnail = draft ? null : projectPreviewUrl(project, { public: readOnly });
   const metrics = useMemo(() => projectMetrics(project), [project]);
   const failed = project.status === 'failed' || project.status === 'error';
-  const status = failed ? 'Error' : published ? 'Live' : draft ? 'Draft' : 'Uploaded';
-  const StatusIcon = failed ? CircleAlert : published ? Globe : FileClock;
+  const status = failed ? 'Error' : published ? 'Published' : draft ? 'Draft' : 'Uploaded';
 
   const [previousPublication, setPreviousPublication] = useState(project.published);
   const [previousStars, setPreviousStars] = useState({ starred: project.starred, count: project.star_count });
@@ -125,9 +122,8 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   function saveName() { if (name.trim()) onRename?.(name.trim()); setEditing(false); more.current?.focus(); }
   const starLabel = `${starred ? 'Unfavorite' : 'Favorite'} ${project.name || 'project'}${count > 0 ? ` (${count} stars)` : ''}`;
   const floorCount = project.floor_count ?? project.floorplan_editor_state?.projectFloorPlan?.floors.length ?? (project.floorplan_editor_state?.floorPlanState ? 1 : undefined);
-  const details = `${metrics} · ${floorCount == null ? 'Floors not measured' : `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`} · ${edited || 'Edit date unavailable'}`;
+  const details = `${status} · ${metrics} · ${floorCount == null ? 'Floors not measured' : `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`} · ${edited || 'Edit date unavailable'}`;
   const tileProps = (index: number) => ({ index, tabIndex: toolbarIndex === index ? 0 : -1, onFocus: () => setToolbarIndex(index) });
-  const inactiveSparkles = <span className={styles.aiGlyph}><Sparkles aria-hidden="true" /><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 3 18 18" /></svg></span>;
 
   async function shareProject() {
     if (!readOnly) { setShareOpen(true); return; }
@@ -137,9 +133,8 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
     } catch { notify({ message: 'Could not copy the link. Try again.', error: true }); }
   }
 
-  return <motion.article className={styles.card} data-ai-open={assistantOpen} data-project-card={project.id}
+  return <motion.article className={styles.card} data-project-card={project.id}
     onHoverStart={() => setHovered(true)} onHoverEnd={() => setHovered(false)} whileHover={reduced ? undefined : { y: timing.lift }} transition={timing.spring}>
-    <span className={styles.ambient} aria-hidden="true"><span className={styles.grain} /></span>
     <div className={styles.media}>
       {(!thumbnail || imageFailed) && <div className={styles.placeholder} aria-label={imageFailed ? 'Preview unavailable' : 'No layout saved yet'}><LayoutTemplate aria-hidden="true" /></div>}
       {thumbnail && !loaded && !imageFailed && <div className={`${styles.placeholder} ${styles.skeleton}`} aria-hidden="true" />}
@@ -147,9 +142,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
         layoutId={reduced ? undefined : `project-thumbnail-${project.id}`} src={thumbnail} alt="" loading="lazy"
         initial={{ opacity: 0 }} animate={{ opacity: loaded ? 1 : 0, scale: hovered && !reduced ? timing.zoom : 1 }}
         transition={{ duration: timing.standard, ease: timing.entrance }} onLoad={() => setLoaded(true)} onError={() => setImageFailed(true)} />}
-      <AnimatePresence mode="wait" initial={false}><motion.span key={status} className={styles.overlayChip}
-        data-tone={failed ? 'danger' : published ? 'success' : 'neutral'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        transition={{ duration: timing.micro }}><StatusIcon aria-hidden="true" />{status}</motion.span></AnimatePresence>
+
     </div>
 
     <div className={styles.titleRow}>
@@ -162,15 +155,20 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
         <button type="button" className={styles.button} title="Save name" aria-label="Save name" onClick={saveName}><Check aria-hidden="true" /></button>
         <button type="button" className={styles.button} title="Cancel rename" aria-label="Cancel rename" onClick={() => { setEditing(false); more.current?.focus(); }}><X aria-hidden="true" /></button>
       </div> : <h3 className={styles.title} title={`${project.name || 'Untitled'} — ${details}`}>{project.name || 'Untitled'}</h3>}
-      <Link href={href ?? `/projects/${project.id}`} prefetch={false} className={`${styles.button} ${styles.open}`} data-variant="primary"
-        aria-label="Open project" title={`${project.name || 'Untitled'} — ${details}`} onClick={event => {
+    </div>
+    {!editing && <Link href={href ?? `/projects/${project.id}`} prefetch={false} className={styles.open}
+        aria-label={`Open ${project.name || 'Untitled'}`} title={`${project.name || 'Untitled'} — ${details}`} onClick={event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
           if (thumbnail && loaded && !imageFailed) preview(project.id, thumbnail);
           if (onOpen) { event.preventDefault(); onOpen(); }
-        }}><ArrowUpRight aria-hidden="true" /></Link>
+        }} />}
+
+    <div className={styles.more} data-open={menuOpen}>
+      <ProjectActionTile ref={more} label="More actions" popup="menu" expanded={menuOpen} controls={menuOpen ? menuId : undefined}
+        onClick={() => setMenuOpen(value => !value)}><MoreHorizontal aria-hidden="true" /></ProjectActionTile>
     </div>
 
-    <div ref={toolbar} role="toolbar" aria-label={`Actions for ${project.name || 'project'}`} className={styles.toolbar} onKeyDown={event => {
+    {!editing && <div ref={toolbar} role="toolbar" aria-label={`Actions for ${project.name || 'project'}`} className={styles.toolbar} onKeyDown={event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
@@ -180,23 +178,15 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (current + step + buttons.length) % buttons.length;
       setToolbarIndex(next); buttons[next]?.focus();
     }}>
-      <ProjectActionTile {...tileProps(0)} label={starLabel} active={starred} unavailable={starBusy} count={count} onClick={() => void toggleStar()}>
+      <ProjectActionTile {...tileProps(0)} label={starLabel} active={starred} unavailable={starBusy} onClick={() => void toggleStar()}>
         <motion.span animate={starAnimation} initial={{ scale: 1 }} className={styles.starIcon}><Star aria-hidden="true" /><Star aria-hidden="true" className={styles.starFill} fill="currentColor" style={{ opacity: starred ? 1 : 0 }} /></motion.span>
       </ProjectActionTile>
-      {readOnly ? <ProjectActionTile {...tileProps(1)} label="AI assistant (owner only)" active={false} unavailable onClick={() => {}}>{inactiveSparkles}</ProjectActionTile> :
-        <ArchitectAgentMenu projectId={project.id} onOpenChange={setAssistantOpen} renderTrigger={({ buttonRef, onClick, expanded, controls }) =>
-          <ProjectActionTile {...tileProps(1)} ref={buttonRef} label={expanded ? 'Close AI assistant' : 'Open AI assistant'} active={expanded}
-            expanded={expanded} controls={controls} popup="dialog" onClick={onClick}>
-            <AnimatePresence mode="wait" initial={false}><motion.span key={String(expanded)} className={styles.aiGlyph} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: timing.tooltip }}>
-              {expanded ? <Sparkles aria-hidden="true" /> : inactiveSparkles}
-            </motion.span></AnimatePresence>
-            {expanded && <motion.span className={styles.sparklePulse} aria-hidden="true" initial={{ opacity: 1, scale: timing.exitScale }} animate={{ opacity: 0, scale: timing.starScale }} transition={{ duration: reduced ? 0 : timing.sparkle }} />}
-          </ProjectActionTile>} />}
-      <ProjectActionTile {...tileProps(2)} ref={shareTrigger} label={readOnly ? 'Share project' : 'Share or export'} onClick={() => void shareProject()}><Share2 aria-hidden="true" /></ProjectActionTile>
-      <ProjectActionTile {...tileProps(3)} label={readOnly ? 'Unpublish (owner only)' : publishBusy ? 'Updating publication' : published ? 'Unpublish' : 'Publish'}
-        destructive={published} unavailable={readOnly || publishBusy} onClick={() => changePublication(!published)}>{published || readOnly ? <EyeOff aria-hidden="true" /> : <Globe aria-hidden="true" />}</ProjectActionTile>
-      <ProjectActionTile {...tileProps(4)} ref={more} label="More actions" popup="menu" expanded={menuOpen} controls={menuOpen ? menuId : undefined} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal aria-hidden="true" /></ProjectActionTile>
-    </div>
+      <ProjectActionTile {...tileProps(1)} ref={shareTrigger} label={readOnly ? 'Share project' : 'Share or export'} onClick={() => void shareProject()}><Share2 aria-hidden="true" /></ProjectActionTile>
+      <ProjectActionTile {...tileProps(2)} label={readOnly ? 'Public · Only the owner can change visibility' : publishBusy ? 'Updating visibility' : published ? 'Public · Make private' : 'Private · Publish to Community'}
+        unavailable={readOnly || publishBusy} onClick={() => changePublication(!published)}>
+        {published || readOnly ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />}
+      </ProjectActionTile>
+    </div>}
 
     <AnimatePresence>{menuOpen && <motion.div ref={menu} id={menuId} role="menu" aria-label="Project actions" className={styles.menu}
       initial={{ opacity: 0, scale: reduced ? 1 : timing.exitScale }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: reduced ? 1 : timing.exitScale }}
@@ -228,8 +218,5 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
 }
 
 export function ProjectCardSkeleton() {
-  return <article className={styles.card} aria-hidden="true"><div className={`${styles.media} ${styles.skeleton}`} />
-    <div className={styles.titleRow}><div className={`${styles.skeleton} ${styles.skeletonTitle}`} /><div className={`${styles.skeleton} ${styles.skeletonOpen}`} /></div>
-    <div className={styles.toolbar}>{Array.from({ length: 5 }, (_, index) => <span key={index} className={`${styles.tile} ${styles.skeleton}`} />)}</div>
-  </article>;
+  return <article className={styles.card} aria-hidden="true"><div className={styles.skeleton} /></article>;
 }

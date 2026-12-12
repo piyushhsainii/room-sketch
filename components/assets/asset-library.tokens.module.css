@@ -1,0 +1,20 @@
+.tokens {
+  --asset-paper: #fff;
+  --asset-well: #f4f4f1;
+  --asset-ink: #191919;
+  --asset-muted: #686864;
+  --asset-line: rgba(25, 25, 25, .16);
+  --asset-line-strong: #30302e;
+  --asset-space-1: 4px;
+  --asset-space-2: 8px;
+  --asset-space-3: 12px;
+  --asset-space-4: 16px;
+  --asset-space-6: 24px;
+  --asset-space-8: 32px;
+  --asset-space-12: 48px;
+  --asset-space-16: 64px;
+  --asset-target: 44px;
+  --asset-radius: 2px;
+  --asset-max-width: 1520px;
+  --asset-motion: 140ms ease-out;
+}

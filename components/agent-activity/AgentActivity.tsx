@@ -1,14 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu';
 import { RunTimelinePanel } from '@/components/live-agent/RunTimelinePanel';
 import { sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import {useEffect,useState} from 'react';
 import {useAgentActivity} from '@/lib/live-agent/client';
 import {liveAgentClientEnabled,phaseLabel,type AgentRun,type RunEvent} from '@/lib/live-agent/types';
-export function AgentActivity(){
- return <div className="mx-4 mt-5 flex items-center gap-3 sm:mx-9"><ArchitectAgentMenu/><span className="text-xs text-neutral-500">Build steps, decisions & checks</span></div>;
-}
 export function AgentProjectBadge({projectId}:{projectId:string}){
  const {runs}=useAgentActivity();
  const run=runs.find(item=>item.project_id===projectId);

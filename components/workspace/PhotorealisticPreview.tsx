@@ -8,7 +8,8 @@ import { createTraceDisplay } from './lib/trace-display'
 import type { Scene3DHandle } from './3DScene'
 
 type Source = ReturnType<Scene3DHandle['pathTracingSource']>
-const samples = 48
+const previewSamples = 48
+const samples = 192
 const settleDelay = 240
 
 function matrixChanged(previous: THREE.Matrix4, next: THREE.Matrix4) {
@@ -35,7 +36,7 @@ function makeEnvironment() {
     environment.update()
     return environment
 }
-const maxEdge = 900
+const maxEdge = 1080
 
 function makeScene({ world, model, stage }: Source, environment: THREE.Texture) {
     const scene = new THREE.Scene()
@@ -112,7 +113,12 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
         let height = 0
         let settled = false
         let lastMotion = 0
-        let moving = false
+        let navigating = false
+        const activePointers = new Set<number>()
+        const viewport = host.current?.parentElement
+        const observedWorld = new THREE.Matrix4()
+        const observedProjection = new THREE.Matrix4()
+        let observedCamera = false
         let displayedSamples = 0
         let reportedSamples = -1
         let lastStatus = ''
@@ -125,10 +131,50 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
             setStatus(message)
         }
 
+        function giveCameraPriority() {
+            lastMotion = performance.now()
+            if (navigating) return
+            navigating = true
+            if (renderer) renderer.domElement.style.visibility = 'hidden'
+            setProgress(null)
+            report('Tracing resumes when you stop')
+        }
+
+        function onPointerDown(event: PointerEvent) {
+            if (!(event.target instanceof HTMLCanvasElement) || event.button > 2) return
+            activePointers.add(event.pointerId)
+            giveCameraPriority()
+        }
+
+        function onPointerEnd(event: PointerEvent) {
+            if (activePointers.delete(event.pointerId)) giveCameraPriority()
+        }
+
+        function onWheel(event: WheelEvent) {
+            if (event.target instanceof HTMLCanvasElement) giveCameraPriority()
+        }
+
+        function onBlur() {
+            if (activePointers.size === 0) return
+            activePointers.clear()
+            giveCameraPriority()
+        }
+
+        viewport?.addEventListener('pointerdown', onPointerDown, true)
+        viewport?.addEventListener('wheel', onWheel, { capture: true, passive: true })
+        window.addEventListener('pointerup', onPointerEnd, true)
+        window.addEventListener('pointercancel', onPointerEnd, true)
+        window.addEventListener('blur', onBlur)
+
         function release() {
             if (released) return
             released = true
             cancelAnimationFrame(frame)
+            viewport?.removeEventListener('pointerdown', onPointerDown, true)
+            viewport?.removeEventListener('wheel', onWheel, true)
+            window.removeEventListener('pointerup', onPointerEnd, true)
+            window.removeEventListener('pointercancel', onPointerEnd, true)
+            window.removeEventListener('blur', onBlur)
             if (fence) gl?.deleteSync(fence)
             renderer?.domElement.removeEventListener('webglcontextlost', onLost)
             renderer?.domElement.remove()
@@ -158,6 +204,20 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
             frame = requestAnimationFrame(tick)
             if (document.hidden) return
             try {
+                const source = sceneRef.current?.pathTracingSource()
+                if (!source) return
+                source.camera.updateWorldMatrix(true, false)
+                if (!observedCamera || matrixChanged(observedWorld, source.camera.matrixWorld) ||
+                    matrixChanged(observedProjection, source.camera.projectionMatrix)) {
+                    observedWorld.copy(source.camera.matrixWorld)
+                    observedProjection.copy(source.camera.projectionMatrix)
+                    if (observedCamera) giveCameraPriority()
+                    observedCamera = true
+                }
+                // Keep the responsive raster view in control. Even reprojection
+                // would submit depth and fullscreen passes on the same GPU.
+                if (activePointers.size || performance.now() - lastMotion < settleDelay && navigating) return
+
                 if (fence) {
                     const result = gl.clientWaitSync(fence, 0, 0)
                     if (result === gl.TIMEOUT_EXPIRED) return
@@ -166,9 +226,6 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                     fence = null
                 }
 
-                const source = sceneRef.current?.pathTracingSource()
-                if (!source) return
-                source.camera.updateWorldMatrix(true, false)
                 const aspect = source.camera.aspect
                 const nextWidth = Math.max(1, Math.round(maxEdge * Math.min(1, aspect)))
                 const nextHeight = Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect)))
@@ -178,7 +235,6 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 if (changed) {
                     worldMatrix.copy(source.camera.matrixWorld)
                     projectionMatrix.copy(source.camera.projectionMatrix)
-                    if (width !== 0) lastMotion = performance.now()
                     camera.copy(source.camera, false)
                     worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
                     camera.updateMatrixWorld(true)
@@ -190,37 +246,41 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                     }
                 }
 
-                const navigating = lastMotion !== 0 && performance.now() - lastMotion < settleDelay
-                const scaleChanged = navigating !== moving
-                if (scaleChanged) {
-                    moving = navigating
-                    tracer.renderScale = moving ? 0.22 : 1
-                    tracer.tiles.setScalar(moving ? 1 : 6)
-                }
-                if (changed || scaleChanged) {
+                const wasNavigating = navigating
+                navigating = false
+                if (changed) {
                     tracer.updateCamera()
                     settled = false
                     displayedSamples = 0
                     reportedSamples = -1
+                } else if (wasNavigating && displayedSamples > 0) {
+                    renderer.domElement.style.visibility = 'visible'
+                    reportedSamples = -1
                 }
-                if (settled || moving && displayedSamples > 0) return
+                if (settled) {
+                    if (wasNavigating) {
+                        setProgress(samples)
+                        report('Refinement complete')
+                    }
+                    return
+                }
 
                 tracer.renderSample()
                 const count = Math.min(samples, Math.floor(tracer.samples + 0.00001))
                 if (count !== reportedSamples) {
                     reportedSamples = count
-                    if (moving) {
-                        setProgress(null)
-                        report('Path tracing while moving')
-                    } else {
-                        setProgress(count)
-                        report(count === samples ? 'Sample target reached' : 'Refining lighting')
-                    }
+                    setProgress(count)
+                    report(count === samples ? 'Refinement complete' :
+                        count >= previewSamples ? 'Refining details' : 'Refining lighting')
                 }
-                if (display && count > 0 && (displayedSamples === 0 || count - displayedSamples >= 4 || count === samples)) {
-                    display.present(camera, tracer.target, count, moving)
+                const refreshEvery = count < previewSamples ? 4 : 12
+                if (display && count > 0 && (displayedSamples === 0 ||
+                    count - displayedSamples >= refreshEvery || count === previewSamples || count === samples)) {
+                    display.present(camera, tracer.target, count, false)
                     renderer.domElement.style.visibility = 'visible'
                     displayedSamples = count
+                } else if (changed && !resized && display) {
+                    if (display.reproject(camera)) renderer.domElement.style.visibility = 'visible'
                 }
                 settled = count === samples
 
@@ -247,7 +307,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 source.camera.getWorldQuaternion(camera.quaternion)
                 camera.updateMatrixWorld()
                 const canvas = document.createElement('canvas')
-                gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', preserveDrawingBuffer: true }) ?? undefined
+                gl = canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }) ?? undefined
                 if (!gl) {
                     fail('Photorealistic rendering is unavailable on this device.')
                     return
@@ -275,7 +335,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 worker = new GenerateMeshBVHWorker() as GenerateMeshBVHWorker & { dispose(): void }
                 tracer = new WebGLPathTracer(renderer)
                 tracer.setBVHWorker(worker)
-                tracer.tiles.set(6, 6)
+                tracer.tiles.set(8, 8)
                 tracer.bounces = 4
                 tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
@@ -303,9 +363,10 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
 
     return <>
         <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
-        <div className="absolute bottom-3 right-3 z-20 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs shadow-md">
+        <div className="absolute right-3 top-3 z-20 flex max-w-[calc(100%-8rem)] flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs shadow-md">
             <div className="grid gap-1">
-                <span role="status">{status}{progress !== null ? ` · ${progress} / ${samples} samples` : ''}</span>
+                <span role="status">{status}</span>
+                {progress !== null && <span className="tabular-nums text-neutral-600">{progress} / {samples} samples</span>}
                 {progress !== null && <progress aria-label="Path tracing sample progress" value={progress} max={samples}
                     className="h-1.5 w-full accent-indigo-700" />}
             </div>

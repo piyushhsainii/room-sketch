@@ -11,7 +11,7 @@ import { PlanId } from "@/lib/plan";
 import { usePlan } from "@/lib/hooks/usePlan";
 import React from "react";
 import Link from "next/link";
-import { BookOpen, Plug } from "lucide-react";
+import { BookOpen, Layers, Plug } from "lucide-react";
 
 export type ActiveFeature = "3d_viewer" | "collections" | "community" | "settings";
 
@@ -120,6 +120,7 @@ export function Sidebar({
             onClick={() => onFeatureChange(tab.id)}
           />
         ))}
+        <Link href="/assets" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px', minHeight: 44, borderRadius: 12, color: CLAY.textMuted, fontSize: 13, textDecoration: 'none' }}><Layers size={15} strokeWidth={1.5} />Asset library</Link>
       </nav>
 
       <div style={{ padding: '24px 18px 8px', fontSize: 10, fontWeight: 500, color: CLAY.textPlaceholder, textTransform: 'uppercase', letterSpacing: '.1em' }}>Guides & connections</div>

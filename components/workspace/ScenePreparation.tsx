@@ -1,9 +1,10 @@
 'use client';
 import {createContext,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {useThree} from '@react-three/fiber';
-import type {Group,Object3D,Scene,Texture,Mesh} from 'three';
+import type {Camera,Group,Object3D,Scene,Texture,Mesh} from 'three';
 import {installSceneRenderGuard} from './lib/scene-render-guard';
 import {sceneShaderBatches} from './lib/scene-shader-batches';
+import {FixtureContainmentRuntime} from './lib/lights/containment-shader';
 import {SceneWorkQueue,type SceneWorkProgress} from './lib/scene-work-queue';
 const Preparation=createContext<{queue:SceneWorkQueue;warm:(group:Object3D)=>Promise<void>;groups:Set<Object3D>;reportError:(error:unknown)=>void;isBusy:()=>boolean}|null>(null);
 export function ScenePreparation({children,onProgress,onError,assets,loaded,revision,frameLoop='demand',suspended=false}:{children:ReactNode;onProgress:(state:SceneWorkProgress)=>void;onError?:(error:unknown)=>void;assets:boolean;loaded:number;revision:unknown;frameLoop?:"always"|"demand";suspended?:boolean}){
@@ -19,6 +20,7 @@ export function ScenePreparation({children,onProgress,onError,assets,loaded,revi
  useLayoutEffect(()=>{assetState.current=assets;report.current=onProgress;},[assets,onProgress]);
  const runtime=useMemo(()=>{
   const lifecycle={cancelled:false};
+  const containment=new FixtureContainmentRuntime();
   // eslint-disable-next-line react-hooks/refs -- Constructor stores the callback; it runs after scene commits, never during render.
   const queue=new SceneWorkQueue(progress=>{
    last.current=progress;
@@ -28,12 +30,13 @@ export function ScenePreparation({children,onProgress,onError,assets,loaded,revi
   },error=>failure.current?.(error));
   const uploaded=new WeakMap<Texture,number>();const reflected=new WeakSet<object>();
   const yieldFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-  return {queue,reportError:(error:unknown)=>failure.current?.(error),resume:()=>{lifecycle.cancelled=false;queue.resume();},dispose:()=>{lifecycle.cancelled=true;queue.dispose();},isBusy:()=>last.current.busy||assetState.current,groups:new Set<Object3D>(),warm:async(group:Object3D)=>{
+  return {queue,beforeDraw:(root:Object3D,view:Camera)=>{containment.prepare(root);containment.sync(root,view);},reportError:(error:unknown)=>failure.current?.(error),resume:()=>{lifecycle.cancelled=false;queue.resume();},dispose:()=>{lifecycle.cancelled=true;queue.dispose();},isBusy:()=>last.current.busy||assetState.current,groups:new Set<Object3D>(),warm:async(group:Object3D)=>{
    if(lifecycle.cancelled)return;
    if(gl.getContext().isContextLost())throw new Error('WebGL context lost');
    // Compile this batch against the complete light setup, not the entire building.
    // Keep readiness tied to program objects: Three's compileAsync polls mutable
    // material properties, which can disappear when an asset replaces its material.
+   containment.prepare(group);
    gl.compile(group as unknown as Scene,camera,scene);
    // Three defers uniform reflection and texture upload until the first draw.
    // Doing all of that together can still stall even after compileAsync resolves.

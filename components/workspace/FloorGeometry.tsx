@@ -17,12 +17,14 @@ import type { RefObject } from "react"
 import { LightsLayer } from "./lib/lights/LightsLayer"
 import { resolveLightContainment } from './lib/lights/light-containment'
 import { furnitureLight } from './lib/light-controls'
+import { furnitureBatches } from './lib/furniture-batches'
 import { FurnitureRenderer } from "./FurnitureRenderer"
 import { CutoutGuard3D } from "./objects/CutoutGuard"
 
 type FloorGeometryProps = {
     fp: FloorPlanState
     furnitureContactShadows?: boolean
+    batchFurniture?: boolean
     cfg: SceneConfig
     exportRootRef?: RefObject<any>
     opacity: number
@@ -40,7 +42,7 @@ type FloorGeometryProps = {
 
 function FloorGeometryImpl({
     fp, cfg, exportRootRef, furnitureContactShadows,
-    opacity, overlappingIds, shadowEligibleIds, realLightIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, selectedId, outdoorGuide, stairCeilingCutouts
+    batchFurniture, opacity, overlappingIds, shadowEligibleIds, realLightIds, stripRealLightIds, cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, selectedId, outdoorGuide, stairCeilingCutouts
 }: FloorGeometryProps) {
     const roomConfigs = useMemo(()=>new Map(cfg.rooms.map(room=>[room.roomId,room])),[cfg.rooms])
     const roomCutouts = useMemo(()=>{
@@ -49,6 +51,8 @@ function FloorGeometryImpl({
     },[fp.closedShapes,fp.lineNodes])
     const openingsByRoom=useMemo(()=>new Map(fp.rooms.map(room=>[room.id,roomOpenings(room,fp.rooms,fp.openings,fp)])),[fp])
     const transparent = opacity < 1
+    const furniture = useMemo(() => furnitureBatches(fp.furniture ?? [], !!batchFurniture && !transparent && inspection === 'solid'),
+        [fp.furniture, batchFurniture, transparent, inspection])
     const selectedOutdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
     const anchorGuide = outdoorGuide ?? (selectedOutdoor && resolveOutdoorAnchor(selectedOutdoor, fp))
 
@@ -123,7 +127,7 @@ function FloorGeometryImpl({
             {anchorGuide && <Line color="#4766AF" lineWidth={2} dashed dashSize={0.09} gapSize={0.06}
                 points={[[anchorGuide.from.x, 0.16, anchorGuide.from.z], [anchorGuide.x, Math.max(0.26, anchorGuide.y), anchorGuide.z]]}
                 raycast={() => {}} />}
-            {cfg.showFurniture !== false && (fp.furniture ?? []).map(f => (
+            {cfg.showFurniture !== false && furniture.singles.map(f => (
                 <SceneBatch key={f.id}><group userData={{ workspaceId: f.id,
                     fixtureContainment: furnitureLight(f) ? resolveLightContainment(furnitureLight(f)!, fp) : undefined }}>
                     <FurnitureRenderer
@@ -134,6 +138,9 @@ function FloorGeometryImpl({
                         overlapping={overlappingIds?.has(f.id)}
                     />
                 </group></SceneBatch>
+            ))}
+            {cfg.showFurniture !== false && furniture.batches.map(([key, items]) => (
+                <SceneBatch key={key}><FurnitureRenderer f={items[0]} instances={items} /></SceneBatch>
             ))}
             {cfg.showFurniture !== false && (fp.stairs ?? []).map(s => {
                 const anchorSeg = s.anchorSegmentId

@@ -1,0 +1,1322 @@
+{
+  "studio_bed_elephant": {
+    "label": "Elephant Ear Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_elephant.glb",
+    "width": 2.05,
+    "height": 1.01,
+    "depth": 2.32,
+    "finish": "sand leather",
+    "planColor": "#817563"
+  },
+  "studio_bed_alice": {
+    "label": "Alice Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_alice.glb",
+    "width": 1.99,
+    "height": 1.02,
+    "depth": 2.26,
+    "finish": "mushroom suede",
+    "planColor": "#81695d"
+  },
+  "studio_bed_muscle": {
+    "label": "Muscle Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_muscle.glb",
+    "width": 2,
+    "height": 1.15,
+    "depth": 2.28,
+    "finish": "espresso leather",
+    "planColor": "#4d3429"
+  },
+  "studio_bed_shell": {
+    "label": "Shell Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_shell.glb",
+    "width": 2.22,
+    "height": 1,
+    "depth": 2.3,
+    "finish": "almond linen",
+    "planColor": "#817162"
+  },
+  "studio_bed_curtis": {
+    "label": "Curtis Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_curtis.glb",
+    "width": 1.98,
+    "height": 1.16,
+    "depth": 2.22,
+    "finish": "greige boucle",
+    "planColor": "#817364"
+  },
+  "studio_bed_broadway": {
+    "label": "Broadway Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_broadway.glb",
+    "width": 2.08,
+    "height": 1.16,
+    "depth": 2.22,
+    "finish": "taupe velvet",
+    "planColor": "#816658"
+  },
+  "studio_bed_kilian": {
+    "label": "Kilian Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_kilian.glb",
+    "width": 2.02,
+    "height": 0.97,
+    "depth": 2.21,
+    "finish": "ivory linen",
+    "planColor": "#817c74"
+  },
+  "studio_bed_pearl": {
+    "label": "Pearl Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_pearl.glb",
+    "width": 2.09,
+    "height": 1.11,
+    "depth": 2.27,
+    "finish": "biscuit velvet",
+    "planColor": "#817364"
+  },
+  "studio_bed_onda": {
+    "label": "Onda Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_onda.glb",
+    "width": 2.23,
+    "height": 1.04,
+    "depth": 2.27,
+    "finish": "walnut suede",
+    "planColor": "#644436"
+  },
+  "studio_bed_puff": {
+    "label": "Puff Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_puff.glb",
+    "width": 2.19,
+    "height": 0.87,
+    "depth": 2.41,
+    "finish": "ecru boucle",
+    "planColor": "#817b71"
+  },
+  "studio_bed_baia": {
+    "label": "Baia Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_baia.glb",
+    "width": 1.96,
+    "height": 1.11,
+    "depth": 2.24,
+    "finish": "camel leather",
+    "planColor": "#816351"
+  },
+  "studio_bed_hakuna": {
+    "label": "Hakuna Matata Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_hakuna.glb",
+    "width": 1.89,
+    "height": 1.03,
+    "depth": 2.28,
+    "finish": "umber velvet",
+    "planColor": "#594633"
+  },
+  "studio_bed_roger": {
+    "label": "Roger Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_roger.glb",
+    "width": 1.97,
+    "height": 1.05,
+    "depth": 2.22,
+    "finish": "oat suede",
+    "planColor": "#817166"
+  },
+  "studio_bed_lips_xl": {
+    "label": "Lips XL Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_lips_xl.glb",
+    "width": 2.65,
+    "height": 1.04,
+    "depth": 2.25,
+    "finish": "cream velvet",
+    "planColor": "#817466"
+  },
+  "studio_bed_bonnie": {
+    "label": "Bonnie Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_bonnie.glb",
+    "width": 3.02,
+    "height": 1.05,
+    "depth": 2.25,
+    "finish": "stone wool",
+    "planColor": "#81776c"
+  },
+  "studio_bed_igea": {
+    "label": "Igea Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_igea.glb",
+    "width": 1.87,
+    "height": 0.92,
+    "depth": 2.2,
+    "finish": "charcoal wool",
+    "planColor": "#726e6f"
+  },
+  "studio_bed_net": {
+    "label": "Net Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_net.glb",
+    "width": 1.98,
+    "height": 1.02,
+    "depth": 2.25,
+    "finish": "smoked walnut",
+    "planColor": "#724c36"
+  },
+  "studio_bed_mary": {
+    "label": "Mary Bell Bed",
+    "group": "beds",
+    "url": "/models/beds/bed_mary.glb",
+    "width": 1.97,
+    "height": 1.13,
+    "depth": 2.23,
+    "finish": "olive leather",
+    "planColor": "#746757"
+  },
+  "studio_wardrobe_fluted": {
+    "label": "Fluted Front Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_fluted.glb",
+    "width": 1.8,
+    "height": 2.3,
+    "depth": 0.63,
+    "finish": "fluted walnut",
+    "planColor": "#815435"
+  },
+  "studio_wardrobe_glass": {
+    "label": "Glass Front Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_glass.glb",
+    "width": 1.8,
+    "height": 2.3,
+    "depth": 0.65,
+    "finish": "smoked glass and walnut",
+    "planColor": "#815938"
+  },
+  "studio_wardrobe_louvered": {
+    "label": "Louvered Door Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_louvered.glb",
+    "width": 1.65,
+    "height": 2.25,
+    "depth": 0.62,
+    "finish": "louvered oak",
+    "planColor": "#815e41"
+  },
+  "studio_wardrobe_handleless": {
+    "label": "Handleless Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_handleless.glb",
+    "width": 2,
+    "height": 2.3,
+    "depth": 0.6,
+    "finish": "warm ivory lacquer",
+    "planColor": "#81766a"
+  },
+  "studio_wardrobe_drawers": {
+    "label": "Wardrobe with Drawers",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_drawers.glb",
+    "width": 1.8,
+    "height": 2.3,
+    "depth": 0.64,
+    "finish": "ivory lacquer and oak",
+    "planColor": "#81796f"
+  },
+  "studio_wardrobe_vanity": {
+    "label": "Wardrobe with Vanity",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_vanity.glb",
+    "width": 2.25,
+    "height": 2.3,
+    "depth": 0.65,
+    "finish": "oak and illuminated mirror",
+    "planColor": "#817566"
+  },
+  "studio_wardrobe_bridge": {
+    "label": "Bridge Wardrobe with Bed",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_bridge.glb",
+    "width": 3.4,
+    "height": 2.58,
+    "depth": 2.54,
+    "finish": "ivory lacquer and linen",
+    "planColor": "#81766a"
+  },
+  "studio_wardrobe_slope": {
+    "label": "Under-Slope Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_slope.glb",
+    "width": 2.1,
+    "height": 2.5,
+    "depth": 0.63,
+    "finish": "natural oak",
+    "planColor": "#815c3e"
+  },
+  "studio_wardrobe_modular": {
+    "label": "Modular Wardrobe",
+    "group": "wardrobes",
+    "url": "/models/wardrobes/wardrobe_modular.glb",
+    "width": 2.25,
+    "height": 2.3,
+    "depth": 0.63,
+    "finish": "warm ivory and oak",
+    "planColor": "#81766a"
+  },
+  "studio_side_table_nest": {
+    "label": "Wicker Hideaway",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_nest.glb",
+    "width": 0.62,
+    "height": 0.44,
+    "depth": 0.62,
+    "finish": "natural wicker",
+    "planColor": "#81694a"
+  },
+  "studio_side_table_marais": {
+    "label": "Marais Cane Cabinet",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_marais.glb",
+    "width": 0.55,
+    "height": 0.55,
+    "depth": 0.4,
+    "finish": "oak and woven cane",
+    "planColor": "#815636"
+  },
+  "studio_side_table_noir": {
+    "label": "Noir Shelf Table",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_noir.glb",
+    "width": 0.48,
+    "height": 0.52,
+    "depth": 0.4,
+    "finish": "black ash and cane",
+    "planColor": "#252321"
+  },
+  "studio_side_table_bali": {
+    "label": "Bali Double Tray",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_bali.glb",
+    "width": 0.5,
+    "height": 0.5,
+    "depth": 0.5,
+    "finish": "bound bamboo",
+    "planColor": "#81522f"
+  },
+  "studio_side_table_luna": {
+    "label": "Luna Split Circle",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_luna.glb",
+    "width": 0.46,
+    "height": 0.57,
+    "depth": 0.41,
+    "finish": "limed oak and cane",
+    "planColor": "#816c57"
+  },
+  "studio_side_table_hourglass": {
+    "label": "Hourglass Pedestal",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_hourglass.glb",
+    "width": 0.42,
+    "height": 0.5,
+    "depth": 0.42,
+    "finish": "turned oak",
+    "planColor": "#81522d"
+  },
+  "studio_side_table_forge": {
+    "label": "Forge Nightstand",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_forge.glb",
+    "width": 0.55,
+    "height": 0.55,
+    "depth": 0.42,
+    "finish": "walnut and iron",
+    "planColor": "#704735"
+  },
+  "studio_side_table_loop": {
+    "label": "Loop Drum",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_loop.glb",
+    "width": 0.44,
+    "height": 0.49,
+    "depth": 0.44,
+    "finish": "looped rattan",
+    "planColor": "#815a34"
+  },
+  "studio_side_table_gilt": {
+    "label": "Gilt Shelf Table",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_gilt.glb",
+    "width": 0.62,
+    "height": 0.48,
+    "depth": 0.43,
+    "finish": "ivory and brass",
+    "planColor": "#817f79"
+  },
+  "studio_side_table_cove": {
+    "label": "Cove Cylinder",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_cove.glb",
+    "width": 0.48,
+    "height": 0.46,
+    "depth": 0.48,
+    "finish": "woven bamboo",
+    "planColor": "#81552f"
+  },
+  "studio_side_table_reed": {
+    "label": "Reed Console",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_reed.glb",
+    "width": 0.55,
+    "height": 0.56,
+    "depth": 0.38,
+    "finish": "ebonized ash and cane",
+    "planColor": "#282320"
+  },
+  "studio_side_table_teak": {
+    "label": "Teak Double Door",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_teak.glb",
+    "width": 0.54,
+    "height": 0.51,
+    "depth": 0.41,
+    "finish": "teak and cane",
+    "planColor": "#754629"
+  },
+  "studio_side_table_folio": {
+    "label": "Folio Magazine Rack",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_folio.glb",
+    "width": 0.5,
+    "height": 0.48,
+    "depth": 0.42,
+    "finish": "bent bamboo",
+    "planColor": "#815d37"
+  },
+  "studio_side_table_porter": {
+    "label": "Porter Trunk",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_porter.glb",
+    "width": 0.45,
+    "height": 0.51,
+    "depth": 0.39,
+    "finish": "saddle leather and brass",
+    "planColor": "#814626"
+  },
+  "studio_side_table_arch": {
+    "label": "Arch Basket",
+    "group": "side-tables",
+    "url": "/models/tables/side_table_arch.glb",
+    "width": 0.51,
+    "height": 0.4,
+    "depth": 0.51,
+    "finish": "woven seagrass",
+    "planColor": "#816749"
+  },
+  "studio_floor_lamp_arc_glow": {
+    "label": "Arc Glow Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_arc_glow.glb",
+    "width": 0.92,
+    "height": 1.74,
+    "depth": 0.46,
+    "finish": "brass and opal glass",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_linen_column": {
+    "label": "Linen Column Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_linen_column.glb",
+    "width": 0.4,
+    "height": 1.57,
+    "depth": 0.4,
+    "finish": "natural linen and walnut",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_rattan_beam": {
+    "label": "Rattan Beam Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_rattan_beam.glb",
+    "width": 0.68,
+    "height": 1.54,
+    "depth": 0.68,
+    "finish": "woven cane",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_brass_stem": {
+    "label": "Brass Stem Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_brass_stem.glb",
+    "width": 0.47,
+    "height": 1.61,
+    "depth": 0.32,
+    "finish": "satin brass",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_paper_drum": {
+    "label": "Paper Drum Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_paper_drum.glb",
+    "width": 0.53,
+    "height": 1.51,
+    "depth": 0.53,
+    "finish": "ivory paper and black steel",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_wood_tripod": {
+    "label": "Wood Tripod Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_wood_tripod.glb",
+    "width": 0.57,
+    "height": 1.59,
+    "depth": 0.53,
+    "finish": "walnut and linen",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_marble_base": {
+    "label": "Marble Base Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_marble_base.glb",
+    "width": 0.65,
+    "height": 1.56,
+    "depth": 0.65,
+    "finish": "veined marble and brass",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_boucle_shade": {
+    "label": "Bouclé Shade Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_boucle_shade.glb",
+    "width": 0.53,
+    "height": 1.51,
+    "depth": 0.53,
+    "finish": "cream bouclé and brass",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_crane_arm": {
+    "label": "Crane Arm Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_crane_arm.glb",
+    "width": 0.72,
+    "height": 1.58,
+    "depth": 0.34,
+    "finish": "brushed brass",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_globe_floor": {
+    "label": "Globe Floor Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_globe_floor.glb",
+    "width": 0.35,
+    "height": 1.59,
+    "depth": 0.35,
+    "finish": "opal glass and black steel",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_terracotta_torch": {
+    "label": "Terracotta Torch Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_terracotta_torch.glb",
+    "width": 0.61,
+    "height": 1.53,
+    "depth": 0.61,
+    "finish": "fired clay and linen",
+    "planColor": "#81643f"
+  },
+  "studio_floor_lamp_black_iron_loop": {
+    "label": "Black Iron Loop Floor Lamp",
+    "group": "floor-lamps",
+    "url": "/models/lamps/floor_lamp_black_iron_loop.glb",
+    "width": 0.44,
+    "height": 1.62,
+    "depth": 0.4,
+    "finish": "iron and parchment",
+    "planColor": "#81643f"
+  },
+  "studio_console_cloud": {
+    "label": "Cloud Basket Console",
+    "group": "media-consoles",
+    "url": "/models/media/console_cloud.glb",
+    "width": 2.11,
+    "height": 0.49,
+    "depth": 0.47,
+    "finish": "basket-weave walnut and champagne metal",
+    "planColor": "#674431"
+  },
+  "studio_console_whole": {
+    "label": "Whole Console",
+    "group": "media-consoles",
+    "url": "/models/media/console_whole.glb",
+    "width": 2.16,
+    "height": 0.52,
+    "depth": 0.44,
+    "finish": "walnut, linen and brass",
+    "planColor": "#674431"
+  },
+  "studio_console_minimalist": {
+    "label": "Minimalist Console",
+    "group": "media-consoles",
+    "url": "/models/media/console_minimalist.glb",
+    "width": 2.26,
+    "height": 0.45,
+    "depth": 0.47,
+    "finish": "smoked walnut and taupe lacquer",
+    "planColor": "#593725"
+  },
+  "studio_console_plain": {
+    "label": "Plain Console",
+    "group": "media-consoles",
+    "url": "/models/media/console_plain.glb",
+    "width": 2.18,
+    "height": 0.47,
+    "depth": 0.45,
+    "finish": "walnut and antique brass",
+    "planColor": "#774737"
+  },
+  "studio_console_wall": {
+    "label": "Wall-Mounted TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_wall.glb",
+    "width": 2.46,
+    "height": 1.99,
+    "depth": 0.43,
+    "finish": "natural oak and slatted panel",
+    "planColor": "#815830"
+  },
+  "studio_console_floor": {
+    "label": "Floor-Standing TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_floor.glb",
+    "width": 2.12,
+    "height": 1.26,
+    "depth": 0.5,
+    "finish": "dark walnut",
+    "planColor": "#734126"
+  },
+  "studio_console_storage": {
+    "label": "Storage TV Wall",
+    "group": "media-consoles",
+    "url": "/models/media/console_storage.glb",
+    "width": 2.62,
+    "height": 2.14,
+    "depth": 0.47,
+    "finish": "ivory doors and warm oak",
+    "planColor": "#816144"
+  },
+  "studio_console_corner": {
+    "label": "Corner TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_corner.glb",
+    "width": 1.88,
+    "height": 1.48,
+    "depth": 0.88,
+    "finish": "honey oak",
+    "planColor": "#815735"
+  },
+  "studio_console_floating": {
+    "label": "Floating TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_floating.glb",
+    "width": 2.38,
+    "height": 1.83,
+    "depth": 0.42,
+    "finish": "ivory and backlit stone",
+    "planColor": "#81684a"
+  },
+  "studio_console_panel": {
+    "label": "Panel TV Wall",
+    "group": "media-consoles",
+    "url": "/models/media/console_panel.glb",
+    "width": 2.9,
+    "height": 2.18,
+    "depth": 0.47,
+    "finish": "slatted oak and backlit marble",
+    "planColor": "#815330"
+  },
+  "studio_console_modular": {
+    "label": "Modular TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_modular.glb",
+    "width": 2.52,
+    "height": 2.11,
+    "depth": 0.47,
+    "finish": "oak and white lacquer",
+    "planColor": "#81502f"
+  },
+  "studio_console_bookshelf": {
+    "label": "Bookshelf TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_bookshelf.glb",
+    "width": 2.65,
+    "height": 1.92,
+    "depth": 0.48,
+    "finish": "natural oak",
+    "planColor": "#815435"
+  },
+  "studio_console_minimal": {
+    "label": "Minimalist TV Unit",
+    "group": "media-consoles",
+    "url": "/models/media/console_minimal.glb",
+    "width": 2.1,
+    "height": 1.32,
+    "depth": 0.45,
+    "finish": "matte ivory",
+    "planColor": "#816f59"
+  },
+  "studio_bookcase_tree": {
+    "label": "Branch Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_tree.glb",
+    "width": 0.95,
+    "height": 1.81,
+    "depth": 0.32,
+    "finish": "carved walnut",
+    "planColor": "#76462c"
+  },
+  "studio_bookcase_herringbone": {
+    "label": "Herringbone Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_herringbone.glb",
+    "width": 0.74,
+    "height": 1.64,
+    "depth": 0.28,
+    "finish": "dark walnut",
+    "planColor": "#5d3924"
+  },
+  "studio_bookcase_orbit": {
+    "label": "Orbit Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_orbit.glb",
+    "width": 1.54,
+    "height": 1.69,
+    "depth": 0.36,
+    "finish": "black iron and oak",
+    "planColor": "#815331"
+  },
+  "studio_bookcase_mosaic": {
+    "label": "Mosaic Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_mosaic.glb",
+    "width": 1.04,
+    "height": 2.05,
+    "depth": 0.34,
+    "finish": "open oak cubbies",
+    "planColor": "#815333"
+  },
+  "studio_bookcase_helix": {
+    "label": "Helix Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_helix.glb",
+    "width": 0.64,
+    "height": 1.86,
+    "depth": 0.64,
+    "finish": "white lacquer",
+    "planColor": "#817e7b"
+  },
+  "studio_bookcase_ladder": {
+    "label": "Ladder Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_ladder.glb",
+    "width": 0.86,
+    "height": 1.88,
+    "depth": 0.41,
+    "finish": "iron and oak",
+    "planColor": "#815536"
+  },
+  "studio_bookcase_diamond": {
+    "label": "Diamond Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_diamond.glb",
+    "width": 1.08,
+    "height": 1.8,
+    "depth": 0.37,
+    "finish": "walnut and bronze",
+    "planColor": "#815434"
+  },
+  "studio_bookcase_offset": {
+    "label": "Offset Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_offset.glb",
+    "width": 1.11,
+    "height": 1.82,
+    "depth": 0.33,
+    "finish": "espresso and ivory lacquer",
+    "planColor": "#43342b"
+  },
+  "studio_bookcase_honeycomb": {
+    "label": "Honeycomb Bookcase",
+    "group": "bookcases",
+    "url": "/models/media/bookcase_honeycomb.glb",
+    "width": 1.35,
+    "height": 1.91,
+    "depth": 0.35,
+    "finish": "oak and black steel",
+    "planColor": "#815a2f"
+  },
+  "studio_chair_woven": {
+    "label": "Woven Rattan Back Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_woven.glb",
+    "width": 0.48,
+    "height": 0.88,
+    "depth": 0.54,
+    "finish": "natural oak and rattan",
+    "planColor": "#816343"
+  },
+  "studio_chair_boucle": {
+    "label": "Bouclé Curve Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_boucle.glb",
+    "width": 0.56,
+    "height": 0.8,
+    "depth": 0.58,
+    "finish": "ivory bouclé and walnut",
+    "planColor": "#817c75"
+  },
+  "studio_chair_brass": {
+    "label": "Brass Frame Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_brass.glb",
+    "width": 0.48,
+    "height": 0.82,
+    "depth": 0.54,
+    "finish": "satin brass and ivory",
+    "planColor": "#816f50"
+  },
+  "studio_chair_ladder": {
+    "label": "Oak Ladder Back Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_ladder.glb",
+    "width": 0.46,
+    "height": 0.86,
+    "depth": 0.52,
+    "finish": "natural oak and linen",
+    "planColor": "#816445"
+  },
+  "studio_chair_velvet": {
+    "label": "Velvet Upholstered Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_velvet.glb",
+    "width": 0.5,
+    "height": 0.82,
+    "depth": 0.56,
+    "finish": "olive velvet and walnut",
+    "planColor": "#78773c"
+  },
+  "studio_chair_bistro": {
+    "label": "Wire Bistro Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_bistro.glb",
+    "width": 0.46,
+    "height": 0.84,
+    "depth": 0.51,
+    "finish": "black wire and leather",
+    "planColor": "#23211f"
+  },
+  "studio_chair_sling": {
+    "label": "Leather Sling Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_sling.glb",
+    "width": 0.49,
+    "height": 0.78,
+    "depth": 0.53,
+    "finish": "saddle leather and oak",
+    "planColor": "#814d29"
+  },
+  "studio_chair_cane": {
+    "label": "Cane Back Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_cane.glb",
+    "width": 0.48,
+    "height": 0.85,
+    "depth": 0.53,
+    "finish": "black lacquer and cane",
+    "planColor": "#24211f"
+  },
+  "studio_chair_metal": {
+    "label": "Matte Black Metal Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_metal.glb",
+    "width": 0.46,
+    "height": 0.85,
+    "depth": 0.51,
+    "finish": "matte black steel",
+    "planColor": "#24211f"
+  },
+  "studio_chair_spindle": {
+    "label": "Walnut Spindle Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_spindle.glb",
+    "width": 0.46,
+    "height": 0.88,
+    "depth": 0.52,
+    "finish": "walnut",
+    "planColor": "#815334"
+  },
+  "studio_chair_linen": {
+    "label": "Linen Upholstered Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_linen.glb",
+    "width": 0.51,
+    "height": 0.85,
+    "depth": 0.58,
+    "finish": "warm linen and walnut",
+    "planColor": "#817868"
+  },
+  "studio_chair_ghost": {
+    "label": "Acrylic Ghost Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_ghost.glb",
+    "width": 0.48,
+    "height": 0.91,
+    "depth": 0.54,
+    "finish": "clear acrylic",
+    "planColor": "#7f8180"
+  },
+  "studio_chair_parsons": {
+    "label": "Tweed Parsons Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_parsons.glb",
+    "width": 0.47,
+    "height": 0.92,
+    "depth": 0.58,
+    "finish": "oatmeal tweed",
+    "planColor": "#817667"
+  },
+  "studio_chair_cross": {
+    "label": "Cross-Back Wood Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_cross.glb",
+    "width": 0.47,
+    "height": 0.88,
+    "depth": 0.53,
+    "finish": "oak and cane",
+    "planColor": "#81603e"
+  },
+  "studio_chair_retro": {
+    "label": "Chrome Retro Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_retro.glb",
+    "width": 0.49,
+    "height": 0.81,
+    "depth": 0.54,
+    "finish": "black leather and chrome",
+    "planColor": "#282422"
+  },
+  "studio_chair_concrete": {
+    "label": "Concrete Base Chair",
+    "group": "dining-seating",
+    "url": "/models/dining/chair_concrete.glb",
+    "width": 0.57,
+    "height": 0.79,
+    "depth": 0.56,
+    "finish": "ivory bouclé and cast concrete",
+    "planColor": "#81796d"
+  },
+  "studio_dining_round": {
+    "label": "Round Travertine Table · 60″",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_round.glb",
+    "width": 1.524,
+    "height": 0.76,
+    "depth": 1.524,
+    "finish": "travertine",
+    "planColor": "#817666"
+  },
+  "studio_dining_oval": {
+    "label": "Oval Oak Table · 72″",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_oval.glb",
+    "width": 1.8288,
+    "height": 0.76,
+    "depth": 0.9144,
+    "finish": "oak",
+    "planColor": "#81623f"
+  },
+  "studio_dining_square": {
+    "label": "Square Walnut Table · 48″",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_square.glb",
+    "width": 1.2192,
+    "height": 0.76,
+    "depth": 1.2192,
+    "finish": "walnut",
+    "planColor": "#67442e"
+  },
+  "studio_dining_rectangle": {
+    "label": "Rectangular Oak Table · 96″",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_rectangle.glb",
+    "width": 2.4384,
+    "height": 0.76,
+    "depth": 0.9144,
+    "finish": "natural oak",
+    "planColor": "#81674b"
+  },
+  "studio_dining_petite": {
+    "label": "Petite Round Table",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_petite.glb",
+    "width": 1.02,
+    "height": 0.75,
+    "depth": 1.02,
+    "finish": "honey oak",
+    "planColor": "#81623f"
+  },
+  "studio_dining_extend": {
+    "label": "Extended Leaf Table",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_extend.glb",
+    "width": 2.8,
+    "height": 0.76,
+    "depth": 1,
+    "finish": "oak and brushed brass",
+    "planColor": "#816240"
+  },
+  "studio_dining_outdoor": {
+    "label": "Slatted Terrace Table",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_outdoor.glb",
+    "width": 1.9,
+    "height": 0.75,
+    "depth": 0.95,
+    "finish": "teak and black metal",
+    "planColor": "#815a3b"
+  },
+  "studio_dining_banquette": {
+    "label": "Corner Banquette",
+    "group": "dining-seating",
+    "url": "/models/dining/dining_banquette.glb",
+    "width": 1.34,
+    "height": 0.87,
+    "depth": 1.34,
+    "finish": "olive velvet and walnut",
+    "planColor": "#717047"
+  },
+  "studio_dining_social": {
+    "label": "Round Gathering Table",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_social.glb",
+    "width": 1.83,
+    "height": 0.76,
+    "depth": 1.83,
+    "finish": "natural oak",
+    "planColor": "#81613b"
+  },
+  "studio_dining_six": {
+    "label": "Six Seat Trestle Table",
+    "group": "dining-tables",
+    "url": "/models/dining/dining_six.glb",
+    "width": 1.8,
+    "height": 0.76,
+    "depth": 0.9,
+    "finish": "blonde oak",
+    "planColor": "#816442"
+  },
+  "studio_pouf_cloud": {
+    "label": "Cloud Stack Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_cloud.glb",
+    "width": 0.43,
+    "height": 0.44,
+    "depth": 0.43,
+    "finish": "ivory bouclé",
+    "planColor": "#817b6c"
+  },
+  "studio_pouf_midnight": {
+    "label": "Midnight Cord Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_midnight.glb",
+    "width": 0.46,
+    "height": 0.41,
+    "depth": 0.46,
+    "finish": "navy ribbed cord",
+    "planColor": "#1e2b55"
+  },
+  "studio_pouf_tray": {
+    "label": "Pebble Storage Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_tray.glb",
+    "width": 0.66,
+    "height": 0.39,
+    "depth": 0.66,
+    "finish": "blush suede and natural oak",
+    "planColor": "#817165"
+  },
+  "studio_pouf_cradle": {
+    "label": "Cradle Bench Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_cradle.glb",
+    "width": 0.62,
+    "height": 0.44,
+    "depth": 0.47,
+    "finish": "oatmeal linen",
+    "planColor": "#817a6d"
+  },
+  "studio_pouf_twill": {
+    "label": "Twill Footstool Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_twill.glb",
+    "width": 0.45,
+    "height": 0.45,
+    "depth": 0.45,
+    "finish": "twill and ebony",
+    "planColor": "#816f59"
+  },
+  "studio_pouf_cotton": {
+    "label": "Cotton Loop Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_cotton.glb",
+    "width": 0.4,
+    "height": 0.44,
+    "depth": 0.4,
+    "finish": "crocheted cotton and oak",
+    "planColor": "#817466"
+  },
+  "studio_pouf_waffle": {
+    "label": "Waffle Cube Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_waffle.glb",
+    "width": 0.55,
+    "height": 0.39,
+    "depth": 0.55,
+    "finish": "oatmeal waffle knit",
+    "planColor": "#817567"
+  },
+  "studio_pouf_jute": {
+    "label": "Jute Square Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_jute.glb",
+    "width": 0.51,
+    "height": 0.41,
+    "depth": 0.51,
+    "finish": "braided jute",
+    "planColor": "#816649"
+  },
+  "studio_pouf_macrame": {
+    "label": "Diamond Knot Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_macrame.glb",
+    "width": 0.45,
+    "height": 0.43,
+    "depth": 0.45,
+    "finish": "ivory macramé",
+    "planColor": "#817a6f"
+  },
+  "studio_pouf_brass": {
+    "label": "Brass Halo Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_brass.glb",
+    "width": 0.42,
+    "height": 0.44,
+    "depth": 0.42,
+    "finish": "cream chenille and brass",
+    "planColor": "#81796e"
+  },
+  "studio_pouf_sage": {
+    "label": "Sage Storage Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_sage.glb",
+    "width": 0.57,
+    "height": 0.39,
+    "depth": 0.57,
+    "finish": "sage velvet and oak",
+    "planColor": "#7d816d"
+  },
+  "studio_pouf_shearling": {
+    "label": "Shearling Block Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_shearling.glb",
+    "width": 0.55,
+    "height": 0.36,
+    "depth": 0.45,
+    "finish": "ivory shearling",
+    "planColor": "#817d73"
+  },
+  "studio_pouf_peach": {
+    "label": "Peach Double Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_peach.glb",
+    "width": 0.44,
+    "height": 0.41,
+    "depth": 0.44,
+    "finish": "peach bouclé and brass",
+    "planColor": "#816551"
+  },
+  "studio_pouf_chunky": {
+    "label": "Chunky Knit Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_chunky.glb",
+    "width": 0.56,
+    "height": 0.39,
+    "depth": 0.56,
+    "finish": "charcoal chunky knit",
+    "planColor": "#565560"
+  },
+  "studio_pouf_arc": {
+    "label": "Channel Arch Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_arc.glb",
+    "width": 0.49,
+    "height": 0.44,
+    "depth": 0.46,
+    "finish": "cream bouclé",
+    "planColor": "#817b71"
+  },
+  "studio_pouf_lotus": {
+    "label": "Lotus Medallion Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_lotus.glb",
+    "width": 0.4,
+    "height": 0.44,
+    "depth": 0.4,
+    "finish": "sand embossed cotton",
+    "planColor": "#816f5f"
+  },
+  "studio_pouf_ridge": {
+    "label": "Ridgeline Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_ridge.glb",
+    "width": 0.53,
+    "height": 0.4,
+    "depth": 0.46,
+    "finish": "wool and woven bands",
+    "planColor": "#817767"
+  },
+  "studio_pouf_wing": {
+    "label": "Wing Storage Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_wing.glb",
+    "width": 0.49,
+    "height": 0.42,
+    "depth": 0.46,
+    "finish": "natural felt",
+    "planColor": "#817e73"
+  },
+  "studio_pouf_hairpin": {
+    "label": "Hairpin Bench Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_hairpin.glb",
+    "width": 0.55,
+    "height": 0.45,
+    "depth": 0.4,
+    "finish": "tan corduroy and steel",
+    "planColor": "#816b56"
+  },
+  "studio_pouf_dome": {
+    "label": "Dome Arch Pouf",
+    "group": "poufs",
+    "url": "/models/poufs/pouf_dome.glb",
+    "width": 0.48,
+    "height": 0.43,
+    "depth": 0.4,
+    "finish": "almond bouclé",
+    "planColor": "#817c72"
+  },
+  "studio_light_mushroom": {
+    "label": "Mushroom Table Lamp",
+    "group": "table-lamps",
+    "url": "/models/accents/light_mushroom.glb",
+    "width": 0.34,
+    "height": 0.42,
+    "depth": 0.34,
+    "finish": "brushed brass and opal",
+    "planColor": "#816a56"
+  },
+  "studio_light_column": {
+    "label": "Column Table Lamp",
+    "group": "table-lamps",
+    "url": "/models/accents/light_column.glb",
+    "width": 0.18,
+    "height": 0.39,
+    "depth": 0.18,
+    "finish": "bronze and linen",
+    "planColor": "#816749"
+  },
+  "studio_light_urn": {
+    "label": "Urn Table Lamp",
+    "group": "table-lamps",
+    "url": "/models/accents/light_urn.glb",
+    "width": 0.35,
+    "height": 0.53,
+    "depth": 0.35,
+    "finish": "stoneware and flax",
+    "planColor": "#816147"
+  },
+  "studio_decor_celadon": {
+    "label": "Cloud Vase",
+    "group": "styling",
+    "url": "/models/accents/decor_celadon.glb",
+    "width": 0.17,
+    "height": 0.31,
+    "depth": 0.17,
+    "finish": "celadon glaze",
+    "planColor": "#62816f"
+  },
+  "studio_decor_bowl": {
+    "label": "Low Catchall",
+    "group": "styling",
+    "url": "/models/accents/decor_bowl.glb",
+    "width": 0.32,
+    "height": 0.09,
+    "depth": 0.32,
+    "finish": "charcoal stoneware",
+    "planColor": "#373131"
+  },
+  "studio_decor_books": {
+    "label": "Stacked Art Books",
+    "group": "styling",
+    "url": "/models/accents/decor_books.glb",
+    "width": 0.32,
+    "height": 0.1,
+    "depth": 0.24,
+    "finish": "linen and paper",
+    "planColor": "#816242"
+  },
+  "studio_decor_olive": {
+    "label": "Olive Arrangement",
+    "group": "styling",
+    "url": "/models/accents/decor_olive.glb",
+    "width": 0.44,
+    "height": 0.56,
+    "depth": 0.44,
+    "finish": "stoneware and olive leaves",
+    "planColor": "#657753"
+  },
+  "studio_decor_palm": {
+    "label": "Potted Palm",
+    "group": "styling",
+    "url": "/models/accents/decor_palm.glb",
+    "width": 0.73,
+    "height": 1.42,
+    "depth": 0.73,
+    "finish": "sandstone and palm fronds",
+    "planColor": "#506343"
+  },
+  "studio_decor_frame": {
+    "label": "Framed Abstract",
+    "group": "styling",
+    "url": "/models/accents/decor_frame.glb",
+    "width": 0.3,
+    "height": 0.41,
+    "depth": 0.12,
+    "finish": "walnut and linen",
+    "planColor": "#79593a"
+  },
+  "studio_decor_runner": {
+    "label": "Dining Runner",
+    "group": "styling",
+    "url": "/models/accents/decor_runner.glb",
+    "width": 1.62,
+    "height": 0.02,
+    "depth": 0.36,
+    "finish": "flax with fringed ends",
+    "planColor": "#816349"
+  }
+}

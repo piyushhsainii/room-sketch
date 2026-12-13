@@ -122,7 +122,7 @@ async function main() {
     const dir='public/previews/studio'
     fs.mkdirSync(dir,{recursive:true})
     for (const [group,keys] of Object.entries({
-        Furniture:FURNITURE_CATALOG.map(e=>e.type).filter(id=>!['bed','wardrobe'].includes(id)),
+        Furniture:FURNITURE_CATALOG.map(e=>e.type).filter(id=>!id.startsWith('studio_') && !Object.hasOwn(require('../components/workspace/lib/sofas.json'),id) && !['bed','wardrobe'].includes(id)),
         Lighting:Object.keys(LIGHT_FIXTURE_LABELS),
         Architecture:Object.keys({...OPENING_VARIANT_LABELS,...STAIRS_LABELS}),
         Outdoor:Object.keys(OUTDOOR_OBJECT_LABELS)

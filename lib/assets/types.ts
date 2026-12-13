@@ -1,4 +1,5 @@
-export type AssetGroup = 'Materials' | 'Furniture' | 'Lighting' | 'Architecture' | 'Outdoor';
+export const GROUPS = ['Furniture', 'Lighting', 'Architecture', 'Outdoor', 'Materials'] as const;
+export type AssetGroup = typeof GROUPS[number];
 
 export type Asset = {
   id: string;
@@ -7,6 +8,7 @@ export type Asset = {
   group: AssetGroup;
   category: string;
   categoryLabel: string;
+  modelUrl?: string;
   image?: string;
   color?: string;
   description: string;

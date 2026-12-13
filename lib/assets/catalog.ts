@@ -1,3 +1,5 @@
+import studio from '@/components/workspace/lib/studio.json';
+import sofas from '@/components/workspace/lib/sofas.json';
 import 'server-only';
 
 import { existsSync } from 'node:fs';
@@ -12,7 +14,7 @@ import { GAMING_ASSETS } from '@/components/workspace/lib/gaming-catalog';
 import { LIGHT_FIXTURE_DEFAULTS, LIGHT_FIXTURE_LABELS } from '@/components/workspace/lights-constant';
 import { OUTDOOR_OBJECT_FOOTPRINTS, OUTDOOR_OBJECT_LABELS } from '@/components/workspace/lib/outdoor-constants';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
-import type { Asset, AssetGroup } from './types';
+import { GROUPS, type Asset, type AssetGroup } from './types';
 
 const titleCase = (id: string) => id.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const materialLabels: Record<string, string> = { tile: 'Tile', wood: 'Wood', 'marble-stone': 'Stone & marble', metal: 'Metal', fabric: 'Fabric', leather: 'Leather', brick: 'Brick', concrete: 'Concrete', solid: 'Solid colours', glass: 'Glass', wallpaper: 'Wallpaper', 'pvc-panel': 'Wall panels', outdoor: 'Outdoor finishes', wicker: 'Wicker' };
@@ -22,6 +24,8 @@ const dimensions = (values: number[]) => values.map(n => Number(n.toFixed(2))).j
 
 export function getAssetCatalog(): Asset[] {
   const assets: Asset[] = [];
+  const hideLegacyFurniture = (process.env.HIDE_LEGACY_FURNITURE ??
+    String(process.env.VERCEL_ENV === 'production')) === 'true';
   const add = (group: AssetGroup, category: string, categoryLabel: string, data: Omit<Asset, 'group' | 'category' | 'categoryLabel'>) => assets.push({ group, category: `${group}-${category}`, categoryLabel, ...data, image: group === 'Materials' ? data.image : localImage(`/previews/studio/${group}-${data.sourceId}.webp`) ?? data.image });
 
   // Both material pickers are still used in the editor. Prefer the universal
@@ -39,15 +43,29 @@ export function getAssetCatalog(): Asset[] {
     if (model?.available === false) continue;
     const custom = CUSTOM_ASSETS[item.type as keyof typeof CUSTOM_ASSETS];
     const gaming = Object.hasOwn(GAMING_ASSETS, item.type);
-    const category = gaming ? 'gaming' : item.category;
+    const design = studio[item.type as keyof typeof studio];
+    if (design) {
+      const { group, label, url, width, depth, height, finish } = design;
+      add('Furniture', group, titleCase(group), {
+        id: 'furniture:' + item.type, sourceId: item.type, name: label, modelUrl: url,
+        image: localImage(getPreviewUrl(item.type)),
+        description: label + ' in ' + finish + '. Find it under ' + categoryLabels[item.category] + ' in the editor.',
+        properties: [['Finish', finish], ['Estimated width × depth × height', [width, depth, height].map(v => Math.round(v * 100)).join(' × ') + ' cm']],
+      });
+      continue;
+    }
+    const sofa = sofas[item.type as keyof typeof sofas];
+    if (hideLegacyFurniture && !sofa) continue;
+    const chair = item.type.startsWith('armchair_');
+    const category = sofa ? (chair ? 'armchairs' : 'sofas') : gaming ? 'gaming' : item.category;
     const placement = { type: item.type as FurnitureType, scale: 1, x: 0, z: 0, rotation: 0, id: item.type };
     const { w, d } = getFurnitureFootprintFor(placement);
     const size = custom?.size ?? (model && item.type !== 'lamp' ? [w, resolvedFurnitureHeight(placement), d] : undefined);
     add('Furniture', category, categoryLabels[category] ?? titleCase(category), {
       id: `furniture:${item.type}`, sourceId: item.type, name: item.label,
-      image: localImage(getPreviewUrl(item.type)),
-      description: 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
-      properties: [['Category', categoryLabels[category] ?? titleCase(category)], ['Asset type', custom ? 'Parametric model' : 'Furniture model'], ...(size ? [['Default model size (W × H × D)', dimensions([...size])]] as [string, string][] : [])],
+      image: localImage(getPreviewUrl(item.type)), modelUrl: sofa?.url,
+      description: sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
+      properties: sofa ? [['Finish', sofa.finish], ['Width × depth × height', [sofa.width, sofa.depth, sofa.height].map(v => Math.round(v * 100)).join(' × ') + ' cm'], ['Seat height (approx.)', sofa.seat + ' cm']] : [['Category', categoryLabels[category] ?? titleCase(category)], ['Asset type', custom ? 'Parametric model' : 'Furniture model'], ...(size ? [['Default model size (W × H × D)', dimensions([...size])]] as [string, string][] : [])],
     });
   }
   for (const [id, name] of Object.entries(LIGHT_FIXTURE_LABELS)) {
@@ -66,6 +84,6 @@ export function getAssetCatalog(): Asset[] {
     const footprint = OUTDOOR_OBJECT_FOOTPRINTS[id as keyof typeof OUTDOOR_OBJECT_FOOTPRINTS];
     add('Outdoor', 'landscape', 'Landscape & outdoor', { id: `outdoor:${id}`, sourceId: id, name, description: 'Extend your design outdoors with landscape, terrace, and street elements.', properties: [['Category', 'Outdoor'], ['Default footprint (W × D)', dimensions([footprint.w, footprint.d])]] });
   }
-  const order = ['Materials-tile', 'Materials-wood', 'Materials-marble-stone', 'Materials-metal'];
-  return assets.sort((a, b) => (order.includes(a.category) ? order.indexOf(a.category) : 99) - (order.includes(b.category) ? order.indexOf(b.category) : 99));
+  const order = ['Furniture-sofas', 'Furniture-armchairs', 'Furniture-dining-seating', 'Furniture-dining-tables', 'Furniture-media-consoles', 'Furniture-poufs', 'Furniture-bookcases', 'Furniture-table-lamps', 'Furniture-styling', 'Furniture-beds', 'Furniture-wardrobes', 'Furniture-side-tables', 'Furniture-floor-lamps', 'Furniture-seating', 'Materials-tile', 'Materials-wood', 'Materials-marble-stone', 'Materials-metal'];
+  return assets.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || (order.includes(a.category) ? order.indexOf(a.category) : 99) - (order.includes(b.category) ? order.indexOf(b.category) : 99));
 }

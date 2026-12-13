@@ -10,11 +10,11 @@ import dynamic from 'next/dynamic'
 import { TOOL_CURSORS, Toolbar } from './Tools/ToolBar'
 import { brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from "./lib/brand-theme"
 import { isCustomAsset } from "./lib/custom-furniture"
-import { Annotation, ClosedShape, DEFAULT_FP, DEFAULT_SCENE_CONFIG, EditorOpening, EditorRoom, EditorTool, FloorPlanState, FURNITURE_CATEGORIES, FurnitureCategory, getFurnitureByCategory, isFurnitureNew, KEY_TO_DEFAULT_TOOL, LineNode, LineSegment, MIN_ROOM, PlacedWallDecor, PX_PER_M, STAIRS_FOOTPRINTS, WALL_DECOR_DEFAULTS, WallDecorType } from './lib/constants'
+import { Annotation, ClosedShape, DEFAULT_FP, DEFAULT_SCENE_CONFIG, EditorOpening, EditorRoom, EditorTool, FloorPlanState, KEY_TO_DEFAULT_TOOL, LineNode, LineSegment, MIN_ROOM, PlacedWallDecor, PX_PER_M, STAIRS_FOOTPRINTS, WALL_DECOR_DEFAULTS, WallDecorType } from './lib/constants'
 import { bboxForEntity, bboxFullyInside, deriveClosedPolygons, getFloorContentBounds, getSegmentOpeningWorldPos, getWallHit, labelForHover, roomContainsPoint, snapFurniture, snapM, toCanvas, toWorld, tryConvertClosedLineShape, uid } from '@/lib/helpers'
 import * as THREE from 'three'
 import * as Icons from 'lucide-react'
-import { ScrollableList } from '../ui/ScrollableList'
+import { FurnitureFlyoutContent } from './FurnitureFlyoutContent'
 import { matchClosedShape, MaterialsPanel } from './MaterialsPanel'
 import type { Scene3DHandle } from './3DScene'
 import { PropsPanel } from './PropsPanel'
@@ -39,7 +39,7 @@ import { duplicateClosedShape, duplicateRoom, MirrorAxis, mirrorRoom } from './l
 import { duplicateFurniture, duplicateOpening, duplicateOutdoorObject, duplicateStairs, duplicateWallDecor } from './lib/duplicate-items'
 import { FloatingDock } from '../ui/FloatingDock'
 import { useFurnitureCollisions } from './hooks/useFurnitureCollisions'
-import { CATEGORY_LABELS, FurnitureType, getFurnitureFootprintFor, PlacedFurniture } from './lib/furniture-constants'
+import { FurnitureType, getFurnitureFootprintFor, PlacedFurniture } from './lib/furniture-constants'
 import { classifySelection, getSelectionAnchorWorld, QuickActionMenu } from './QuickActionMenu'
 import { RoomTemplate, WallPreset } from './lib/presets'
 import { normalizeWallSegments, splitWallSegment } from './lib/wall-segments'
@@ -59,7 +59,7 @@ import { WalkMinimap } from './WalkMinimap'
 import type { WalkPose } from './WalkModeControls'
 import { useAnimatedMount } from './hooks/useAnimatedMount'
 import { getToolGroups } from './lib/tool-constants'
-import { getPreviewUrl } from './mesh/furniture-model-registry'
+
 
 const EditorPreview = dynamic(() => import('./EditorPreview'), {
     ssr: false,
@@ -339,10 +339,8 @@ export default function FloorPlanEditor({
     // Furniture placement + collisions
     // ─────────────────────────────────────────────────────────────────────────
     const [selectedFurnitureType, setSelectedFurnitureType] = useState<string>('sofa')
-    const [openFurnitureCats, setOpenFurnitureCats] = useState<any>(new Set(FURNITURE_CATEGORIES.map(c => c.id)))
     const { checkCollisions, overlappingRef, hasChanged, clear } = useFurnitureCollisions()
     const [overlappingIds, setOverlappingIds] = useState<Set<string>>(new Set())
-    const furnitureByCategory = useMemo(() => getFurnitureByCategory(), [])
     // ─────────────────────────────────────────────────────────────────────────
     // Annotations
     // ─────────────────────────────────────────────────────────────────────────
@@ -3512,21 +3510,12 @@ export default function FloorPlanEditor({
     const toolGroups = useMemo(
         () =>
             getToolGroups({
-                furnitureByCategory,
-                openFurnitureCats,
-                setOpenFurnitureCats,
-                selectedFurnitureType,
-                setSelectedFurnitureType,
-                isFurnitureNew,
                 armedWallPresetId,
                 armedTemplateId,
                 armWallPreset,      // already (preset: WallPreset) => void — matches
                 armRoomTemplate,    // already (template: RoomTemplate) => void — matches
             }),
         [
-            furnitureByCategory,
-            openFurnitureCats,
-            selectedFurnitureType,
             armedWallPresetId,
             armedTemplateId,
             armWallPreset,
@@ -3719,147 +3708,7 @@ export default function FloorPlanEditor({
                         </div>
 
                         {tool === 'furniture' && furnitureAnchorRect && typeof document !== 'undefined' && createPortal(
-                            <div
-                                style={{
-                                    position: 'fixed',
-                                    top: furnitureAnchorRect.top,
-                                    left: furnitureAnchorRect.right + 10,
-                                    background: '#F5F1E8',
-                                    border: '1px solid #E8E0D0',
-                                    borderRadius: 12,
-                                    width: 280,
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    boxShadow: THEME.shadowLg,
-                                    overflow: 'hidden',
-                                    zIndex: 9999,
-                                }}
-                            >
-                                <div style={{
-                                    padding: '10px 12px',
-                                    borderBottom: '1px solid #E8E0D0',
-                                    fontSize: 10, fontWeight: 700, letterSpacing: '0.08em',
-                                    color: '#9B9280',
-                                }}>
-                                    FURNITURE
-                                </div>
-                                <div style={{ padding: '8px' }}>
-                                    <ScrollableList maxHeight={340}>
-                                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                            {(Object.keys(furnitureByCategory) as FurnitureCategory[]).map((catId, i) => {
-                                                const items = furnitureByCategory[catId]
-                                                if (!items || items.length === 0) return null
-                                                const isOpen = openFurnitureCats.has(catId)
-                                                const isLast = i === Object.keys(furnitureByCategory).length - 1
-                                                return (
-                                                    <div
-                                                        key={catId}
-                                                        style={{
-                                                            borderBottom: isLast ? 'none' : '1px solid #E8E0D0',
-                                                            overflow: 'hidden',
-                                                        }}
-                                                    >
-                                                        <button
-                                                            onClick={() => setOpenFurnitureCats((prev: any) => {
-                                                                const next = new Set(prev)
-                                                                next.has(catId) ? next.delete(catId) : next.add(catId)
-                                                                return next
-                                                            })}
-                                                            style={{
-                                                                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                                                                padding: '12px 6px', background: 'transparent', border: 'none',
-                                                                cursor: 'pointer', textAlign: 'left',
-                                                            }}
-                                                        >
-                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8A8270" strokeWidth="2.5"
-                                                                style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 150ms', flexShrink: 0 }}>
-                                                                <polyline points="9 18 15 12 9 6" />
-                                                            </svg>
-                                                            <span style={{
-                                                                fontSize: 12.5, fontWeight: 700, letterSpacing: '0.03em', flex: 1,
-                                                                color: '#5C5646', textTransform: 'uppercase',
-                                                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                                            }}>
-                                                                {CATEGORY_LABELS[catId]}
-                                                            </span>
-                                                            <span style={{
-                                                                fontSize: 12, fontWeight: 500, color: '#A39A85',
-                                                                flexShrink: 0, minWidth: 14, textAlign: 'right',
-                                                            }}>
-                                                                {items.length}
-                                                            </span>
-                                                        </button>
-
-                                                        {isOpen && (
-                                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 6px 10px' }}>
-                                                                {items.map(catalogEntry => {
-                                                                    const id = catalogEntry.type
-                                                                    const isNew = isFurnitureNew(catalogEntry)
-                                                                    const Icon = (Icons as any)[catalogEntry.icon] ?? Icons.Box
-                                                                    const selected = selectedFurnitureType === id
-                                                                    const previewUrl = getPreviewUrl(id)
-
-                                                                    return (
-                                                                        <button
-                                                                            key={id}
-                                                                            onClick={() => setSelectedFurnitureType(id)}
-                                                                            style={{
-                                                                                display: 'flex', alignItems: 'center', gap: 8,
-                                                                                padding: '6px 8px', borderRadius: 8, border: 'none',
-                                                                                background: selected ? 'rgba(139,125,90,0.12)' : 'transparent',
-                                                                                cursor: 'pointer', textAlign: 'left', width: '100%',
-                                                                            }}
-                                                                        >
-                                                                            <div style={{
-                                                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                                                width: 26, height: 26, borderRadius: 7, flexShrink: 0,
-                                                                                background: selected ? 'rgba(139,125,90,0.18)' : '#EFE9DC',
-                                                                                overflow: 'hidden',
-                                                                            }}>
-                                                                                {previewUrl ? (
-                                                                                    <img
-                                                                                        src={previewUrl}
-                                                                                        alt=""
-                                                                                        width={26}
-                                                                                        height={26}
-                                                                                        style={{ objectFit: 'cover', width: '100%', height: '100%' }}
-                                                                                        loading="lazy"
-                                                                                        onError={(e) => {
-                                                                                            ; (e.currentTarget as HTMLImageElement).style.display = 'none'
-                                                                                        }}
-                                                                                    />
-                                                                                ) : (
-                                                                                    <Icon size={14} strokeWidth={1.8} color={selected ? '#7A6E52' : '#A39A85'} />
-                                                                                )}
-                                                                            </div>
-                                                                            <span style={{
-                                                                                flex: 1, fontSize: 12, fontWeight: selected ? 600 : 400,
-                                                                                color: selected ? '#5C5646' : '#5C5646',
-                                                                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                                                            }}>
-                                                                                {catalogEntry.label}
-                                                                            </span>
-                                                                            {isNew && (
-                                                                                <span style={{
-                                                                                    fontSize: 9, fontWeight: 700, letterSpacing: '0.02em',
-                                                                                    color: '#fff', background: '#8A8270',
-                                                                                    borderRadius: 4, padding: '2px 5px', flexShrink: 0,
-                                                                                }}>
-                                                                                    NEW
-                                                                                </span>
-                                                                            )}
-                                                                        </button>
-                                                                    )
-                                                                })}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    </ScrollableList>
-                                </div>
-                            </div>,
+                            <FurnitureFlyoutContent selected={selectedFurnitureType} onPick={setSelectedFurnitureType} anchor={furnitureAnchorRect} />,
                             document.body
                         )}
 

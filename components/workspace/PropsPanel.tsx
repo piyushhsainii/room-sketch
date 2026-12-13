@@ -1,3 +1,5 @@
+import materialNames from './lib/furniture-authored-materials.json'
+import { furnitureSurface, FURNITURE_SURFACES } from './lib/furniture-surface'
 import { toggleLightPower } from './lib/light-power'
 import { applyShapeExteriorMaterial, deriveClosedPolygons, getSegmentOpeningWorldPos, segmentsForShape, snapFurniture, snapM, uid } from "@/lib/helpers"
 import { THEME } from "./FloorPlanEditor"

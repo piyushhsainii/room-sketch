@@ -1,6 +1,6 @@
 import { partGeometry } from './lib/part-geometry'
 // FurnitureRenderer.tsx
-import { Suspense, useContext } from 'react'
+import { Suspense, useContext, useState } from 'react'
 import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
 import { customFurnitureSize, PlacedFurniture } from './lib/furniture-constants'
 import { FURNITURE_MODELS } from './mesh/furniture-model-registry'
@@ -17,6 +17,7 @@ import { REFERENCE_FURNITURE } from './lib/reference-furniture'
 import { ReferenceFurnitureMesh } from './mesh/ReferenceFurnitureMesh'
 import { furnitureLight } from './lib/light-controls'
 import { poweredLight } from './lib/light-power'
+import { FurnitureSuspended } from './lib/furniture-quality'
 import { SceneLightsEnabled } from './lib/render-policy'
 import { LightFixtureMesh } from './mesh/lights-mesh'
 import type { PlacedLight } from './lights-constant'
@@ -24,6 +25,7 @@ import type { PlacedLight } from './lights-constant'
 
 export function FurnitureRenderer(props: {
     f: PlacedFurniture
+    instances?: PlacedFurniture[]
     selected?: boolean
     interactive?: boolean
     overlapping?: boolean
@@ -32,20 +34,25 @@ export function FurnitureRenderer(props: {
     transparent?: boolean
     realLight?: boolean
 }) {
-    const { f } = props
+    const { f, instances } = props
+    const [unsupported, setUnsupported] = useState(false)
+    if (useContext(FurnitureSuspended)) return null
     const legacyLight = furnitureLight(f)
     if (legacyLight) return <LegacyLightFurniture {...props} light={legacyLight} />
     if (isRug(f.type)) return <RugFurniture {...props} />
     if (isCustomAsset(f.type)) return <CustomFurniture {...props} asset={f.type} />
     const def = FURNITURE_MODELS[f.type]
 
-    const fallback = <FurnitureMesh {...props} />
+    const fallback = instances
+        ? instances.map(item => <FurnitureMesh key={item.id} f={item} />)
+        : <FurnitureMesh {...props} />
+    if (instances && unsupported) return instances.map(item => <FurnitureRenderer key={item.id} f={item} />)
     return (
         <>
         {REFERENCE_FURNITURE.has(f.type) && !f.forceProcedural && f.variant !== 'classical' ? <ReferenceFurnitureMesh {...props} /> : (!def || f.forceProcedural) ? fallback :
         <GLTFErrorBoundary key={f.type} fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'model_fallback' } }}>{fallback}</group>}>
             <Suspense fallback={<group userData={{ reviewAsset: { asset: f.type, kind: 'loading' } }}>{fallback}</group>}>
-                <GLTFFurnitureMesh {...props} def={def} />
+                <GLTFFurnitureMesh {...props} def={def} onBatchUnsupported={setUnsupported} />
             </Suspense>
         </GLTFErrorBoundary>
         }

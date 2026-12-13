@@ -89,17 +89,22 @@ function buildFlatColorExportGraph(sceneRoot: THREE.Object3D): THREE.Group {
       // no maps, no event listeners needed
     });
 
-    const exportMesh = new THREE.Mesh(mesh.geometry.clone(), flatMat);
-    exportMesh.name = mesh.name || "mesh";
-    exportMesh.matrix.copy(mesh.matrixWorld);
-    exportMesh.matrix.decompose(
-      exportMesh.position,
-      exportMesh.quaternion,
-      exportMesh.scale,
-    );
-    exportMesh.matrixAutoUpdate = true;
-
-    root.add(exportMesh);
+    const geometry = mesh.geometry.clone();
+    const addMesh = (worldMatrix: THREE.Matrix4) => {
+      const exportMesh = new THREE.Mesh(geometry, flatMat);
+      exportMesh.name = mesh.name || "mesh";
+      worldMatrix.decompose(exportMesh.position, exportMesh.quaternion, exportMesh.scale);
+      root.add(exportMesh);
+    };
+    if (mesh instanceof THREE.InstancedMesh) {
+      const instanceMatrix = new THREE.Matrix4();
+      for (let index = 0; index < mesh.count; index++) {
+        mesh.getMatrixAt(index, instanceMatrix);
+        addMesh(instanceMatrix.premultiply(mesh.matrixWorld));
+      }
+    } else {
+      addMesh(mesh.matrixWorld);
+    }
   });
 
   return root;

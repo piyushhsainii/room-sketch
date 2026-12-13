@@ -1,5 +1,8 @@
 'use client'
 import {acquireSceneMaterial,releaseSceneMaterial} from '../lib/scene-material-cache'
+import { FurnitureQuality, furnitureModelUrl } from '../lib/furniture-quality'
+import { useFurnitureDetail } from '../lib/use-furniture-detail'
+import { useFurnitureGLTF } from '../lib/use-furniture-gltf'
 import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -14,7 +17,9 @@ import { useTextureMaterialProps } from './furnitureMesh'
 import { useClickVsDrag } from '@/lib/helpers'
 import { FURNITURE_SIZE_MULTIPLIER as GLB_DEFAULT_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { removeSurfaceMaps, SceneTextures } from '../texture/scene-textures'
+import { retainFurnitureModel } from '../lib/furniture-model-cache'
 import { staticFurnitureTemplate } from '../lib/static-furniture-template'
+import { mountFurnitureBatch } from '../lib/furniture-batches'
 import { furnitureYaw } from '../lib/furniture-transform'
 import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
 import { SceneRenderOptimizations } from '../lib/render-policy'
@@ -26,9 +31,20 @@ const _furnitureMatById = new Map(
     getMaterialsFor('furniture').map(m => [m.id, m])
 )
 
+function usePartMaterial(part: NonNullable<PlacedFurniture['partMaterials']>[keyof NonNullable<PlacedFurniture['partMaterials']>], fallbackScale: number) {
+    const material = part?.materialId ? _furnitureMatById.get(part.materialId) : undefined
+    const tint = part?.tint
+    const urls = useMemo(() => furnitureMaterialUrls(material, tint), [material, tint])
+    const scale = material?.textureScale ?? fallbackScale
+    const { textures } = useTextureMaterialProps(urls, scale, scale, false)
+    return useMemo(() => ({ material, tint, textures }), [material, tint, textures])
+}
+
 export function GLTFFurnitureMesh({
     f,
     def,
+    instances,
+    onBatchUnsupported,
     selected = false,
     interactive = false,
     overlapping = false,
@@ -38,6 +54,8 @@ export function GLTFFurnitureMesh({
 }: {
     f: PlacedFurniture
     def: FurnitureModelDef
+    instances?: PlacedFurniture[]
+    onBatchUnsupported?: (unsupported: boolean) => void
     selected?: boolean
     interactive?: boolean
     overlapping?: boolean
@@ -55,12 +73,20 @@ export function GLTFFurnitureMesh({
     const [hovered, setHovered] = useState(false)
 
     const gl = useThree(state=>state.gl)
+    const invalidate = useThree(state => state.invalidate)
 
     // -------------------------------------------------------------------------
     // LOAD GLB
     // -------------------------------------------------------------------------
 
-    const { scene } = useGLTF(def.url)
+    const quality = useContext(FurnitureQuality)
+    const detail = useFurnitureDetail(quality, optimize && !!def.hasLevels, f.x, f.heightOffset ?? 0, f.z,
+        Math.max(f.targetWidth ?? def.nativeSize[0], f.targetHeight ?? def.nativeSize[1], f.targetDepth ?? def.nativeSize[2]) * (f.scale ?? 1), groupRef)
+    const sourceUrl = furnitureModelUrl(def.url, detail, def.hasLevels)
+    const { scene, url } = useFurnitureGLTF(sourceUrl)
+    useEffect(() => {
+        if (def.hasLevels) return retainFurnitureModel(url, scene, useGLTF.clear)
+    }, [url, scene, def.hasLevels])
 
     /*
      * Clone the GLB so that changing materials/textures on this furniture
@@ -120,11 +146,11 @@ export function GLTFFurnitureMesh({
         const d = baseDepth * userScale
 
 
-        const sx = (w / measuredSize[0]) * GLB_DEFAULT_SIZE_MULTIPLIER   // 1.3
+        const sx = (w / measuredSize[0]) * (def.trueScale ? 1 : GLB_DEFAULT_SIZE_MULTIPLIER)
 
         const sz =
             (d / measuredSize[2]) *
-            GLB_DEFAULT_SIZE_MULTIPLIER
+            (def.trueScale ? 1 : GLB_DEFAULT_SIZE_MULTIPLIER)
 
         // Match reference meshes and host anchors, including registered heights.
         // This branch is GLTF even for types that also have a reference template.
@@ -195,8 +221,26 @@ export function GLTFFurnitureMesh({
     )
     // Authored models contain flat colors. Supply actual surface maps even when
     // no explicit finish was selected, retaining each slot's color/palette.
-    const { textures: woodTextures } = useTextureMaterialProps(furnitureMaterialUrls(MATERIAL_REGISTRY.wood, '#FFFFFF'), .1, .1, false)
-    const { textures: fabricTextures } = useTextureMaterialProps(furnitureMaterialUrls(MATERIAL_REGISTRY.fabric, '#FFFFFF'), .1, .1, false)
+    const woodPart = usePartMaterial(f.partMaterials?.wood, textureScale)
+    const upholsteryPart = usePartMaterial(f.partMaterials?.upholstery, textureScale)
+    const metalPart = usePartMaterial(f.partMaterials?.metal, textureScale)
+    const parts = useMemo(() => ({ wood: woodPart, upholstery: upholsteryPart, metal: metalPart }), [woodPart, upholsteryPart, metalPart])
+    const needed = useMemo(() => {
+        const surfaces = new Set<string>()
+        scene.traverse(node => {
+            if (!(node instanceof THREE.Mesh) || !node.geometry.attributes.uv) return
+            for (const mat of [node.material].flat()) {
+                const slot = furnitureSurface(mat.name)
+                if (slot && !parts[slot].material && (!mat.normalMap || !mat.roughnessMap) &&
+                    !(overrideMat && furnitureOverrideAllowed(mat.name, def.materialSlots, overrideMat.category))) {
+                    surfaces.add(slot)
+                }
+            }
+        })
+        return surfaces
+    }, [scene, overrideMat, def, parts])
+    const { textures: woodTextures } = useTextureMaterialProps(needed.has('wood') ? furnitureMaterialUrls(MATERIAL_REGISTRY.wood, '#FFFFFF') : null, .1, .1, false)
+    const { textures: fabricTextures } = useTextureMaterialProps(needed.has('upholstery') ? furnitureMaterialUrls(MATERIAL_REGISTRY.fabric, '#FFFFFF') : null, .1, .1, false)
     // -------------------------------------------------------------------------
     // DEBUG GLTF MATERIALS / UVs
     // -------------------------------------------------------------------------
@@ -254,9 +298,9 @@ export function GLTFFurnitureMesh({
 
     useEffect(() => {
         const restored: { mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; materials: THREE.Material[] }[] = []
-        const signature=JSON.stringify([f.finishPalette,f.materialTint,f.type,def.materialSlots,overrideMat,
+        const signature=JSON.stringify([f.partMaterials, f.finishPalette,f.materialTint,f.type === 'mirror',def.materialSlots,overrideMat,
             opacity,itemTransparent,showTextures,cheapGlass,textureScale,
-            [textures,woodTextures,fabricTextures].map(maps=>Object.entries(maps).map(([name,texture])=>[name,texture?.uuid]))])
+            [textures,woodTextures,fabricTextures,woodPart.textures,upholsteryPart.textures,metalPart.textures].map(maps=>Object.entries(maps).map(([name,texture])=>[name,texture?.uuid]))])
         cloned.traverse((obj) => {
             const mesh = obj as THREE.Mesh
 
@@ -299,7 +343,11 @@ export function GLTFFurnitureMesh({
 
                 const matName = srcMaterial.name
 
-                const eligible = furnitureOverrideAllowed(matName, def.materialSlots, overrideMat?.category)
+                const surface = furnitureSurface(matName)
+                const part = surface ? parts[surface] : undefined
+                const activeMaterial = part?.material ?? overrideMat
+                const activeTextures = part?.material ? part.textures : textures
+                const eligible = !!part?.material || furnitureOverrideAllowed(matName, def.materialSlots, overrideMat?.category)
 
                 /*
                  * Material slots that aren't intended for furniture
@@ -314,7 +362,7 @@ export function GLTFFurnitureMesh({
                     mat instanceof THREE.MeshPhysicalMaterial
                 ) {
                     const surface = furnitureSurface(matName)
-                    if (surface && (!overrideMat || !eligible)) {
+                    if (surface && (!activeMaterial || !eligible)) {
                         const defaults = surface === 'wood' ? woodTextures : surface === 'upholstery' ? fabricTextures : {}
                         if (showTextures) {
                             mat.normalMap ??= defaults.normalMap ?? null
@@ -323,20 +371,20 @@ export function GLTFFurnitureMesh({
                         applyFurnitureSurface(mat, surface, f.finishPalette, showTextures)
                         if (mat.roughnessMap) mat.roughness = 1
                     }
-                    if (/glass|mirror/i.test(matName) && (!overrideMat || !eligible)) applyFurnitureGlazing(mat, f.type === 'mirror')
-                    if (overrideMat && eligible) {
+                    if (/glass|mirror/i.test(matName) && (!activeMaterial || !eligible)) applyFurnitureGlazing(mat, f.type === 'mirror')
+                    if (activeMaterial && eligible) {
                         // The selected finish replaces every surface map on eligible slots.
                         // Keeping old packed metal/roughness or normal maps would contaminate it.
-                        mat.map = textures.map ?? null
-                        mat.normalMap = textures.normalMap ?? null
-                        mat.roughnessMap = textures.roughnessMap ?? null
+                        mat.map = activeTextures.map ?? null
+                        mat.normalMap = activeTextures.normalMap ?? null
+                        mat.roughnessMap = activeTextures.roughnessMap ?? null
                         mat.metalnessMap = null
                         mat.aoMap = null
                         mat.vertexColors = false
-                        mat.color.set(furnitureMaterialColor(overrideMat, !!textures.map, f.materialTint))
-                        mat.roughness = textures.roughnessMap ? 1 : overrideMat.roughness ?? .7
-                        mat.metalness = overrideMat.metalness ?? 0
-                        for (const texture of Object.values(textures)) {
+                        mat.color.set(furnitureMaterialColor(activeMaterial, !!activeTextures.map, part?.material ? part.tint : part?.tint ?? f.materialTint))
+                        mat.roughness = activeTextures.roughnessMap ? 1 : activeMaterial.roughness ?? .7
+                        mat.metalness = activeMaterial.metalness ?? 0
+                        for (const texture of Object.values(activeTextures)) {
                             texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
                         }
                     }
@@ -364,6 +412,7 @@ export function GLTFFurnitureMesh({
                     mat.needsUpdate = true
                 }
 
+                if (part?.tint && !part.material && mat instanceof THREE.MeshStandardMaterial) mat.color.set(part.tint)
                 return mat
             }))
 
@@ -377,7 +426,12 @@ export function GLTFFurnitureMesh({
                     : newMaterials[0]
         })
 
+        const removeBatch = instances && groupRef.current && mountFurnitureBatch(groupRef.current, cloned, instances, def.rotationOffset?.[1] ?? 0)
+        if (instances && !removeBatch) onBatchUnsupported?.(true)
+        if (instances) invalidate()
+
         return () => {
+            if (removeBatch) removeBatch()
             for (const { mesh, original, materials } of restored) {
                 mesh.material = original
                 materials.forEach(releaseSceneMaterial)
@@ -392,6 +446,9 @@ export function GLTFFurnitureMesh({
          */
     }, [
         cloned,
+        instances,
+        onBatchUnsupported,
+        invalidate,
         overrideMat,
         f.finishPalette,
         f.materialTint,

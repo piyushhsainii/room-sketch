@@ -8,7 +8,8 @@ import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 import { SceneTextures } from '../texture/scene-textures'
 import { furnitureYaw } from '../lib/furniture-transform'
-import { applyFurnitureSurface, furnitureBodySurface, furnitureTextureView, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
+import { sharedFurnitureTexture, retainFurnitureTextures } from '../lib/furniture-texture-library'
+import { applyFurnitureSurface, furnitureBodySurface, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
@@ -157,8 +158,8 @@ export function useTextureMaterialProps(
     }, [urls])
 
     const views = React.useMemo(() => Object.fromEntries(Object.entries(textures).map(([role, source]) =>
-        [role, furnitureTextureView(source, role, repeatX, repeatY, flipY)])), [textures, repeatX, repeatY, flipY])
-    React.useEffect(() => () => Object.values(views).forEach(texture => texture.dispose()), [views])
+        [role, sharedFurnitureTexture(source, role, repeatX, repeatY, flipY)])), [textures, repeatX, repeatY, flipY])
+    React.useEffect(() => retainFurnitureTextures(Object.values(views)), [views])
     React.useEffect(() => { invalidate() }, [views, invalidate])
 
     return { textures: views, status }

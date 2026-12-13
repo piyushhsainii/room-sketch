@@ -1,3 +1,5 @@
+import studio from './studio.json'
+import sofas from './sofas.json'
 import type { FurnitureVariantId } from './furniture-variants'
 import {
   FURNITURE_CATALOG,
@@ -9,6 +11,8 @@ import { GAMING_ASSETS, isGamingAsset } from './gaming-catalog';
 import type { IndoorAnchor } from './indoor-anchors';
 
 export type FurnitureType =
+  | keyof typeof studio
+  | keyof typeof sofas
   | FurnitureVariantId
   | CustomAssetId
   | "sofa"
@@ -69,6 +73,7 @@ export type PlacedFurniture = {
   materialId?: string;
   /** Base-color replacement that retains the selected finish's grain/roughness maps. */
   materialTint?: string;
+  partMaterials?: Partial<Record<'wood' | 'upholstery' | 'metal', { materialId?: string; tint?: string }>>;
   variant?: FurnitureVariant;
   orientation?: FurnitureOrientation;
   heightOffset?: number;
@@ -102,11 +107,11 @@ export function getFurnitureFootprint(
   const w =
     (def?.defaultTargetWidth ?? def?.nativeSize?.[0] ?? 1) *
     s *
-    FURNITURE_SIZE_MULTIPLIER;
+    (def?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER);
   const d =
     (def?.defaultTargetDepth ?? def?.nativeSize?.[2] ?? 1) *
     s *
-    FURNITURE_SIZE_MULTIPLIER;
+    (def?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER);
   return { w, d };
 }
 
@@ -116,7 +121,7 @@ export function getFurnitureFootprintFor(
 ) {
   const size = f.type === 'custom_model' && f.modelParts?.length ? modelBounds(f.modelParts).size : undefined;
   const base = size ? { w: size[0], d: size[2] } : getFurnitureFootprint(f.type, 1);
-  const factor = isGamingAsset(f.type) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+  const factor = isGamingAsset(f.type) || FURNITURE_MODELS[f.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
   return {
     w: (f.targetWidth === undefined ? base.w : f.targetWidth * factor) * scale,
     d: (f.targetDepth === undefined ? base.d : f.targetDepth * factor) * scale,
@@ -144,6 +149,8 @@ export const FURNITURE_COLORS: Record<FurnitureType, string> = {
   cafe_banquette: '#79856B',
   cafe_espresso: '#8E774F',
   cafe_display: '#6E8589',
+  ...Object.fromEntries(Object.entries(studio).map(([id, item]) => [id, item.planColor])) as Record<keyof typeof studio, string>,
+  ...Object.fromEntries(Object.keys(sofas).map(id => [id, '#786758'])) as Record<keyof typeof sofas, string>,
   sofa: '#8A806F',
   bed: '#82789B',
   dining_table: '#9B7D5F',

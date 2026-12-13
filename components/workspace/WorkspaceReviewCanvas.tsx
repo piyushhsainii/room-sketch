@@ -9,7 +9,7 @@ import type { CameraView } from './lib/camera'
 import type { ReviewView } from './lib/workspace-review-views'
 import { SceneRenderOptimizations } from './lib/render-policy'
 
-type Input = { document: DesignDocument; floor: string; view: ReviewView; benchmarkLegacy?: boolean }
+type Input = { document: DesignDocument; floor: string; view: ReviewView; benchmarkLegacy?: boolean; benchmarkDisableFurnitureBatches?: boolean }
 
 export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchmark?: boolean }) {
     const [input, setInput] = useState<Input | null>(null)
@@ -44,7 +44,7 @@ export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchma
             activeFloorId={floor.id} activeFp={floor.state} sceneConfig={input.document.sceneConfig}
             viewMode={exterior ? 'stacked-full' : 'single'} showUnderlay={false}
             inspection={interior || exterior ? 'solid' : 'cutaway'} roof={exterior ? plan.roof : undefined}
-            designed={!!plan.styleProfile} cutoutDrawInProgress={false} />
+            allowFurnitureBatches={!allowBenchmark || !input.benchmarkDisableFurnitureBatches} designed={!!plan.styleProfile} cutoutDrawInProgress={false} />
         </SceneRenderOptimizations.Provider>
     </main>
 }

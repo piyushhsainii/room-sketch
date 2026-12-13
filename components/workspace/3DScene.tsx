@@ -32,6 +32,7 @@ import { getPreviewFloors } from "./lib/floor-view"
 import { getStairConnections, withStairOpenings } from "./lib/stair-connections"
 import { StairsMesh } from "./mesh/stairsMesh"
 
+import { FurnitureQuality } from './lib/furniture-quality'
 import { SceneTextures } from "./texture/scene-textures"
 import { resolveRealLightIds } from './lib/render-light-budget'
 import { SceneShadowCache } from './SceneShadowCache'
@@ -72,6 +73,7 @@ type Scene3DProps = {
     walkPoseRef?: RefObject<WalkPose | null>
     onExitWalk?: () => void
     interactiveMode?: boolean
+    allowFurnitureBatches?: boolean
     selectedId?: string | null
     onSelect?: (id: string | null) => void
     objectPanel?: ReactNode
@@ -108,6 +110,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         walkPoseRef,
         onExitWalk,
         interactiveMode = false,
+        allowFurnitureBatches = true,
         selectedId,
         onSelect,
         objectPanel,
@@ -425,6 +428,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     return (
         <SceneLightsEnabled.Provider value={cfg.lightsEnabled !== false}>
         <CheapPreviewGlass.Provider value={optimize}>
+        <FurnitureQuality.Provider value={quality}>
         <SceneTextures.Provider value={showTextures}>
             {optimize && <SceneShadowCache revision={shadowRevision} lightingRevision={cfg} transforming={shadowTransforming} />}
             <color attach="background" args={[weather==='fair'?SCENE_BG:atmosphere.sky]} />
@@ -507,6 +511,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                             fp={previewStates.get(floor.id)!}
                             stairCeilingCutouts={stairCeilingCutouts.get(floor.id)}
                             cfg={geometryCfg}
+                            batchFurniture={allowFurnitureBatches && optimize && !editing}
                             furnitureContactShadows={quality !== 'performance'}
                             inspection={displayMode}
                             xrayOpacity={xrayOpacity}
@@ -575,6 +580,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 </>
             )}
         </SceneTextures.Provider>
+        </FurnitureQuality.Provider>
         </CheapPreviewGlass.Provider>
         </SceneLightsEnabled.Provider>
     )

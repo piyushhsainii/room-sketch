@@ -1,3 +1,5 @@
+import studio from '../lib/studio.json'
+import sofas from '../lib/sofas.json'
 import { furnitureVariants } from '../lib/furniture-variants'
 // furniture-model-registry.ts
 import { CUSTOM_ASSET_ENTRIES } from "../lib/custom-furniture";
@@ -11,6 +13,8 @@ import type { FurnitureCatalogEntry } from "../lib/constants";
 
 export interface FurnitureModelDef {
   url: string;
+  trueScale?: boolean;
+  hasLevels?: boolean;
   nativeSize: [number, number, number]; // fallback only — real size is measured at runtime
   rotationOffset?: [number, number, number];
   positionOffset?: [number, number, number]; // manual [x, y, z] nudge in meters, applied post-centering, in local (unscaled, unrotated) model space — for correcting pivot/visual-weight mismatches auto-centering can't solve generically
@@ -342,7 +346,42 @@ for (const { type, base, size } of furnitureVariants) {
   FURNITURE_MODELS[type] = { ...FURNITURE_MODELS[base]!, defaultTargetWidth, defaultTargetHeight, defaultTargetDepth };
 }
 
+const studioGroups: Record<string, Pick<FurnitureCatalogEntry, 'category' | 'icon'>> = {
+  'media-consoles': { category: 'storage', icon: 'Tv' },
+  'dining-tables': { category: 'tables', icon: 'Table' },
+  'dining-seating': { category: 'seating', icon: 'Armchair' },
+  bookcases: { category: 'storage', icon: 'BookOpen' },
+  poufs: { category: 'seating', icon: 'Armchair' },
+  'table-lamps': { category: 'lighting', icon: 'Lamp' },
+  styling: { category: 'decor', icon: 'Flower2' },
+  beds: { category: 'bedroom', icon: 'Bed' },
+  wardrobes: { category: 'storage', icon: 'Archive' },
+  'side-tables': { category: 'tables', icon: 'Table' },
+  'floor-lamps': { category: 'lighting', icon: 'Lamp' },
+};
+
+const studioEntries = Object.entries(studio).map(([type, item]) => {
+  const { url, width, height, depth, label, group } = item;
+  FURNITURE_MODELS[type] = {
+    url, hasLevels: true, trueScale: true, nativeSize: [width, height, depth],
+    defaultTargetWidth: width, defaultTargetHeight: height, defaultTargetDepth: depth,
+  };
+  return { type, label, ...studioGroups[group] };
+});
+
+const sofaEntries = Object.entries(sofas).map(([type, sofa]) => {
+  const { url, width, height, depth, label } = sofa;
+  FURNITURE_MODELS[type] = {
+    url, hasLevels: true, trueScale: true, nativeSize: [width, height, depth],
+    defaultTargetWidth: width, defaultTargetHeight: height, defaultTargetDepth: depth,
+    materialSlots: ['upholstery'],
+  };
+  return { type, label, icon: type.startsWith('armchair_') ? 'Armchair' : 'Sofa', category: 'seating' as const };
+});
+
 export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
+    ...sofaEntries,
+    ...studioEntries,
     ...furnitureVariants,
   // Seating
   { type: "sofa", label: "Sofa", icon: "Sofa", category: "seating" },

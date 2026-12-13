@@ -14,6 +14,7 @@ import { useSceneQuality } from './hooks/useSceneQuality';
 import { renderResolution } from './lib/render-resolution';
 import {ScenePreparation,useScenePreparing} from './ScenePreparation';
 import type {SceneWorkProgress} from './lib/scene-work-queue';
+import { FurnitureSuspended } from './lib/furniture-quality'
 import { SceneRenderOptimizations } from './lib/render-policy';
 
 const PhotorealisticPreview = dynamic(() => import('./PhotorealisticPreview'), { ssr: false })
@@ -42,6 +43,11 @@ function FirstSceneFrame({ onReady }: { onReady: () => void }) {
 
 export default function EditorPreview(props: Props) {
     const [showLightControls, setShowLightControls] = useState(true);
+    // A plan-only session should never initialize WebGL or fetch furniture.
+    // After first use, keep the camera mounted while the canvas is suspended.
+    const [opened, setOpened] = useState(!props.suspended)
+    useEffect(() => { if (!props.suspended) setOpened(true) }, [props.suspended])
+    if (props.suspended && !opened) return null
     // Reset readiness and camera together; React discards callbacks from old sessions.
     return <FloorPreview key={JSON.stringify([props.activeFloorId, props.viewMode, props.previewRevision])} {...props} showLightControls={showLightControls} toggleLightControls={() => setShowLightControls(value => !value)} />;
 }
@@ -108,7 +114,9 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
             >
                 <Suspense fallback={null}>
                     <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={loadingAssets} loaded={assetProgress.loaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
-                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} />
+                    <FurnitureSuspended.Provider value={suspended}>
+                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
+                    </FurnitureSuspended.Provider>
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                     </ScenePreparation>
                 </Suspense>

@@ -1,0 +1,1870 @@
+{
+  "/models/beds/bed_elephant.glb": {
+    "url": "/models/beds/bed_elephant.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_elephant.balanced.glb": {
+    "url": "/models/beds/bed_elephant.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_elephant.performance.glb": {
+    "url": "/models/beds/bed_elephant.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_alice.glb": {
+    "url": "/models/beds/bed_alice.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_alice.balanced.glb": {
+    "url": "/models/beds/bed_alice.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_alice.performance.glb": {
+    "url": "/models/beds/bed_alice.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_muscle.glb": {
+    "url": "/models/beds/bed_muscle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_muscle.balanced.glb": {
+    "url": "/models/beds/bed_muscle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_muscle.performance.glb": {
+    "url": "/models/beds/bed_muscle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_shell.glb": {
+    "url": "/models/beds/bed_shell.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_shell.balanced.glb": {
+    "url": "/models/beds/bed_shell.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_shell.performance.glb": {
+    "url": "/models/beds/bed_shell.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_curtis.glb": {
+    "url": "/models/beds/bed_curtis.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_curtis.balanced.glb": {
+    "url": "/models/beds/bed_curtis.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_curtis.performance.glb": {
+    "url": "/models/beds/bed_curtis.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_broadway.glb": {
+    "url": "/models/beds/bed_broadway.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_broadway.balanced.glb": {
+    "url": "/models/beds/bed_broadway.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_broadway.performance.glb": {
+    "url": "/models/beds/bed_broadway.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_kilian.glb": {
+    "url": "/models/beds/bed_kilian.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_kilian.balanced.glb": {
+    "url": "/models/beds/bed_kilian.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_kilian.performance.glb": {
+    "url": "/models/beds/bed_kilian.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_pearl.glb": {
+    "url": "/models/beds/bed_pearl.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_pearl.balanced.glb": {
+    "url": "/models/beds/bed_pearl.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_pearl.performance.glb": {
+    "url": "/models/beds/bed_pearl.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_onda.glb": {
+    "url": "/models/beds/bed_onda.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_onda.balanced.glb": {
+    "url": "/models/beds/bed_onda.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_onda.performance.glb": {
+    "url": "/models/beds/bed_onda.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_puff.glb": {
+    "url": "/models/beds/bed_puff.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_puff.balanced.glb": {
+    "url": "/models/beds/bed_puff.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_puff.performance.glb": {
+    "url": "/models/beds/bed_puff.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_baia.glb": {
+    "url": "/models/beds/bed_baia.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_baia.balanced.glb": {
+    "url": "/models/beds/bed_baia.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_baia.performance.glb": {
+    "url": "/models/beds/bed_baia.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_hakuna.glb": {
+    "url": "/models/beds/bed_hakuna.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_hakuna.balanced.glb": {
+    "url": "/models/beds/bed_hakuna.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_hakuna.performance.glb": {
+    "url": "/models/beds/bed_hakuna.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_roger.glb": {
+    "url": "/models/beds/bed_roger.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_roger.balanced.glb": {
+    "url": "/models/beds/bed_roger.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_roger.performance.glb": {
+    "url": "/models/beds/bed_roger.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_lips_xl.glb": {
+    "url": "/models/beds/bed_lips_xl.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_lips_xl.balanced.glb": {
+    "url": "/models/beds/bed_lips_xl.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_lips_xl.performance.glb": {
+    "url": "/models/beds/bed_lips_xl.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_bonnie.glb": {
+    "url": "/models/beds/bed_bonnie.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_bonnie.balanced.glb": {
+    "url": "/models/beds/bed_bonnie.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_bonnie.performance.glb": {
+    "url": "/models/beds/bed_bonnie.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_igea.glb": {
+    "url": "/models/beds/bed_igea.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_igea.balanced.glb": {
+    "url": "/models/beds/bed_igea.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_igea.performance.glb": {
+    "url": "/models/beds/bed_igea.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_net.glb": {
+    "url": "/models/beds/bed_net.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_net.balanced.glb": {
+    "url": "/models/beds/bed_net.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_net.performance.glb": {
+    "url": "/models/beds/bed_net.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_mary.glb": {
+    "url": "/models/beds/bed_mary.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_mary.balanced.glb": {
+    "url": "/models/beds/bed_mary.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/beds/bed_mary.performance.glb": {
+    "url": "/models/beds/bed_mary.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/wardrobes/wardrobe_fluted.glb": {
+    "url": "/models/wardrobes/wardrobe_fluted.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_fluted.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_fluted.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_fluted.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_fluted.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_glass.glb": {
+    "url": "/models/wardrobes/wardrobe_glass.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_glass.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_glass.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_glass.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_glass.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_louvered.glb": {
+    "url": "/models/wardrobes/wardrobe_louvered.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_louvered.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_louvered.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_louvered.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_louvered.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_handleless.glb": {
+    "url": "/models/wardrobes/wardrobe_handleless.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_handleless.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_handleless.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_handleless.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_handleless.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_drawers.glb": {
+    "url": "/models/wardrobes/wardrobe_drawers.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_drawers.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_drawers.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_drawers.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_drawers.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_vanity.glb": {
+    "url": "/models/wardrobes/wardrobe_vanity.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_vanity.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_vanity.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_vanity.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_vanity.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_bridge.glb": {
+    "url": "/models/wardrobes/wardrobe_bridge.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_bridge.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_bridge.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_bridge.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_bridge.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_slope.glb": {
+    "url": "/models/wardrobes/wardrobe_slope.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_slope.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_slope.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_slope.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_slope.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_modular.glb": {
+    "url": "/models/wardrobes/wardrobe_modular.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_modular.balanced.glb": {
+    "url": "/models/wardrobes/wardrobe_modular.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/wardrobes/wardrobe_modular.performance.glb": {
+    "url": "/models/wardrobes/wardrobe_modular.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/tables/side_table_nest.glb": {
+    "url": "/models/tables/side_table_nest.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_nest.balanced.glb": {
+    "url": "/models/tables/side_table_nest.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_nest.performance.glb": {
+    "url": "/models/tables/side_table_nest.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_marais.glb": {
+    "url": "/models/tables/side_table_marais.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_marais.balanced.glb": {
+    "url": "/models/tables/side_table_marais.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_marais.performance.glb": {
+    "url": "/models/tables/side_table_marais.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_noir.glb": {
+    "url": "/models/tables/side_table_noir.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_noir.balanced.glb": {
+    "url": "/models/tables/side_table_noir.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_noir.performance.glb": {
+    "url": "/models/tables/side_table_noir.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_bali.glb": {
+    "url": "/models/tables/side_table_bali.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_bali.balanced.glb": {
+    "url": "/models/tables/side_table_bali.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_bali.performance.glb": {
+    "url": "/models/tables/side_table_bali.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_luna.glb": {
+    "url": "/models/tables/side_table_luna.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_luna.balanced.glb": {
+    "url": "/models/tables/side_table_luna.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_luna.performance.glb": {
+    "url": "/models/tables/side_table_luna.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_hourglass.glb": {
+    "url": "/models/tables/side_table_hourglass.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_hourglass.balanced.glb": {
+    "url": "/models/tables/side_table_hourglass.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_hourglass.performance.glb": {
+    "url": "/models/tables/side_table_hourglass.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_forge.glb": {
+    "url": "/models/tables/side_table_forge.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_forge.balanced.glb": {
+    "url": "/models/tables/side_table_forge.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_forge.performance.glb": {
+    "url": "/models/tables/side_table_forge.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_loop.glb": {
+    "url": "/models/tables/side_table_loop.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_loop.balanced.glb": {
+    "url": "/models/tables/side_table_loop.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_loop.performance.glb": {
+    "url": "/models/tables/side_table_loop.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_gilt.glb": {
+    "url": "/models/tables/side_table_gilt.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_gilt.balanced.glb": {
+    "url": "/models/tables/side_table_gilt.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_gilt.performance.glb": {
+    "url": "/models/tables/side_table_gilt.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_cove.glb": {
+    "url": "/models/tables/side_table_cove.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_cove.balanced.glb": {
+    "url": "/models/tables/side_table_cove.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_cove.performance.glb": {
+    "url": "/models/tables/side_table_cove.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_reed.glb": {
+    "url": "/models/tables/side_table_reed.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_reed.balanced.glb": {
+    "url": "/models/tables/side_table_reed.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_reed.performance.glb": {
+    "url": "/models/tables/side_table_reed.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_teak.glb": {
+    "url": "/models/tables/side_table_teak.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_teak.balanced.glb": {
+    "url": "/models/tables/side_table_teak.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_teak.performance.glb": {
+    "url": "/models/tables/side_table_teak.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_folio.glb": {
+    "url": "/models/tables/side_table_folio.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_folio.balanced.glb": {
+    "url": "/models/tables/side_table_folio.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_folio.performance.glb": {
+    "url": "/models/tables/side_table_folio.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_porter.glb": {
+    "url": "/models/tables/side_table_porter.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_porter.balanced.glb": {
+    "url": "/models/tables/side_table_porter.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_porter.performance.glb": {
+    "url": "/models/tables/side_table_porter.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_arch.glb": {
+    "url": "/models/tables/side_table_arch.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_arch.balanced.glb": {
+    "url": "/models/tables/side_table_arch.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/tables/side_table_arch.performance.glb": {
+    "url": "/models/tables/side_table_arch.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_arc_glow.glb": {
+    "url": "/models/lamps/floor_lamp_arc_glow.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_arc_glow.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_arc_glow.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_arc_glow.performance.glb": {
+    "url": "/models/lamps/floor_lamp_arc_glow.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_linen_column.glb": {
+    "url": "/models/lamps/floor_lamp_linen_column.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_linen_column.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_linen_column.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_linen_column.performance.glb": {
+    "url": "/models/lamps/floor_lamp_linen_column.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_rattan_beam.glb": {
+    "url": "/models/lamps/floor_lamp_rattan_beam.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_rattan_beam.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_rattan_beam.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_rattan_beam.performance.glb": {
+    "url": "/models/lamps/floor_lamp_rattan_beam.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_brass_stem.glb": {
+    "url": "/models/lamps/floor_lamp_brass_stem.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_brass_stem.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_brass_stem.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_brass_stem.performance.glb": {
+    "url": "/models/lamps/floor_lamp_brass_stem.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_paper_drum.glb": {
+    "url": "/models/lamps/floor_lamp_paper_drum.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_paper_drum.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_paper_drum.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_paper_drum.performance.glb": {
+    "url": "/models/lamps/floor_lamp_paper_drum.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_wood_tripod.glb": {
+    "url": "/models/lamps/floor_lamp_wood_tripod.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_wood_tripod.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_wood_tripod.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_wood_tripod.performance.glb": {
+    "url": "/models/lamps/floor_lamp_wood_tripod.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_marble_base.glb": {
+    "url": "/models/lamps/floor_lamp_marble_base.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_marble_base.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_marble_base.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_marble_base.performance.glb": {
+    "url": "/models/lamps/floor_lamp_marble_base.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_boucle_shade.glb": {
+    "url": "/models/lamps/floor_lamp_boucle_shade.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_boucle_shade.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_boucle_shade.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_boucle_shade.performance.glb": {
+    "url": "/models/lamps/floor_lamp_boucle_shade.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_crane_arm.glb": {
+    "url": "/models/lamps/floor_lamp_crane_arm.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_crane_arm.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_crane_arm.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_crane_arm.performance.glb": {
+    "url": "/models/lamps/floor_lamp_crane_arm.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_globe_floor.glb": {
+    "url": "/models/lamps/floor_lamp_globe_floor.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_globe_floor.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_globe_floor.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_globe_floor.performance.glb": {
+    "url": "/models/lamps/floor_lamp_globe_floor.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_terracotta_torch.glb": {
+    "url": "/models/lamps/floor_lamp_terracotta_torch.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_terracotta_torch.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_terracotta_torch.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_terracotta_torch.performance.glb": {
+    "url": "/models/lamps/floor_lamp_terracotta_torch.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_black_iron_loop.glb": {
+    "url": "/models/lamps/floor_lamp_black_iron_loop.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_black_iron_loop.balanced.glb": {
+    "url": "/models/lamps/floor_lamp_black_iron_loop.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/lamps/floor_lamp_black_iron_loop.performance.glb": {
+    "url": "/models/lamps/floor_lamp_black_iron_loop.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_cloud.glb": {
+    "url": "/models/media/console_cloud.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_cloud.balanced.glb": {
+    "url": "/models/media/console_cloud.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_cloud.performance.glb": {
+    "url": "/models/media/console_cloud.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_whole.glb": {
+    "url": "/models/media/console_whole.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_whole.balanced.glb": {
+    "url": "/models/media/console_whole.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_whole.performance.glb": {
+    "url": "/models/media/console_whole.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_minimalist.glb": {
+    "url": "/models/media/console_minimalist.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_minimalist.balanced.glb": {
+    "url": "/models/media/console_minimalist.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_minimalist.performance.glb": {
+    "url": "/models/media/console_minimalist.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_plain.glb": {
+    "url": "/models/media/console_plain.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_plain.balanced.glb": {
+    "url": "/models/media/console_plain.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_plain.performance.glb": {
+    "url": "/models/media/console_plain.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_wall.glb": {
+    "url": "/models/media/console_wall.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_wall.balanced.glb": {
+    "url": "/models/media/console_wall.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_wall.performance.glb": {
+    "url": "/models/media/console_wall.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_floor.glb": {
+    "url": "/models/media/console_floor.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_floor.balanced.glb": {
+    "url": "/models/media/console_floor.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_floor.performance.glb": {
+    "url": "/models/media/console_floor.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_storage.glb": {
+    "url": "/models/media/console_storage.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_storage.balanced.glb": {
+    "url": "/models/media/console_storage.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_storage.performance.glb": {
+    "url": "/models/media/console_storage.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_corner.glb": {
+    "url": "/models/media/console_corner.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_corner.balanced.glb": {
+    "url": "/models/media/console_corner.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_corner.performance.glb": {
+    "url": "/models/media/console_corner.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_floating.glb": {
+    "url": "/models/media/console_floating.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_floating.balanced.glb": {
+    "url": "/models/media/console_floating.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_floating.performance.glb": {
+    "url": "/models/media/console_floating.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_panel.glb": {
+    "url": "/models/media/console_panel.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_panel.balanced.glb": {
+    "url": "/models/media/console_panel.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_panel.performance.glb": {
+    "url": "/models/media/console_panel.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_modular.glb": {
+    "url": "/models/media/console_modular.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_modular.balanced.glb": {
+    "url": "/models/media/console_modular.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_modular.performance.glb": {
+    "url": "/models/media/console_modular.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_bookshelf.glb": {
+    "url": "/models/media/console_bookshelf.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_bookshelf.balanced.glb": {
+    "url": "/models/media/console_bookshelf.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_bookshelf.performance.glb": {
+    "url": "/models/media/console_bookshelf.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/console_minimal.glb": {
+    "url": "/models/media/console_minimal.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_minimal.balanced.glb": {
+    "url": "/models/media/console_minimal.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/console_minimal.performance.glb": {
+    "url": "/models/media/console_minimal.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/bookcase_tree.glb": {
+    "url": "/models/media/bookcase_tree.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_tree.balanced.glb": {
+    "url": "/models/media/bookcase_tree.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_tree.performance.glb": {
+    "url": "/models/media/bookcase_tree.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_herringbone.glb": {
+    "url": "/models/media/bookcase_herringbone.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_herringbone.balanced.glb": {
+    "url": "/models/media/bookcase_herringbone.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_herringbone.performance.glb": {
+    "url": "/models/media/bookcase_herringbone.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_orbit.glb": {
+    "url": "/models/media/bookcase_orbit.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_orbit.balanced.glb": {
+    "url": "/models/media/bookcase_orbit.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_orbit.performance.glb": {
+    "url": "/models/media/bookcase_orbit.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_mosaic.glb": {
+    "url": "/models/media/bookcase_mosaic.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_mosaic.balanced.glb": {
+    "url": "/models/media/bookcase_mosaic.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_mosaic.performance.glb": {
+    "url": "/models/media/bookcase_mosaic.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_helix.glb": {
+    "url": "/models/media/bookcase_helix.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/bookcase_helix.balanced.glb": {
+    "url": "/models/media/bookcase_helix.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/bookcase_helix.performance.glb": {
+    "url": "/models/media/bookcase_helix.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/media/bookcase_ladder.glb": {
+    "url": "/models/media/bookcase_ladder.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_ladder.balanced.glb": {
+    "url": "/models/media/bookcase_ladder.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_ladder.performance.glb": {
+    "url": "/models/media/bookcase_ladder.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_diamond.glb": {
+    "url": "/models/media/bookcase_diamond.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_diamond.balanced.glb": {
+    "url": "/models/media/bookcase_diamond.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_diamond.performance.glb": {
+    "url": "/models/media/bookcase_diamond.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_offset.glb": {
+    "url": "/models/media/bookcase_offset.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_offset.balanced.glb": {
+    "url": "/models/media/bookcase_offset.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_offset.performance.glb": {
+    "url": "/models/media/bookcase_offset.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_honeycomb.glb": {
+    "url": "/models/media/bookcase_honeycomb.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_honeycomb.balanced.glb": {
+    "url": "/models/media/bookcase_honeycomb.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/media/bookcase_honeycomb.performance.glb": {
+    "url": "/models/media/bookcase_honeycomb.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/chair_woven.glb": {
+    "url": "/models/dining/chair_woven.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_woven.balanced.glb": {
+    "url": "/models/dining/chair_woven.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_woven.performance.glb": {
+    "url": "/models/dining/chair_woven.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_boucle.glb": {
+    "url": "/models/dining/chair_boucle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_boucle.balanced.glb": {
+    "url": "/models/dining/chair_boucle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_boucle.performance.glb": {
+    "url": "/models/dining/chair_boucle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_brass.glb": {
+    "url": "/models/dining/chair_brass.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_brass.balanced.glb": {
+    "url": "/models/dining/chair_brass.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_brass.performance.glb": {
+    "url": "/models/dining/chair_brass.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ladder.glb": {
+    "url": "/models/dining/chair_ladder.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ladder.balanced.glb": {
+    "url": "/models/dining/chair_ladder.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ladder.performance.glb": {
+    "url": "/models/dining/chair_ladder.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_velvet.glb": {
+    "url": "/models/dining/chair_velvet.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_velvet.balanced.glb": {
+    "url": "/models/dining/chair_velvet.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_velvet.performance.glb": {
+    "url": "/models/dining/chair_velvet.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_bistro.glb": {
+    "url": "/models/dining/chair_bistro.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_bistro.balanced.glb": {
+    "url": "/models/dining/chair_bistro.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_bistro.performance.glb": {
+    "url": "/models/dining/chair_bistro.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_sling.glb": {
+    "url": "/models/dining/chair_sling.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_sling.balanced.glb": {
+    "url": "/models/dining/chair_sling.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_sling.performance.glb": {
+    "url": "/models/dining/chair_sling.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cane.glb": {
+    "url": "/models/dining/chair_cane.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cane.balanced.glb": {
+    "url": "/models/dining/chair_cane.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cane.performance.glb": {
+    "url": "/models/dining/chair_cane.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_metal.glb": {
+    "url": "/models/dining/chair_metal.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_metal.balanced.glb": {
+    "url": "/models/dining/chair_metal.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_metal.performance.glb": {
+    "url": "/models/dining/chair_metal.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_spindle.glb": {
+    "url": "/models/dining/chair_spindle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_spindle.balanced.glb": {
+    "url": "/models/dining/chair_spindle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_spindle.performance.glb": {
+    "url": "/models/dining/chair_spindle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_linen.glb": {
+    "url": "/models/dining/chair_linen.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_linen.balanced.glb": {
+    "url": "/models/dining/chair_linen.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_linen.performance.glb": {
+    "url": "/models/dining/chair_linen.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ghost.glb": {
+    "url": "/models/dining/chair_ghost.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ghost.balanced.glb": {
+    "url": "/models/dining/chair_ghost.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_ghost.performance.glb": {
+    "url": "/models/dining/chair_ghost.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_parsons.glb": {
+    "url": "/models/dining/chair_parsons.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_parsons.balanced.glb": {
+    "url": "/models/dining/chair_parsons.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_parsons.performance.glb": {
+    "url": "/models/dining/chair_parsons.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cross.glb": {
+    "url": "/models/dining/chair_cross.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cross.balanced.glb": {
+    "url": "/models/dining/chair_cross.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_cross.performance.glb": {
+    "url": "/models/dining/chair_cross.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_retro.glb": {
+    "url": "/models/dining/chair_retro.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_retro.balanced.glb": {
+    "url": "/models/dining/chair_retro.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_retro.performance.glb": {
+    "url": "/models/dining/chair_retro.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_concrete.glb": {
+    "url": "/models/dining/chair_concrete.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_concrete.balanced.glb": {
+    "url": "/models/dining/chair_concrete.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/chair_concrete.performance.glb": {
+    "url": "/models/dining/chair_concrete.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/dining_round.glb": {
+    "url": "/models/dining/dining_round.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_round.balanced.glb": {
+    "url": "/models/dining/dining_round.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_round.performance.glb": {
+    "url": "/models/dining/dining_round.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_oval.glb": {
+    "url": "/models/dining/dining_oval.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_oval.balanced.glb": {
+    "url": "/models/dining/dining_oval.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_oval.performance.glb": {
+    "url": "/models/dining/dining_oval.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_square.glb": {
+    "url": "/models/dining/dining_square.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_square.balanced.glb": {
+    "url": "/models/dining/dining_square.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_square.performance.glb": {
+    "url": "/models/dining/dining_square.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_rectangle.glb": {
+    "url": "/models/dining/dining_rectangle.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_rectangle.balanced.glb": {
+    "url": "/models/dining/dining_rectangle.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_rectangle.performance.glb": {
+    "url": "/models/dining/dining_rectangle.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_petite.glb": {
+    "url": "/models/dining/dining_petite.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_petite.balanced.glb": {
+    "url": "/models/dining/dining_petite.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_petite.performance.glb": {
+    "url": "/models/dining/dining_petite.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_extend.glb": {
+    "url": "/models/dining/dining_extend.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_extend.balanced.glb": {
+    "url": "/models/dining/dining_extend.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_extend.performance.glb": {
+    "url": "/models/dining/dining_extend.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_outdoor.glb": {
+    "url": "/models/dining/dining_outdoor.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_outdoor.balanced.glb": {
+    "url": "/models/dining/dining_outdoor.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_outdoor.performance.glb": {
+    "url": "/models/dining/dining_outdoor.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_banquette.glb": {
+    "url": "/models/dining/dining_banquette.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/dining_banquette.balanced.glb": {
+    "url": "/models/dining/dining_banquette.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/dining_banquette.performance.glb": {
+    "url": "/models/dining/dining_banquette.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/dining/dining_social.glb": {
+    "url": "/models/dining/dining_social.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_social.balanced.glb": {
+    "url": "/models/dining/dining_social.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_social.performance.glb": {
+    "url": "/models/dining/dining_social.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_six.glb": {
+    "url": "/models/dining/dining_six.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_six.balanced.glb": {
+    "url": "/models/dining/dining_six.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/dining/dining_six.performance.glb": {
+    "url": "/models/dining/dining_six.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cloud.glb": {
+    "url": "/models/poufs/pouf_cloud.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cloud.balanced.glb": {
+    "url": "/models/poufs/pouf_cloud.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cloud.performance.glb": {
+    "url": "/models/poufs/pouf_cloud.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_midnight.glb": {
+    "url": "/models/poufs/pouf_midnight.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_midnight.balanced.glb": {
+    "url": "/models/poufs/pouf_midnight.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_midnight.performance.glb": {
+    "url": "/models/poufs/pouf_midnight.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_tray.glb": {
+    "url": "/models/poufs/pouf_tray.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_tray.balanced.glb": {
+    "url": "/models/poufs/pouf_tray.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_tray.performance.glb": {
+    "url": "/models/poufs/pouf_tray.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cradle.glb": {
+    "url": "/models/poufs/pouf_cradle.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cradle.balanced.glb": {
+    "url": "/models/poufs/pouf_cradle.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cradle.performance.glb": {
+    "url": "/models/poufs/pouf_cradle.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_twill.glb": {
+    "url": "/models/poufs/pouf_twill.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_twill.balanced.glb": {
+    "url": "/models/poufs/pouf_twill.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_twill.performance.glb": {
+    "url": "/models/poufs/pouf_twill.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cotton.glb": {
+    "url": "/models/poufs/pouf_cotton.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cotton.balanced.glb": {
+    "url": "/models/poufs/pouf_cotton.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_cotton.performance.glb": {
+    "url": "/models/poufs/pouf_cotton.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_waffle.glb": {
+    "url": "/models/poufs/pouf_waffle.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_waffle.balanced.glb": {
+    "url": "/models/poufs/pouf_waffle.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_waffle.performance.glb": {
+    "url": "/models/poufs/pouf_waffle.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_jute.glb": {
+    "url": "/models/poufs/pouf_jute.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_jute.balanced.glb": {
+    "url": "/models/poufs/pouf_jute.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_jute.performance.glb": {
+    "url": "/models/poufs/pouf_jute.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_macrame.glb": {
+    "url": "/models/poufs/pouf_macrame.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_macrame.balanced.glb": {
+    "url": "/models/poufs/pouf_macrame.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_macrame.performance.glb": {
+    "url": "/models/poufs/pouf_macrame.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_brass.glb": {
+    "url": "/models/poufs/pouf_brass.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_brass.balanced.glb": {
+    "url": "/models/poufs/pouf_brass.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_brass.performance.glb": {
+    "url": "/models/poufs/pouf_brass.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_sage.glb": {
+    "url": "/models/poufs/pouf_sage.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_sage.balanced.glb": {
+    "url": "/models/poufs/pouf_sage.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_sage.performance.glb": {
+    "url": "/models/poufs/pouf_sage.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_shearling.glb": {
+    "url": "/models/poufs/pouf_shearling.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_shearling.balanced.glb": {
+    "url": "/models/poufs/pouf_shearling.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_shearling.performance.glb": {
+    "url": "/models/poufs/pouf_shearling.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_peach.glb": {
+    "url": "/models/poufs/pouf_peach.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_peach.balanced.glb": {
+    "url": "/models/poufs/pouf_peach.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_peach.performance.glb": {
+    "url": "/models/poufs/pouf_peach.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_chunky.glb": {
+    "url": "/models/poufs/pouf_chunky.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_chunky.balanced.glb": {
+    "url": "/models/poufs/pouf_chunky.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_chunky.performance.glb": {
+    "url": "/models/poufs/pouf_chunky.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_arc.glb": {
+    "url": "/models/poufs/pouf_arc.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_arc.balanced.glb": {
+    "url": "/models/poufs/pouf_arc.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_arc.performance.glb": {
+    "url": "/models/poufs/pouf_arc.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_lotus.glb": {
+    "url": "/models/poufs/pouf_lotus.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_lotus.balanced.glb": {
+    "url": "/models/poufs/pouf_lotus.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_lotus.performance.glb": {
+    "url": "/models/poufs/pouf_lotus.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_ridge.glb": {
+    "url": "/models/poufs/pouf_ridge.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_ridge.balanced.glb": {
+    "url": "/models/poufs/pouf_ridge.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_ridge.performance.glb": {
+    "url": "/models/poufs/pouf_ridge.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_wing.glb": {
+    "url": "/models/poufs/pouf_wing.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_wing.balanced.glb": {
+    "url": "/models/poufs/pouf_wing.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_wing.performance.glb": {
+    "url": "/models/poufs/pouf_wing.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_hairpin.glb": {
+    "url": "/models/poufs/pouf_hairpin.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_hairpin.balanced.glb": {
+    "url": "/models/poufs/pouf_hairpin.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_hairpin.performance.glb": {
+    "url": "/models/poufs/pouf_hairpin.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_dome.glb": {
+    "url": "/models/poufs/pouf_dome.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_dome.balanced.glb": {
+    "url": "/models/poufs/pouf_dome.balanced.compressed.glb",
+    "ktx2": true
+  },
+  "/models/poufs/pouf_dome.performance.glb": {
+    "url": "/models/poufs/pouf_dome.performance.compressed.glb",
+    "ktx2": true
+  },
+  "/models/accents/light_mushroom.glb": {
+    "url": "/models/accents/light_mushroom.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_mushroom.balanced.glb": {
+    "url": "/models/accents/light_mushroom.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_mushroom.performance.glb": {
+    "url": "/models/accents/light_mushroom.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_column.glb": {
+    "url": "/models/accents/light_column.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_column.balanced.glb": {
+    "url": "/models/accents/light_column.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_column.performance.glb": {
+    "url": "/models/accents/light_column.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_urn.glb": {
+    "url": "/models/accents/light_urn.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_urn.balanced.glb": {
+    "url": "/models/accents/light_urn.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/light_urn.performance.glb": {
+    "url": "/models/accents/light_urn.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_celadon.glb": {
+    "url": "/models/accents/decor_celadon.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_celadon.balanced.glb": {
+    "url": "/models/accents/decor_celadon.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_celadon.performance.glb": {
+    "url": "/models/accents/decor_celadon.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_bowl.glb": {
+    "url": "/models/accents/decor_bowl.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_bowl.balanced.glb": {
+    "url": "/models/accents/decor_bowl.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_bowl.performance.glb": {
+    "url": "/models/accents/decor_bowl.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_books.glb": {
+    "url": "/models/accents/decor_books.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_books.balanced.glb": {
+    "url": "/models/accents/decor_books.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_olive.glb": {
+    "url": "/models/accents/decor_olive.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_olive.balanced.glb": {
+    "url": "/models/accents/decor_olive.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_olive.performance.glb": {
+    "url": "/models/accents/decor_olive.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_palm.glb": {
+    "url": "/models/accents/decor_palm.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_palm.balanced.glb": {
+    "url": "/models/accents/decor_palm.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_palm.performance.glb": {
+    "url": "/models/accents/decor_palm.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_frame.glb": {
+    "url": "/models/accents/decor_frame.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_frame.balanced.glb": {
+    "url": "/models/accents/decor_frame.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_frame.performance.glb": {
+    "url": "/models/accents/decor_frame.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_runner.glb": {
+    "url": "/models/accents/decor_runner.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_runner.balanced.glb": {
+    "url": "/models/accents/decor_runner.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/accents/decor_runner.performance.glb": {
+    "url": "/models/accents/decor_runner.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_dune.glb": {
+    "url": "/models/sofas/sofa_dune.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_dune.balanced.glb": {
+    "url": "/models/sofas/sofa_dune.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_dune.performance.glb": {
+    "url": "/models/sofas/sofa_dune.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_truffle.glb": {
+    "url": "/models/sofas/sofa_truffle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_truffle.balanced.glb": {
+    "url": "/models/sofas/sofa_truffle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_truffle.performance.glb": {
+    "url": "/models/sofas/sofa_truffle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_moss.glb": {
+    "url": "/models/sofas/sofa_moss.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_moss.balanced.glb": {
+    "url": "/models/sofas/sofa_moss.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_moss.performance.glb": {
+    "url": "/models/sofas/sofa_moss.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cocoa.glb": {
+    "url": "/models/sofas/sofa_cocoa.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cocoa.balanced.glb": {
+    "url": "/models/sofas/sofa_cocoa.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cocoa.performance.glb": {
+    "url": "/models/sofas/sofa_cocoa.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_tassel.glb": {
+    "url": "/models/sofas/sofa_tassel.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_tassel.balanced.glb": {
+    "url": "/models/sofas/sofa_tassel.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_tassel.performance.glb": {
+    "url": "/models/sofas/sofa_tassel.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_grove.glb": {
+    "url": "/models/sofas/sofa_grove.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_grove.balanced.glb": {
+    "url": "/models/sofas/sofa_grove.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_grove.performance.glb": {
+    "url": "/models/sofas/sofa_grove.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_sienna.glb": {
+    "url": "/models/sofas/sofa_sienna.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_sienna.balanced.glb": {
+    "url": "/models/sofas/sofa_sienna.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_sienna.performance.glb": {
+    "url": "/models/sofas/sofa_sienna.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_meadow.glb": {
+    "url": "/models/sofas/sofa_meadow.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_meadow.balanced.glb": {
+    "url": "/models/sofas/sofa_meadow.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_meadow.performance.glb": {
+    "url": "/models/sofas/sofa_meadow.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_rose.glb": {
+    "url": "/models/sofas/sofa_rose.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_rose.balanced.glb": {
+    "url": "/models/sofas/sofa_rose.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_rose.performance.glb": {
+    "url": "/models/sofas/sofa_rose.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_saddle.glb": {
+    "url": "/models/sofas/sofa_saddle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_saddle.balanced.glb": {
+    "url": "/models/sofas/sofa_saddle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_saddle.performance.glb": {
+    "url": "/models/sofas/sofa_saddle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cognac.glb": {
+    "url": "/models/sofas/sofa_cognac.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cognac.balanced.glb": {
+    "url": "/models/sofas/sofa_cognac.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cognac.performance.glb": {
+    "url": "/models/sofas/sofa_cognac.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cloud.glb": {
+    "url": "/models/sofas/sofa_cloud.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cloud.balanced.glb": {
+    "url": "/models/sofas/sofa_cloud.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/sofas/sofa_cloud.performance.glb": {
+    "url": "/models/sofas/sofa_cloud.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_dune.glb": {
+    "url": "/models/armchairs/armchair_dune.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_dune.balanced.glb": {
+    "url": "/models/armchairs/armchair_dune.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_dune.performance.glb": {
+    "url": "/models/armchairs/armchair_dune.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_truffle.glb": {
+    "url": "/models/armchairs/armchair_truffle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_truffle.balanced.glb": {
+    "url": "/models/armchairs/armchair_truffle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_truffle.performance.glb": {
+    "url": "/models/armchairs/armchair_truffle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_moss.glb": {
+    "url": "/models/armchairs/armchair_moss.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_moss.balanced.glb": {
+    "url": "/models/armchairs/armchair_moss.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_moss.performance.glb": {
+    "url": "/models/armchairs/armchair_moss.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cocoa.glb": {
+    "url": "/models/armchairs/armchair_cocoa.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cocoa.balanced.glb": {
+    "url": "/models/armchairs/armchair_cocoa.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cocoa.performance.glb": {
+    "url": "/models/armchairs/armchair_cocoa.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_tassel.glb": {
+    "url": "/models/armchairs/armchair_tassel.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_tassel.balanced.glb": {
+    "url": "/models/armchairs/armchair_tassel.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_tassel.performance.glb": {
+    "url": "/models/armchairs/armchair_tassel.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_grove.glb": {
+    "url": "/models/armchairs/armchair_grove.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_grove.balanced.glb": {
+    "url": "/models/armchairs/armchair_grove.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_grove.performance.glb": {
+    "url": "/models/armchairs/armchair_grove.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_sienna.glb": {
+    "url": "/models/armchairs/armchair_sienna.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_sienna.balanced.glb": {
+    "url": "/models/armchairs/armchair_sienna.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_sienna.performance.glb": {
+    "url": "/models/armchairs/armchair_sienna.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_meadow.glb": {
+    "url": "/models/armchairs/armchair_meadow.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_meadow.balanced.glb": {
+    "url": "/models/armchairs/armchair_meadow.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_meadow.performance.glb": {
+    "url": "/models/armchairs/armchair_meadow.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_rose.glb": {
+    "url": "/models/armchairs/armchair_rose.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_rose.balanced.glb": {
+    "url": "/models/armchairs/armchair_rose.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_rose.performance.glb": {
+    "url": "/models/armchairs/armchair_rose.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_saddle.glb": {
+    "url": "/models/armchairs/armchair_saddle.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_saddle.balanced.glb": {
+    "url": "/models/armchairs/armchair_saddle.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_saddle.performance.glb": {
+    "url": "/models/armchairs/armchair_saddle.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cognac.glb": {
+    "url": "/models/armchairs/armchair_cognac.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cognac.balanced.glb": {
+    "url": "/models/armchairs/armchair_cognac.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cognac.performance.glb": {
+    "url": "/models/armchairs/armchair_cognac.performance.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cloud.glb": {
+    "url": "/models/armchairs/armchair_cloud.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cloud.balanced.glb": {
+    "url": "/models/armchairs/armchair_cloud.balanced.compressed.glb",
+    "ktx2": false
+  },
+  "/models/armchairs/armchair_cloud.performance.glb": {
+    "url": "/models/armchairs/armchair_cloud.performance.compressed.glb",
+    "ktx2": false
+  }
+}

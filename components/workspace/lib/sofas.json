@@ -1,0 +1,218 @@
+{
+  "sofa_dune": {
+    "label": "Dune Sofa",
+    "url": "/models/sofas/sofa_dune.glb",
+    "width": 2.4,
+    "depth": 1.02,
+    "height": 0.79,
+    "seat": 45,
+    "finish": "cream linen"
+  },
+  "sofa_truffle": {
+    "label": "Truffle Sofa",
+    "url": "/models/sofas/sofa_truffle.glb",
+    "width": 2.5,
+    "depth": 1.08,
+    "height": 0.78,
+    "seat": 43,
+    "finish": "plum velvet"
+  },
+  "sofa_moss": {
+    "label": "Moss Sofa",
+    "url": "/models/sofas/sofa_moss.glb",
+    "width": 2.22,
+    "depth": 0.96,
+    "height": 0.85,
+    "seat": 46,
+    "finish": "olive velvet"
+  },
+  "sofa_cocoa": {
+    "label": "Cocoa Sofa",
+    "url": "/models/sofas/sofa_cocoa.glb",
+    "width": 2.48,
+    "depth": 1.05,
+    "height": 0.88,
+    "seat": 45,
+    "finish": "chocolate chenille"
+  },
+  "sofa_tassel": {
+    "label": "Tassel Sofa",
+    "url": "/models/sofas/sofa_tassel.glb",
+    "width": 2.35,
+    "depth": 1.01,
+    "height": 0.91,
+    "seat": 45,
+    "finish": "oatmeal linen"
+  },
+  "sofa_grove": {
+    "label": "Grove Sofa",
+    "url": "/models/sofas/sofa_grove.glb",
+    "width": 2.08,
+    "depth": 0.98,
+    "height": 0.84,
+    "seat": 45,
+    "finish": "forest velvet"
+  },
+  "sofa_sienna": {
+    "label": "Sienna Sofa",
+    "url": "/models/sofas/sofa_sienna.glb",
+    "width": 2.64,
+    "depth": 0.96,
+    "height": 0.76,
+    "seat": 44,
+    "finish": "amber velvet"
+  },
+  "sofa_meadow": {
+    "label": "Meadow Sofa",
+    "url": "/models/sofas/sofa_meadow.glb",
+    "width": 3.06,
+    "depth": 1.13,
+    "height": 0.84,
+    "seat": 43,
+    "finish": "sage chenille"
+  },
+  "sofa_rose": {
+    "label": "Rose Sofa",
+    "url": "/models/sofas/sofa_rose.glb",
+    "width": 2.02,
+    "depth": 1.04,
+    "height": 0.76,
+    "seat": 42,
+    "finish": "rose velvet"
+  },
+  "sofa_saddle": {
+    "label": "Saddle Sofa",
+    "url": "/models/sofas/sofa_saddle.glb",
+    "width": 2.7,
+    "depth": 0.97,
+    "height": 0.82,
+    "seat": 45,
+    "finish": "oxblood leather"
+  },
+  "sofa_cognac": {
+    "label": "Cognac Sofa",
+    "url": "/models/sofas/sofa_cognac.glb",
+    "width": 2.29,
+    "depth": 1,
+    "height": 0.85,
+    "seat": 45,
+    "finish": "tan leather"
+  },
+  "sofa_cloud": {
+    "label": "Cloud Sofa",
+    "url": "/models/sofas/sofa_cloud.glb",
+    "width": 2.36,
+    "depth": 1.06,
+    "height": 0.76,
+    "seat": 44,
+    "finish": "ivory boucle"
+  },
+  "armchair_dune": {
+    "label": "Dune Armchair",
+    "url": "/models/armchairs/armchair_dune.glb",
+    "width": 1,
+    "depth": 1.02,
+    "height": 0.79,
+    "seat": 45,
+    "finish": "cream linen"
+  },
+  "armchair_truffle": {
+    "label": "Truffle Armchair",
+    "url": "/models/armchairs/armchair_truffle.glb",
+    "width": 1.04,
+    "depth": 1.08,
+    "height": 0.78,
+    "seat": 43,
+    "finish": "plum velvet"
+  },
+  "armchair_moss": {
+    "label": "Moss Armchair",
+    "url": "/models/armchairs/armchair_moss.glb",
+    "width": 0.9,
+    "depth": 0.96,
+    "height": 0.85,
+    "seat": 46,
+    "finish": "olive velvet"
+  },
+  "armchair_cocoa": {
+    "label": "Cocoa Armchair",
+    "url": "/models/armchairs/armchair_cocoa.glb",
+    "width": 1.12,
+    "depth": 1.05,
+    "height": 0.88,
+    "seat": 45,
+    "finish": "chocolate chenille"
+  },
+  "armchair_tassel": {
+    "label": "Tassel Armchair",
+    "url": "/models/armchairs/armchair_tassel.glb",
+    "width": 1.07,
+    "depth": 1.01,
+    "height": 0.91,
+    "seat": 45,
+    "finish": "oatmeal linen"
+  },
+  "armchair_grove": {
+    "label": "Grove Armchair",
+    "url": "/models/armchairs/armchair_grove.glb",
+    "width": 0.94,
+    "depth": 0.98,
+    "height": 0.84,
+    "seat": 45,
+    "finish": "forest velvet"
+  },
+  "armchair_sienna": {
+    "label": "Sienna Armchair",
+    "url": "/models/armchairs/armchair_sienna.glb",
+    "width": 1,
+    "depth": 0.96,
+    "height": 0.76,
+    "seat": 44,
+    "finish": "amber velvet"
+  },
+  "armchair_meadow": {
+    "label": "Meadow Armchair",
+    "url": "/models/armchairs/armchair_meadow.glb",
+    "width": 1.16,
+    "depth": 1.13,
+    "height": 0.84,
+    "seat": 43,
+    "finish": "sage chenille"
+  },
+  "armchair_rose": {
+    "label": "Rose Armchair",
+    "url": "/models/armchairs/armchair_rose.glb",
+    "width": 0.98,
+    "depth": 1.04,
+    "height": 0.76,
+    "seat": 42,
+    "finish": "rose velvet"
+  },
+  "armchair_saddle": {
+    "label": "Saddle Armchair",
+    "url": "/models/armchairs/armchair_saddle.glb",
+    "width": 0.99,
+    "depth": 0.97,
+    "height": 0.82,
+    "seat": 45,
+    "finish": "oxblood leather"
+  },
+  "armchair_cognac": {
+    "label": "Cognac Armchair",
+    "url": "/models/armchairs/armchair_cognac.glb",
+    "width": 0.95,
+    "depth": 1,
+    "height": 0.85,
+    "seat": 45,
+    "finish": "tan leather"
+  },
+  "armchair_cloud": {
+    "label": "Cloud Armchair",
+    "url": "/models/armchairs/armchair_cloud.glb",
+    "width": 1.03,
+    "depth": 1.06,
+    "height": 0.76,
+    "seat": 44,
+    "finish": "ivory boucle"
+  }
+}

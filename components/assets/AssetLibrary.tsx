@@ -1,14 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Armchair, Box, Check, ChevronDown, Copy, DoorOpen, Layers, Lightbulb, PanelTop, Plus, Search, SlidersHorizontal, Trees, X } from 'lucide-react';
 import { RoomSketchLogo } from '@/components/ui/RoomSketchLogo';
-import type { Asset, AssetGroup } from '@/lib/assets/types';
+import { GROUPS, type Asset, type AssetGroup } from '@/lib/assets/types';
 import styles from './AssetLibrary.module.css';
 
-const GROUPS: AssetGroup[] = ['Materials', 'Furniture', 'Lighting', 'Architecture', 'Outdoor'];
+const SofaViewer = dynamic(() => import('./SofaViewer'), { ssr: false, loading: () => <p role="status">Loading viewer…</p> });
+
 const GROUP_ICONS = { Materials: Layers, Furniture: Armchair, Lighting: Lightbulb, Architecture: DoorOpen, Outdoor: Trees };
 const DESCRIPTIONS: Record<AssetGroup, string> = { Materials: 'Surfaces, textures & finishes', Furniture: 'Objects for everyday spaces', Lighting: 'Fixtures for every atmosphere', Architecture: 'Openings, levels & circulation', Outdoor: 'Landscape, terraces & streets' };
 const INITIAL_VISIBLE = 8;
@@ -27,11 +29,11 @@ function AssetCard({ asset, selected, onSelect }: { asset: Asset; selected: bool
   return <li><button className={styles.asset} aria-pressed={selected} aria-label={`Inspect ${asset.name}`} onClick={() => onSelect(asset)}>
     <span className={styles.assetVisual}><Preview asset={asset} />{selected && <span className={styles.selectedCheck}><Check size={13} strokeWidth={2} aria-hidden="true" /></span>}</span>
     <span className={styles.assetName}>{asset.name}</span>
-    <span className={styles.assetMeta}>{asset.group === 'Materials' ? asset.properties.find(p => p[0] === 'Surface')?.[1] : asset.image ? '3D asset' : 'Parametric'}</span>
+    <span className={styles.assetMeta}>{asset.group === 'Materials' ? asset.properties.find(p => p[0] === 'Surface')?.[1] : asset.modelUrl ? 'View in 3D' : asset.image ? '3D asset' : 'Parametric'}</span>
   </button></li>;
 }
 
-function AssetDetails({ asset }: { asset: Asset }) {
+function AssetDetails({ asset, interactive = false }: { asset: Asset; interactive?: boolean }) {
   const [copiedId, setCopiedId] = useState('');
   const [copyFailed, setCopyFailed] = useState(false);
   async function copyId() {
@@ -39,7 +41,9 @@ function AssetDetails({ asset }: { asset: Asset }) {
     catch { setCopyFailed(true); }
   }
   return <>
-    <div className={styles.detailPreview}><Preview key={asset.id} asset={asset} large /></div>
+    <div className={styles.detailPreview}>{interactive && asset.modelUrl
+      ? <SofaViewer url={asset.modelUrl} name={asset.name} poster={asset.image} />
+      : <Preview key={asset.id} asset={asset} large />}</div>
     <p className={styles.eyebrow}>{asset.group} / {asset.categoryLabel}</p>
     <h2 className={styles.detailTitle}>{asset.name}</h2>
     <p className={styles.detailDescription}>{asset.description}</p>
@@ -60,6 +64,9 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
   const [category, setCategory] = useState('All');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState(assets[0]?.id);
+  const [inspecting, setInspecting] = useState<Asset | null>(null);
+  const match = inspecting && /^(sofa|armchair)_/.test(inspecting.sourceId) ? assets.find(item => item.modelUrl && item.sourceId === (inspecting.sourceId.startsWith('armchair_')
+    ? inspecting.sourceId.replace(/^armchair_/, 'sofa_') : inspecting.sourceId.replace(/^sofa_/, 'armchair_'))) : undefined;
   const dialog = useRef<HTMLDialogElement>(null);
 
   const categories = useMemo(() => Array.from(new Set(assets.map(a => a.category))).map(id => ({ id, label: assets.find(a => a.category === id)!.categoryLabel, group: assets.find(a => a.category === id)!.group, count: assets.filter(a => a.category === id).length })), [assets]);
@@ -73,7 +80,11 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
   function chooseGroup(next: AssetGroup | 'All') { setGroup(next); setCategory('All'); }
   const selectAsset = useCallback((asset: Asset) => {
     setSelectedId(asset.id);
-    if (window.matchMedia('(max-width: 1099px)').matches) dialog.current?.showModal();
+    if (asset.modelUrl || window.matchMedia('(max-width: 1099px)').matches) {
+      setInspecting(asset);
+      if (!dialog.current?.open) dialog.current?.showModal();
+      dialog.current?.scrollTo(0, 0);
+    }
   }, []);
   function reset() { setQuery(''); setGroup('All'); setCategory('All'); }
 
@@ -81,9 +92,9 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
     <a className={styles.skip} href="#asset-catalog">Skip to assets</a>
     <header className={styles.header}><Link href="/" aria-label="RoomSketch home"><RoomSketchLogo width={136} /></Link><nav aria-label="Main navigation"><Link href="/dashboard">Projects</Link><Link href="/community">Community</Link><Link href="/assets" aria-current="page">Assets</Link></nav><Link href="/projects/new" className={styles.headerCta}>Start designing<ArrowRight size={16} aria-hidden="true" /></Link></header>
     <main className={styles.main}>
-      <div className={styles.intro}><div><p className={styles.eyebrow}>The RoomSketch collection</p><h1>Good spaces start<br />with the details.</h1><p>Explore the materials and objects that bring your plans to life.</p></div><div className={styles.catalogMark}><span>{assets.length}</span><p>assets, ready for<br />your next idea.</p></div></div>
+      <div className={styles.intro}><div><p className={styles.eyebrow}>The RoomSketch collection</p><h1>Good spaces start<br />with the details.</h1><p>Explore the furniture, objects and finishes that bring your plans to life.</p></div><div className={styles.catalogMark}><span>{assets.length}</span><p>assets, ready for<br />your next idea.</p></div></div>
       <div className={styles.toolbar}>
-        <div className={styles.search}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Search assets" placeholder="Search materials, furniture, finishes…" value={query} onChange={e => setQuery(e.target.value)} />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={16} /></button>}</div>
+        <div className={styles.search}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Search assets" placeholder="Search furniture, objects, finishes…" value={query} onChange={e => setQuery(e.target.value)} />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={16} /></button>}</div>
         <span className={styles.resultCount} role="status">{filtered.length} {filtered.length === 1 ? 'asset' : 'assets'}</span>
       </div>
       <div className={styles.layout}>
@@ -107,6 +118,8 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
       </div>
       <footer className={styles.footer}><span>Small details. Endless possibilities.</span><Link href="/projects/new">Make something yours<ArrowRight size={16} aria-hidden="true" /></Link></footer>
     </main>
-    <dialog className={styles.dialog} ref={dialog} aria-labelledby="mobile-asset-title"><div className={styles.dialogHeader}><h2 id="mobile-asset-title">Asset preview</h2><button onClick={() => dialog.current?.close()} aria-label="Close asset preview"><X size={20} /></button></div>{selected && <AssetDetails key={selected.id} asset={selected} />}</dialog>
+    <dialog data-model={!!inspecting?.modelUrl} onClose={() => setInspecting(null)} className={styles.dialog} ref={dialog} aria-labelledby="mobile-asset-title"><div className={styles.dialogHeader}><h2 id="mobile-asset-title">{inspecting?.name ?? 'Asset preview'}</h2>
+      {match && <button className={styles.match} onClick={() => selectAsset(match)}>View matching {match.sourceId.startsWith('armchair_') ? 'armchair' : 'sofa'}<ArrowRight size={15} aria-hidden="true" /></button>}
+      <button onClick={() => dialog.current?.close()} aria-label="Close asset preview"><X size={20} /></button></div>{inspecting && <AssetDetails interactive key={inspecting.id} asset={inspecting} />}</dialog>
   </div>;
 }

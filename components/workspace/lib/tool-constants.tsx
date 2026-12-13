@@ -1,17 +1,11 @@
 import * as React from "react"
 
-import { EditorTool, FurnitureCatalogEntry, FurnitureCategory, ICONS, ToolGroup } from "./constants"
+import { EditorTool, ICONS, ToolGroup } from "./constants"
 import { OUTDOOR_OBJECT_LABELS, OUTDOOR_OBJECT_TYPES } from './outdoor-constants'
 import { PresetsPanel } from "@/components/ui/PresetPanel"
 import { RoomTemplate, WallPreset } from "./presets"
 
 export interface ToolGroupsContext {
-  furnitureByCategory: Record<FurnitureCategory, FurnitureCatalogEntry[]>
-  openFurnitureCats: Set<FurnitureCategory>
-  setOpenFurnitureCats: React.Dispatch<React.SetStateAction<Set<FurnitureCategory>>>
-  selectedFurnitureType: any | null
-  setSelectedFurnitureType: (id: any) => void
-  isFurnitureNew: (entry: FurnitureCatalogEntry) => boolean
   armedWallPresetId: string | null
   armedTemplateId: string | null
   armWallPreset: (preset: WallPreset) => void

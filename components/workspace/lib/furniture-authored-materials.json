@@ -1,0 +1,852 @@
+{
+  "sofa_dune": [
+    "upholstery"
+  ],
+  "sofa_truffle": [
+    "Cushions",
+    "upholstery",
+    "wood"
+  ],
+  "sofa_moss": [
+    "upholstery"
+  ],
+  "sofa_cocoa": [
+    "metal",
+    "upholstery"
+  ],
+  "sofa_tassel": [
+    "Cushions",
+    "Flax",
+    "upholstery"
+  ],
+  "sofa_grove": [
+    "metal",
+    "upholstery"
+  ],
+  "sofa_sienna": [
+    "metal",
+    "upholstery"
+  ],
+  "sofa_meadow": [
+    "upholstery"
+  ],
+  "sofa_rose": [
+    "Cushions",
+    "upholstery"
+  ],
+  "sofa_saddle": [
+    "metal",
+    "upholstery"
+  ],
+  "sofa_cognac": [
+    "metal",
+    "upholstery"
+  ],
+  "sofa_cloud": [
+    "upholstery"
+  ],
+  "armchair_dune": [
+    "upholstery"
+  ],
+  "armchair_truffle": [
+    "Cushions",
+    "upholstery",
+    "wood"
+  ],
+  "armchair_moss": [
+    "upholstery"
+  ],
+  "armchair_cocoa": [
+    "metal",
+    "upholstery"
+  ],
+  "armchair_tassel": [
+    "Cushions",
+    "Flax",
+    "upholstery"
+  ],
+  "armchair_grove": [
+    "metal",
+    "upholstery"
+  ],
+  "armchair_sienna": [
+    "metal",
+    "upholstery"
+  ],
+  "armchair_meadow": [
+    "upholstery"
+  ],
+  "armchair_rose": [
+    "Cushions",
+    "upholstery"
+  ],
+  "armchair_saddle": [
+    "metal",
+    "upholstery"
+  ],
+  "armchair_cognac": [
+    "metal",
+    "upholstery"
+  ],
+  "armchair_cloud": [
+    "upholstery"
+  ],
+  "studio_bed_elephant": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_alice": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_muscle": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_shell": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_curtis": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_broadway": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_kilian": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "upholstery"
+  ],
+  "studio_bed_pearl": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_onda": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_bed_puff": [
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_baia": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_hakuna": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_roger": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_lips_xl": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "upholstery"
+  ],
+  "studio_bed_bonnie": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_bed_igea": [
+    "Bronze",
+    "Sheets",
+    "upholstery"
+  ],
+  "studio_bed_net": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_bed_mary": [
+    "Bronze",
+    "Pillowcases",
+    "Sheets",
+    "Throw",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_wardrobe_fluted": [
+    "Bronze",
+    "Oak",
+    "Recess"
+  ],
+  "studio_wardrobe_glass": [
+    "Bronze",
+    "Camel",
+    "Camel.001",
+    "Camel.002",
+    "Charcoal",
+    "Charcoal.001",
+    "Charcoal.002",
+    "LED",
+    "Linen",
+    "Oak",
+    "Recess",
+    "Smoke",
+    "Taupe",
+    "Taupe.001",
+    "Taupe.002"
+  ],
+  "studio_wardrobe_louvered": [
+    "Bronze",
+    "Oak",
+    "Recess"
+  ],
+  "studio_wardrobe_handleless": [
+    "Lacquer",
+    "Oak",
+    "Recess"
+  ],
+  "studio_wardrobe_drawers": [
+    "Bronze",
+    "Lacquer",
+    "Oak",
+    "Recess"
+  ],
+  "studio_wardrobe_vanity": [
+    "Bronze",
+    "LED",
+    "Lacquer",
+    "Linen",
+    "Mirror",
+    "Oak",
+    "Olive",
+    "Recess"
+  ],
+  "studio_wardrobe_bridge": [
+    "Bronze",
+    "LED",
+    "Lacquer",
+    "Linen",
+    "Oak",
+    "Oatmeal",
+    "Recess"
+  ],
+  "studio_wardrobe_slope": [
+    "Bronze",
+    "Oak",
+    "Recess"
+  ],
+  "studio_wardrobe_modular": [
+    "Bronze",
+    "Camel",
+    "Charcoal",
+    "Lacquer",
+    "Linen",
+    "Oak",
+    "Olive",
+    "Recess",
+    "Taupe"
+  ],
+  "studio_side_table_nest": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_side_table_marais": [
+    "Binding",
+    "Blackened iron",
+    "Finish",
+    "Inset",
+    "Rattan"
+  ],
+  "studio_side_table_noir": [
+    "Binding",
+    "Blackened iron",
+    "Finish",
+    "Inset",
+    "Rattan"
+  ],
+  "studio_side_table_bali": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_side_table_luna": [
+    "Binding",
+    "Blackened iron",
+    "Finish",
+    "Inset"
+  ],
+  "studio_side_table_hourglass": [
+    "Binding",
+    "Finish"
+  ],
+  "studio_side_table_forge": [
+    "Blackened iron",
+    "Finish",
+    "Inset"
+  ],
+  "studio_side_table_loop": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_side_table_gilt": [
+    "Antique brass",
+    "Blackened iron",
+    "Finish",
+    "Inset"
+  ],
+  "studio_side_table_cove": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_side_table_reed": [
+    "Binding",
+    "Blackened iron",
+    "Finish",
+    "Inset",
+    "Rattan"
+  ],
+  "studio_side_table_teak": [
+    "Binding",
+    "Blackened iron",
+    "Finish",
+    "Inset",
+    "Rattan"
+  ],
+  "studio_side_table_folio": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_side_table_porter": [
+    "Antique brass",
+    "Blackened iron",
+    "Finish",
+    "Inset"
+  ],
+  "studio_side_table_arch": [
+    "Binding",
+    "Finish",
+    "Rattan"
+  ],
+  "studio_floor_lamp_arc_glow": [
+    "Iron",
+    "Linen",
+    "Marble",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_linen_column": [
+    "Iron",
+    "Linen",
+    "Opal",
+    "Satin brass",
+    "Walnut"
+  ],
+  "studio_floor_lamp_rattan_beam": [
+    "Cane",
+    "Iron",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_brass_stem": [
+    "Iron",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_paper_drum": [
+    "Iron",
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_wood_tripod": [
+    "Linen",
+    "Opal",
+    "Satin brass",
+    "Walnut"
+  ],
+  "studio_floor_lamp_marble_base": [
+    "Linen",
+    "Marble",
+    "Opal",
+    "Satin brass",
+    "Vein",
+    "Vein.001",
+    "Vein.002",
+    "Vein.003",
+    "Vein.004",
+    "Vein.005",
+    "Vein.006",
+    "Vein.007"
+  ],
+  "studio_floor_lamp_boucle_shade": [
+    "Boucle",
+    "Iron",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_crane_arm": [
+    "Iron",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_globe_floor": [
+    "Iron",
+    "Opal"
+  ],
+  "studio_floor_lamp_terracotta_torch": [
+    "Ceramic",
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_floor_lamp_black_iron_loop": [
+    "Iron",
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_console_cloud": [
+    "Bronze",
+    "Oak",
+    "Recess",
+    "Taupe"
+  ],
+  "studio_console_whole": [
+    "Black steel",
+    "Brass",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Taupe"
+  ],
+  "studio_console_minimalist": [
+    "Oak",
+    "Recess",
+    "Taupe"
+  ],
+  "studio_console_plain": [
+    "Brass",
+    "Oak",
+    "Recess",
+    "Taupe"
+  ],
+  "studio_console_wall": [
+    "Black steel",
+    "LED",
+    "Oak",
+    "Recess",
+    "Screen",
+    "Stone"
+  ],
+  "studio_console_floor": [
+    "Black steel",
+    "LED",
+    "Oak",
+    "Recess",
+    "Screen"
+  ],
+  "studio_console_storage": [
+    "Black steel",
+    "Brass",
+    "Forest",
+    "Ivory lacquer",
+    "LED",
+    "Oak",
+    "Recess",
+    "Rust",
+    "Screen"
+  ],
+  "studio_console_corner": [
+    "Black steel",
+    "Brass",
+    "LED",
+    "Oak",
+    "Screen"
+  ],
+  "studio_console_floating": [
+    "Black steel",
+    "Ivory lacquer",
+    "LED",
+    "Recess",
+    "Screen",
+    "Stone"
+  ],
+  "studio_console_panel": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "LED",
+    "Oak",
+    "Recess",
+    "Rust",
+    "Screen",
+    "Stone"
+  ],
+  "studio_console_modular": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "LED",
+    "Oak",
+    "Recess",
+    "Rust",
+    "Screen"
+  ],
+  "studio_console_bookshelf": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "LED",
+    "Oak",
+    "Recess",
+    "Rust",
+    "Screen"
+  ],
+  "studio_console_minimal": [
+    "Black steel",
+    "Ivory lacquer",
+    "LED",
+    "Recess",
+    "Screen"
+  ],
+  "studio_bookcase_tree": [
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_herringbone": [
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_orbit": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_mosaic": [
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_helix": [
+    "Forest",
+    "Ivory lacquer",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_ladder": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_diamond": [
+    "Brass",
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_offset": [
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_bookcase_honeycomb": [
+    "Black steel",
+    "Forest",
+    "Ivory lacquer",
+    "Oak",
+    "Recess",
+    "Rust"
+  ],
+  "studio_chair_woven": [
+    "Black steel",
+    "Cane",
+    "Oak",
+    "upholstery"
+  ],
+  "studio_chair_boucle": [
+    "Black steel",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_chair_brass": [
+    "Brass",
+    "upholstery"
+  ],
+  "studio_chair_ladder": [
+    "Black steel",
+    "Oak",
+    "upholstery"
+  ],
+  "studio_chair_velvet": [
+    "Black steel",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_chair_bistro": [
+    "Black steel"
+  ],
+  "studio_chair_sling": [
+    "Black steel",
+    "Oak",
+    "upholstery"
+  ],
+  "studio_chair_cane": [
+    "Black steel",
+    "Cane",
+    "upholstery"
+  ],
+  "studio_chair_metal": [
+    "Black steel"
+  ],
+  "studio_chair_spindle": [
+    "Black steel",
+    "Walnut"
+  ],
+  "studio_chair_linen": [
+    "Black steel",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_chair_ghost": [
+    "Acrylic",
+    "Black steel"
+  ],
+  "studio_chair_parsons": [
+    "Black steel",
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_chair_cross": [
+    "Black steel",
+    "Cane",
+    "Oak"
+  ],
+  "studio_chair_retro": [
+    "Chrome",
+    "upholstery"
+  ],
+  "studio_chair_concrete": [
+    "Black steel",
+    "Concrete",
+    "upholstery"
+  ],
+  "studio_dining_round": [
+    "Travertine"
+  ],
+  "studio_dining_oval": [
+    "Black steel",
+    "Oak grain"
+  ],
+  "studio_dining_square": [
+    "Walnut grain"
+  ],
+  "studio_dining_rectangle": [
+    "Oak grain"
+  ],
+  "studio_dining_petite": [
+    "Oak grain"
+  ],
+  "studio_dining_extend": [
+    "Brass",
+    "Oak grain"
+  ],
+  "studio_dining_outdoor": [
+    "Black steel",
+    "Oak grain"
+  ],
+  "studio_dining_banquette": [
+    "Walnut",
+    "upholstery"
+  ],
+  "studio_dining_social": [
+    "Black steel",
+    "Oak grain"
+  ],
+  "studio_dining_six": [
+    "Oak grain"
+  ],
+  "studio_pouf_cloud": [
+    "upholstery"
+  ],
+  "studio_pouf_midnight": [
+    "upholstery"
+  ],
+  "studio_pouf_tray": [
+    "Oak",
+    "upholstery"
+  ],
+  "studio_pouf_cradle": [
+    "upholstery"
+  ],
+  "studio_pouf_twill": [
+    "Iron",
+    "upholstery"
+  ],
+  "studio_pouf_cotton": [
+    "Oak",
+    "upholstery"
+  ],
+  "studio_pouf_waffle": [
+    "upholstery"
+  ],
+  "studio_pouf_jute": [
+    "upholstery"
+  ],
+  "studio_pouf_macrame": [
+    "upholstery"
+  ],
+  "studio_pouf_brass": [
+    "Brass",
+    "upholstery"
+  ],
+  "studio_pouf_sage": [
+    "Oak",
+    "upholstery"
+  ],
+  "studio_pouf_shearling": [
+    "upholstery"
+  ],
+  "studio_pouf_peach": [
+    "Brass",
+    "upholstery"
+  ],
+  "studio_pouf_chunky": [
+    "upholstery"
+  ],
+  "studio_pouf_arc": [
+    "upholstery"
+  ],
+  "studio_pouf_lotus": [
+    "upholstery"
+  ],
+  "studio_pouf_ridge": [
+    "upholstery"
+  ],
+  "studio_pouf_wing": [
+    "upholstery"
+  ],
+  "studio_pouf_hairpin": [
+    "Iron",
+    "upholstery"
+  ],
+  "studio_pouf_dome": [
+    "upholstery"
+  ],
+  "studio_light_mushroom": [
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_light_column": [
+    "Iron",
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_light_urn": [
+    "Ceramic",
+    "Linen",
+    "Opal",
+    "Satin brass"
+  ],
+  "studio_decor_celadon": [
+    "Celadon"
+  ],
+  "studio_decor_bowl": [
+    "Iron"
+  ],
+  "studio_decor_books": [
+    "Iron",
+    "Linen",
+    "Marble",
+    "Walnut"
+  ],
+  "studio_decor_olive": [
+    "Leaf",
+    "Marble",
+    "Olive",
+    "Walnut"
+  ],
+  "studio_decor_palm": [
+    "Leaf",
+    "Marble",
+    "Olive",
+    "Walnut"
+  ],
+  "studio_decor_frame": [
+    "Celadon",
+    "Ceramic",
+    "Linen",
+    "Walnut"
+  ],
+  "studio_decor_runner": [
+    "Linen",
+    "Walnut"
+  ]
+}

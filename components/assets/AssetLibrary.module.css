@@ -118,7 +118,22 @@
 @media (max-width: 599px) { .header { padding-inline: var(--asset-space-4); } .header > a:first-child img { width: 116px; } .header nav { gap: var(--asset-space-3); font-size: 11px; } .main { padding-inline: var(--asset-space-4); } .intro h1 { font-size: 38px; } .intro > div > p:last-child { font-size: 13px; max-width: 270px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--asset-space-6); } .sectionHeading > p { max-width: 128px; } .search input { font-size: 12px; } .resultCount { font-size: 10px; } .footer { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .page * { transition: none !important; } }
 
-.dialog[data-model="true"] { max-width: 920px; max-height: 94svh; }
+.dialog[data-model="true"] { max-width: 1120px; max-height: 94svh; }
+.dialogSplit > * { min-width: 0; }
+@media (min-width: 800px) {
+  .dialogSplit {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--asset-space-6);
+  }
+  .dialogSplit .detailPreview { margin-bottom: 0; }
+  .dialogSplit .detailBody {
+    max-height: calc(94svh - var(--asset-target) - 2 * var(--asset-space-6) - var(--asset-space-4) - 2px);
+    overflow-y: auto;
+    padding-inline-end: var(--asset-space-2);
+  }
+}
 .dialogHeader { position: sticky; top: calc(-1 * var(--asset-space-6)); background: var(--asset-paper); z-index: 3; }
 .viewer { position: relative; height: clamp(260px, 52svh, 580px); background: var(--asset-well) center / contain no-repeat; overflow: hidden; }
 .viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; }

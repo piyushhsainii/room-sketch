@@ -40,10 +40,11 @@ function AssetDetails({ asset, interactive = false }: { asset: Asset; interactiv
     try { await navigator.clipboard.writeText(asset.sourceId); setCopiedId(asset.id); setCopyFailed(false); }
     catch { setCopyFailed(true); }
   }
-  return <>
+  return <div className={interactive && asset.modelUrl ? styles.dialogSplit : undefined}>
     <div className={styles.detailPreview}>{interactive && asset.modelUrl
       ? <SofaViewer url={asset.modelUrl} name={asset.name} poster={asset.image} />
       : <Preview key={asset.id} asset={asset} large />}</div>
+    <div className={styles.detailBody}>
     <p className={styles.eyebrow}>{asset.group} / {asset.categoryLabel}</p>
     <h2 className={styles.detailTitle}>{asset.name}</h2>
     <p className={styles.detailDescription}>{asset.description}</p>
@@ -55,7 +56,8 @@ function AssetDetails({ asset, interactive = false }: { asset: Asset; interactiv
     <button className={styles.copy} onClick={copyId}><Copy size={14} aria-hidden="true" />{copiedId === asset.id ? 'Asset ID copied' : 'Copy asset ID'}</button>
     <p role="status" className={styles.copyStatus}>{copyFailed ? 'Copy unavailable. You can select the ID below.' : ''}</p>
     <code className={styles.assetId}>{asset.sourceId}</code>
-  </>;
+    </div>
+  </div>;
 }
 
 export default function AssetLibrary({ assets }: { assets: Asset[] }) {

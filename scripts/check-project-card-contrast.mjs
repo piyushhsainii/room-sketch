@@ -26,15 +26,14 @@ for (const [theme,tokens] of [['Light',light],['Dark',dark]]) {
   check(theme,'published semantic',rgb(tokens.success),rgb(tokens['success-bg']));
   check(theme,'error / destructive hover or confirmation',rgb(tokens.danger),rgb(tokens['danger-bg']));
   check(theme,'control border / raised control',composite(tokens['ui-border'],rgb(tokens.control)),rgb(tokens.control),3);
-  for (const [image,color] of [['dark render','#101010'],['near-white render','#fefefe'],['white worst-case','#ffffff']]) {
-    const background = composite(tokens.scrim,rgb(color));
-    check(theme,`Title / ${image}`,rgb(tokens['on-scrim']),background);
-    check(theme,`Actions / ${image}`,rgb(tokens['on-scrim']),background,3);
-  }
+  check(theme,'Title / solid footer',rgb(tokens.primary),rgb(tokens.card));
+  check(theme,'Actions / solid footer',rgb(tokens.primary),rgb(tokens.card),3);
+  check(theme,'More / solid control',rgb(tokens.primary),rgb(tokens.control),3);
+  check(theme,'Hover open badge',rgb(tokens['on-accent']),rgb(tokens.accent),3);
 }
 const report = `# Project cards
 
-The preview covers the entire 4:3 card. The title and three actions sit over the lower gradient. The table uses the lightest point of the scrim behind the text and icons.
+The 4:3 card keeps its preview unobstructed above a solid footer. The title and three actions use the footer's surface for contrast; More has its own solid surface. Hover and keyboard focus reveal a neutral outline and a corner open-project badge.
 
 - The preview opens the project. Star, Share and visibility are separate buttons. Left and Right move between them. Home and End jump to the first and last button.
 - A closed lock means private and an open lock means published to Community. Only owners can change publication. Unpublishing offers Undo for five seconds.

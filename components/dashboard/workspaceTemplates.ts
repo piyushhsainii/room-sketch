@@ -2,7 +2,7 @@ import type { ProjectFloorPlan } from '../workspace/lib/floor-data'
 import type { SceneConfig } from '../workspace/lib/scene-config'
 import { createOfficeDemo } from './officeDemo'
 import { finishModernOffice } from './officeFinish'
-import { createFamilyHome, createStudioApartment } from './residentialTemplates'
+import { createLinenCourt, createFamilyHome, createHeroApartment, createStudioApartment } from './residentialTemplates'
 
 export type WorkspaceTemplate = {
     id: string
@@ -13,6 +13,13 @@ export type WorkspaceTemplate = {
 }
 
 export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
+    {
+        id: 'linen-court',
+        label: 'Linen Court',
+        description: 'Two bedrooms, oak floors and a linen lounge with an adjoining island kitchen.',
+        thumbnail: '/preview-assets/linen-court.webp',
+        create: createLinenCourt,
+    },
     {
         id: 'studio',
         label: 'Studio Apartment',
@@ -49,6 +56,12 @@ const OFFICE_DEMO_TEMPLATE: WorkspaceTemplate = {
 }
 
 export function findWorkspaceTemplate(id: string | null) {
+    if (id === 'apartment') return {
+        id, label: 'One-bedroom apartment',
+        description: 'The furnished apartment from the RoomSketch homepage.',
+        thumbnail: '/landing/apartment/model-day.webp',
+        create: createHeroApartment,
+    }
     return id === OFFICE_DEMO_TEMPLATE.id
         ? OFFICE_DEMO_TEMPLATE
         : WORKSPACE_TEMPLATES.find(template => template.id === id)

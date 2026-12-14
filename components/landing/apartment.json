@@ -1,0 +1,42 @@
+{
+  "width": 9.6,
+  "depth": 6.8,
+  "partition": 5.6,
+  "bedroomDepth": 4.25,
+  "entry": 4.8,
+  "bedroomDoor": 3.34,
+  "bathroomDoor": 5.79,
+  "windows": {
+    "west": [[1.79, 1.65], [4.79, 2.56]],
+    "north": [[1.59, 2.04]],
+    "east": [[1.96, 2.32], [5.54, 1.18]],
+    "south": [[2.21, 2.58]]
+  },
+  "assets": [
+    ["sofa_dune", 0.74, 4.76, 90],
+    ["armchair_moss", 2.91, 5.95, -133],
+    ["studio_dining_round", 2.15, 4.67, 0, 0.61],
+    ["studio_decor_books", 2.13, 4.77, 23, 1, 0.464],
+    ["studio_decor_celadon", 2.25, 4.48, 0, 0.75, 0.464],
+    ["studio_floor_lamp_paper_drum", 0.54, 3.21],
+    ["studio_decor_palm", 0.65, 6.34, 35, 0.93],
+    ["studio_console_cloud", 3.92, 4.81, -90, 0.94],
+    ["studio_decor_olive", 3.92, 5.54, 0, 0.78, 0.461],
+    ["studio_decor_books", 3.92, 4.23, 90, 1, 0.461],
+    ["studio_dining_round", 2.49, 2.12, 0, 0.85],
+    ["studio_chair_boucle", 1.68, 2.12, 90],
+    ["studio_chair_boucle", 3.30, 2.12, -90],
+    ["studio_chair_boucle", 2.49, 1.31],
+    ["studio_chair_boucle", 2.49, 2.93, 180],
+    ["studio_decor_olive", 2.49, 2.12, 33, 0.84, 0.646],
+    ["studio_decor_palm", 0.58, 1.23],
+    ["studio_bed_pearl", 7.96, 1.36],
+    ["studio_side_table_marais", 6.65, 0.56, 0, 0.92],
+    ["studio_side_table_marais", 9.26, 0.56, 0, 0.92],
+    ["studio_light_mushroom", 6.65, 0.56, 0, 0.93, 0.506],
+    ["studio_light_mushroom", 9.26, 0.56, 0, 0.93, 0.506],
+    ["studio_wardrobe_fluted", 6.04, 1.27, 90],
+    ["studio_pouf_sage", 8.37, 3.18],
+    ["studio_decor_palm", 9.12, 3.78, 30, 0.92]
+  ]
+}

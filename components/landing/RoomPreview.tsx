@@ -1,7 +1,11 @@
 "use client";
 
-import { Armchair, Box, DraftingCompass, Moon, Play, Ruler, Sun, X } from "lucide-react";
+import { Armchair, ArrowUpRight, Box, DraftingCompass, Moon, Play, Ruler, Sun, X } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
+import { isWaitlistMode } from "@/lib/flags";
+import apartment from "./apartment.json";
 import styles from "./RoomHero.module.css";
 
 export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode }) {
@@ -9,13 +13,20 @@ export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode
   const [furnished, setFurnished] = useState(true);
   const [measured, setMeasured] = useState(true);
   const [night, setNight] = useState(false);
+  const finish = `${night ? "night" : "day"}${furnished ? "" : "-empty"}.webp`;
 
   return (
-    <div className={styles.preview} role="group" aria-label="Interactive living room illustration">
-      <div className={styles.stage} data-flat={flat} data-furnished={furnished} data-measured={measured} data-night={night}
-        role="img" aria-label={`${flat ? "Overhead floor plan" : "Isometric cutaway"} of ${furnished ? "a living room with a sofa, lounge chair and coffee table" : "an empty living room"}${measured ? ", 5.4 by 4.2 metres" : ""}${night ? " at night" : ""}`}>
-        <div className={styles.model}>{model}</div>
-        <div className={styles.plan}>{plan}</div>
+    <div className={styles.preview} role="group" aria-label="Interactive apartment preview">
+      <div className={styles.stage} data-flat={flat} data-measured={measured} data-night={night}
+        role="img" aria-label={`${flat ? "Floor plan" : "3D cutaway"} of ${furnished ? "a furnished" : "an empty"} one-bedroom apartment with an open kitchen, living area and bathroom${measured ? `, ${apartment.width} by ${apartment.depth} metres` : ""}${night ? " at night" : ""}`}>
+        <div className={styles.model}>
+          <Image src={`/landing/apartment/model-${finish}`} width={1440} height={1188} alt="" unoptimized loading="eager" fetchPriority="high" />
+          {model}
+        </div>
+        <div className={styles.plan}>
+          <Image src={`/landing/apartment/plan-${finish}`} width={1440} height={1188} alt="" unoptimized />
+          {plan}
+        </div>
       </div>
       <div className={styles.tools}>
         <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>
@@ -41,6 +52,11 @@ export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode
           <span aria-hidden="true">{night ? "Daylight" : "Night lighting"}</span>
         </button>
       </div>
+      {!isWaitlistMode && (
+        <Link href="/projects/new?template=apartment" prefetch={false} className={styles.edit}>
+          Edit this plan <ArrowUpRight size={15} />
+        </Link>
+      )}
     </div>
   );
 }

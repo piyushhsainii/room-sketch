@@ -10,7 +10,7 @@ import type { Operation } from './schemas';
 
 const fraction = z.number().min(0).max(1);
 const color = z.string().regex(/^#[a-f\d]{6}$/i);
-const position = z.object({ asset_id: z.string(), x: fraction, z: fraction, height_offset: z.number().min(0).max(5).optional(),
+const position = z.object({ asset_id: z.string(), x: fraction, z: fraction, rotation: z.number().min(0).max(360).optional(), height_offset: z.number().min(0).max(5).optional(),
   rug_finish: z.enum(['rug-leather', 'rug-fabric', 'rug-carpet']).optional() }).strict();
 export const archetypeSchema = z.object({
   id: z.string().regex(/^[a-z-]+$/), label: z.string().min(1).max(120), version: z.literal(1),
@@ -73,7 +73,7 @@ export function furnishingOperations(archetype: Archetype, { floorId: floor_id, 
           { asset_id: asset.id, min_width: asset.width, min_depth: asset.depth });
       }
       operations.push({ op: 'place_furniture', floor_id, ref: `archetype-${zoneIndex}-${itemIndex}`, asset_id: item.asset_id,
-        rotation: item.asset_id === 'gaming_bean_bag' ? 180 : 0,
+        rotation: item.rotation ?? (item.asset_id === 'gaming_bean_bag' ? 180 : 0),
         x: bounds.x + Math.max(asset.width / 2, Math.min(bounds.width - asset.width / 2, item.x * bounds.width)),
         z: bounds.z + Math.max(asset.depth / 2, Math.min(bounds.depth - asset.depth / 2, item.z * bounds.depth)),
         height_offset: item.height_offset, rug_finish: item.rug_finish });

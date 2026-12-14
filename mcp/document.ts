@@ -1,3 +1,4 @@
+import { FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
 import { validateStair } from './stairs';
 import { defaultOpeningVariant, editPolygon, validatePolygonGeometry } from './polygon-editing';
 import { pointInPolygon, zones } from './scene-inspection';
@@ -353,7 +354,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         // Existing renderer multiplies horizontal targets by 1.3. Compensate at this boundary.
         const width = operation.width ?? (asset.id === 'custom_model' ? undefined : asset.width);
         const depth = operation.depth ?? (asset.id === 'custom_model' ? undefined : asset.depth);
-        const factor = isGamingAsset(asset.id) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+        const factor = isGamingAsset(asset.id) || FURNITURE_MODELS[asset.id]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         const item: PlacedFurniture = { id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
           rotation: operation.rotation * Math.PI / 180, scale: 1,
           targetWidth: width === undefined ? undefined : width / factor,
@@ -389,7 +390,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (operation.x !== undefined || operation.delta_x !== undefined) item.x = nextX;
         if (operation.z !== undefined || operation.delta_z !== undefined) item.z = nextZ;
         if (operation.rotation !== undefined) item.rotation = operation.rotation * Math.PI / 180;
-        const factor = isGamingAsset(item.type) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+        const factor = isGamingAsset(item.type) || FURNITURE_MODELS[item.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         if (operation.width !== undefined) item.targetWidth = operation.width / (item.scale * factor);
         if (operation.depth !== undefined) item.targetDepth = operation.depth / (item.scale * factor);
         if (operation.height !== undefined) item.targetHeight = operation.height / item.scale;
@@ -610,7 +611,7 @@ export function summarize(document: DesignDocument) {
     wall_segments: floor.state.lineSegments.map(withHash),
     openings: floor.state.openings.map(withHash), furniture: floor.state.furniture.map(item => {
       const dimensions = isCustomAsset(item.type) ? customFurnitureSize(item, item.type) : undefined;
-      const factor = isGamingAsset(item.type) ? 1 : FURNITURE_SIZE_MULTIPLIER;
+      const factor = isGamingAsset(item.type) || FURNITURE_MODELS[item.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
       return { ...withHash(item), rotation: item.rotation * 180 / Math.PI,
         targetWidth: item.targetWidth === undefined ? undefined : item.targetWidth * factor,
         targetDepth: item.targetDepth === undefined ? undefined : item.targetDepth * factor,

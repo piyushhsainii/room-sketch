@@ -1,3 +1,6 @@
+import studio from '@/components/workspace/lib/studio.json';
+import sofas from '@/components/workspace/lib/sofas.json';
+import parts from '@/components/workspace/lib/furniture-authored-materials.json';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
@@ -98,6 +101,19 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
   const base = { ...entry, kind, aliases: aliases[entry.id] ?? [], status: 'builtin' } as const;
   if (kind === 'furniture') {
     const item = entry as FurnitureEntry;
+    const design = studio[item.id as keyof typeof studio] ?? sofas[item.id as keyof typeof sofas];
+    if (design) {
+      const group = 'group' in design ? design.group : 'seating';
+      const surface = group === 'table-lamps' || /^studio_decor_(books|frame|runner|bowl|olive|celadon)$/.test(item.id);
+      const rooms = ['beds', 'wardrobes'].includes(group) ? ['bedroom']
+        : group.startsWith('dining-') ? ['dining room', 'kitchen', 'cafe']
+        : ['side-tables', 'table-lamps', 'styling', 'poufs'].includes(group) ? ['living room', 'bedroom', 'dining room']
+        : ['living room', 'office'];
+      return { ...base, aliases: ['Blender', group, design.finish], dimensions: { w: item.width, d: item.depth, h: item.height },
+        room_types: rooms, styles: ['contemporary', ...(/oak|linen|walnut|cane|ivory/.test(design.finish) ? ['warm'] : [])],
+        placement_rules: [surface ? 'on_surface' : 'floor'], anchor_points: surface ? ['surface'] : undefined,
+        tintable_parts: parts[item.id as keyof typeof parts] ?? [] };
+    }
     const mounted = onWall.has(item.id);
     const supported = onSurface.has(item.id);
     const rug = item.category === 'floor-layer';

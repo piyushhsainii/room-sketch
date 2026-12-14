@@ -154,20 +154,16 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
   async function handleDeleteProject(projectId: string) {
     projectMutation.current++;
     pendingMutations.current++;
-    const prev = projects;
-    setProjects((p: any[]) => {
-      const next = p.filter((proj) => proj.id !== projectId);
-      setCache({ projects: next, me: { authed: true, email: userEmail, plan } });
-      return next;
-    });
     try {
       const res = await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
+      // Keep the confirmation and project in place until the server confirms deletion.
+      setProjects((current: any[]) => {
+        const next = current.filter(project => project.id !== projectId);
+        setCache({ projects: next, me: { authed: true, email: userEmail, plan } });
+        return next;
+      });
       invalidatePlan();
-    } catch (err) {
-      console.error("Failed to delete project", err);
-      setProjects(prev); // rollback — card reappears if the server rejected it
-      setCache({ projects: prev, me: { authed: true, email: userEmail, plan } });
     } finally {
       pendingMutations.current--;
     }

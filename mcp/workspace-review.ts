@@ -140,7 +140,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
   if (!floors.length) throw new McpToolError('not_found', 'Floor not found.');
   const layout = options.layout ?? checkLayout(document, { floor: options.floor, rules: [
     'collisions', 'door_swing', 'window_blocking', 'walkway', 'seat_clearance', 'out_of_bounds',
-    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'bare_surfaces',
+    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'bare_surfaces', 'dining_seating',
   ] });
   const findings: Finding[] = [];
   let omitted = 0;
@@ -208,6 +208,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
       }
     }
     for (const item of fp.furniture) {
+      if (!/^sofa(?:_|$)/.test(item.type)) continue;
       const height = FURNITURE_MODELS[item.type]?.defaultTargetHeight;
       if (height === undefined || item.targetHeight === undefined || item.targetHeight * (item.scale ?? 1) >= .55) continue;
       add({ code: 'compressed_sofa', severity: 'review', floor_id: floor.id, entity_ids: [item.id],

@@ -7,6 +7,8 @@ import {
 import type { FurnitureType, PlacedFurniture } from '../workspace/lib/furniture-constants'
 import { migrateToMultiFloor } from '../workspace/lib/migrateToMultiFloor'
 import type { RoomSceneConfig } from '../workspace/lib/scene-config'
+import { FURNITURE_SIZE_MULTIPLIER } from '../workspace/lib/custom-furniture'
+import apartment from '../landing/apartment.json'
 
 type Wall = EditorOpening['wall']
 type FurniturePlacement = [type: FurnitureType, x: number, z: number, rotation?: number, scale?: number]
@@ -72,6 +74,86 @@ function createResidence(
             rooms: finishes,
         },
     }
+}
+
+/** Layout shared with the orthographic cameras in scripts/hero-apartment.py. */
+export function createHeroApartment() {
+    const { width, depth, partition, bedroomDepth, entry, bedroomDoor, bathroomDoor, windows } = apartment
+    const living = room('living', 'Living & kitchen', 0, 0, partition, depth)
+    const bedroom = room('bedroom', 'Bedroom', partition, 0, width - partition, bedroomDepth)
+    const bath = room('bath', 'Bathroom', partition, bedroomDepth, width - partition, depth - bedroomDepth)
+    const rooms = [living, bedroom, bath]
+    const openings = [
+        ...passage([bedroom, 'west', bedroomDoor], [living, 'east', bedroomDoor]),
+        ...passage([bath, 'west', bathroomDoor - bedroomDepth], [living, 'east', bathroomDoor], .86),
+        opening(living.id, 'south', entry, 'door', .96),
+    ]
+    for (const door of openings) {
+        if (door.type !== 'door') continue
+        door.isOpen = door.roomId !== living.id
+        door.openAmount = door.isOpen ? 1 : 0
+        // On these west partitions the renderer's positive swing projects into the hall.
+        if (door.wall === 'west') door.swingDirection = 'outward'
+    }
+    for (const side of Object.keys(windows) as Wall[]) {
+        for (const [center, span] of windows[side]) {
+            const host = side !== 'east' ? living : center < bedroomDepth ? bedroom : bath
+            const sillHeight = side === 'north' ? 1.07 : host === bath ? 1.5 : .46
+            openings.push({
+                ...opening(host.id, side, center - host.z, 'window', span),
+                sillHeight, height: 2.46 - sillHeight, glazing: host === bath ? 'frosted' : 'clear',
+            })
+        }
+    }
+
+    const result = createResidence(rooms, openings, [], [
+        { roomId: living.id, wallColor: '#f4f1eb' },
+        { roomId: bedroom.id, wallColor: '#eeeae2' },
+        { roomId: bath.id, wallColor: '#edf0ee', floorMaterial: 'tile-ceramic' },
+    ])
+    const state = result.plan.floors[0].state
+    state.roomHeight = 2.75
+    const furniture = state.furniture
+    // Authored GLBs face -Z. The layout records counterclockwise degrees from +Z.
+    type Asset = [FurnitureType, number, number, number?, number?, number?]
+    for (const [type, x, z, degrees = 0, scale = 1, heightOffset = 0] of apartment.assets as Asset[]) {
+        furniture.push({
+            id: `apartment-${furniture.length}`, type, x, z, heightOffset, scale,
+            rotation: (180 - degrees) * Math.PI / 180,
+            ...(type === 'armchair_moss' ? { materialTint: '#335579' } : {}),
+        })
+    }
+    function fixture(type: FurnitureType, x: number, z: number, w: number, d: number, h: number, heightOffset = 0, rotation = 0) {
+        furniture.push({
+            id: `fixture-${furniture.length}`, type, x, z, rotation, scale: 1, heightOffset,
+            targetWidth: w / FURNITURE_SIZE_MULTIPLIER, targetDepth: d / FURNITURE_SIZE_MULTIPLIER, targetHeight: h,
+        })
+    }
+    for (let i = 0; i < 7; i++) {
+        const x = .65 + i * .63
+        fixture(i === 2 ? 'kitchen_sink' : i === 5 ? 'kitchen_stove' : 'kitchen_cabinet_base', x, .42, .625, .64, .93)
+        if (i >= 4) fixture('kitchen_cabinet_wall', x, .275, .62, .36, .82, 1.51)
+    }
+    fixture('kitchen_fridge', 5.126, .45, .735, .7, 2.13)
+    fixture('toilet', 7.91, 4.74, .48, .77, .77)
+    fixture('bathtub', 9.03, 5.55, 1.87, .88, .6, 0, Math.PI / 2)
+    furniture.push({
+        id: 'vanity', type: 'custom_model', modelLabel: 'Bathroom vanity', x: 6.63, z: 4.65, rotation: 0, scale: 1,
+        modelParts: [
+            { shape: 'box', position: [0, .415, 0], size: [1.23, .83, .56], color: '#bf956b' },
+            { shape: 'box', position: [0, .86, 0], size: [1.28, .06, .59], color: '#faf9f4' },
+            { shape: 'box', position: [0, .94, .06], size: [.62, .1, .36], color: '#e0ded7' },
+            { shape: 'cylinder', position: [0, 1, -.19], size: [.05, .22, .05], color: '#646464' },
+        ],
+    })
+    for (const [x, z, targetWidth, targetDepth] of [[2.1, 4.8, 2.92, 2.89], [7.97, 1.99, 2.84, 2.62], [8.12, 5.82, .65, 1.06]]) {
+        // The plan canvas paints in array order. Keep rugs underneath the seating.
+        furniture.unshift({
+            id: `rug-${furniture.length}`, type: 'gaming_rug_rect', x, z, rotation: 0, scale: 1,
+            targetWidth, targetDepth, materialTint: '#d7cbbb',
+        })
+    }
+    return result
 }
 
 export function createStudioApartment() {
@@ -148,4 +230,86 @@ export function createFamilyHome() {
         { roomId: mainBed.id, wallColor: '#eee9e0', wallOverrides: { north: { color: '#ccc7b8' } } },
         { roomId: bath.id, wallColor: '#ebefed', floorMaterial: 'tiles' },
     ])
+}
+
+export function createLinenCourt() {
+    const rooms = [
+        room('main', 'Primary bedroom', 0, 0, 4.6, 4.4),
+        room('bath', 'Bathroom', 4.6, 0, 2.8, 4.4),
+        room('guest', 'Guest bedroom', 7.4, 0, 4.6, 4.4),
+        room('living', 'Living and dining', 0, 4.4, 8, 5.6),
+        room('kitchen', 'Kitchen', 8, 4.4, 4, 5.6),
+    ]
+    const openings = [
+        opening('main', 'south', 3.7, 'door', 0.94),
+        opening('bath', 'south', 1.4, 'door', 0.9),
+        opening('guest', 'south', 1.55, 'door', 0.94),
+        opening('living', 'east', 2.6, 'opening', 2.6),
+        opening('living', 'south', 4.1, 'door', 1),
+        opening('main', 'west', 1.9, 'window', 2),
+        opening('guest', 'east', 1.9, 'window', 2),
+        opening('bath', 'north', 1.88, 'window', 0.85),
+        opening('living', 'south', 1.8, 'window', 2.2),
+        opening('living', 'south', 6.4, 'window', 1.9),
+        opening('kitchen', 'south', 2, 'window', 2),
+    ]
+    const furniture: PlacedFurniture[] = []
+    function place(type: FurnitureType, x: number, z: number, degrees = 0, heightOffset = 0, fixture?: number[]) {
+        furniture.push({
+            id: 'linen-' + furniture.length, type, x, z, rotation: degrees * Math.PI / 180, scale: 1, heightOffset,
+            ...(fixture && {
+                targetWidth: fixture[0] / FURNITURE_SIZE_MULTIPLIER,
+                targetDepth: fixture[1] / FURNITURE_SIZE_MULTIPLIER, targetHeight: fixture[2],
+                finishPalette: { wood: '#bb9269', metal: '#514842', upholstery: '#e2d8c6' },
+            }),
+        })
+    }
+    place('studio_bed_pearl', 2.25, 1.4, 180, 0)
+    place('studio_bed_igea', 9.78, 1.4, 180, 0)
+    place('studio_side_table_marais', 0.85, 0.55, 180, 0)
+    place('studio_light_mushroom', 0.85, 0.55, 0, 0.55)
+    place('studio_side_table_marais', 3.65, 0.55, 180, 0)
+    place('studio_light_mushroom', 3.65, 0.55, 0, 0.55)
+    place('studio_side_table_marais', 8.48, 0.55, 180, 0)
+    place('studio_light_mushroom', 8.48, 0.55, 0, 0.55)
+    place('studio_side_table_marais', 11.08, 0.55, 180, 0)
+    place('studio_light_mushroom', 11.08, 0.55, 0, 0.55)
+    place('studio_wardrobe_handleless', 1.4, 3.94, 0, 0)
+    place('studio_wardrobe_handleless', 10.6, 3.94, 0, 0)
+    place('sofa_dune', 3.1, 7.4, 270, 0)
+    place('studio_console_minimal', 0.39, 7.4, 90, 0)
+    place('armchair_dune', 1.05, 9, 50, 0)
+    place('studio_side_table_bali', 1.58, 7.4, 0, 0)
+    place('studio_decor_palm', 0.63, 5.45, 0, 0)
+    place('studio_dining_oval', 6.25, 7.52, 0, 0)
+    place('studio_chair_woven', 5.78, 6.7, 180, 0)
+    place('studio_chair_woven', 5.78, 8.34, 0, 0)
+    place('studio_chair_woven', 6.72, 6.7, 180, 0)
+    place('studio_chair_woven', 6.72, 8.34, 0, 0)
+    place('studio_decor_celadon', 6.25, 7.52, 0, 0.76)
+    place('kitchen_fridge', 11.46, 5.1, 270, 0, [0.8, 0.76, 2])
+    place('kitchen_sink', 11.46, 6.162, 270, 0, [0.95, 0.64, 0.9])
+    place('kitchen_cabinet_base', 11.46, 7.2476, 270, 0, [0.83, 0.64, 0.9])
+    place('kitchen_stove', 11.46, 8.3332, 270, 0, [0.86, 0.64, 0.9])
+    place('kitchen_island', 9.38, 7.18, 90, 0, [1.75, 0.84, 0.91])
+    place('studio_decor_bowl', 9.38, 7.18, 0, 0.91)
+    place('shower', 5.36, 0.81, 0, 0, [1.14, 1.22, 2.1])
+    place('toilet', 6.79, 0.62, 0, 0, [0.62, 0.82, 0.82])
+    place('kitchen_sink', 6.91, 2.4, 270, 0, [1.1, 0.58, 0.85])
+    const home = createResidence(rooms, openings, [], rooms.map(({ id }) => ({
+        roomId: id, wallColor: '#E8DDC9', floorMaterial: id === 'bath' ? 'tile-ceramic' : 'wood-oak',
+    })))
+    const floor = home.plan.floors[0].state
+    floor.furniture = furniture
+    floor.lights = [
+        { id: 'e49', type: 'ceiling_recessed', x: 2.3, z: 2.9, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e50', type: 'ceiling_recessed', x: 9.7, z: 2.9, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e51', type: 'ceiling_recessed', x: 6, z: 2, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e52', type: 'ceiling_recessed', x: 2, z: 7, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e53', type: 'ceiling_pendant', x: 6.25, z: 7.52, heightOffset: 2.2, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e54', type: 'ceiling_pendant', x: 10, z: 7.18, heightOffset: 2.2, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e55', type: 'ceiling_recessed', x: 10, z: 5.65, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+        { id: 'e56', type: 'ceiling_recessed', x: 4.6, z: 5.4, heightOffset: 2.65, color: '#ffedcf', intensity: 3, scale: 1, castShadow: false },
+    ]
+    return home
 }

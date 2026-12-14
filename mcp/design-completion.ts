@@ -1,3 +1,4 @@
+import { designOptions } from './design-options';
 import { entityId } from './entity-ids';
 import { z } from 'zod'
 import { BUILDING_TYPES, defaultDesignProfile } from '@/components/workspace/lib/design-profile'
@@ -11,7 +12,9 @@ import type { DesignDocument, Diagnostic } from './document'
 import type { Operation } from './schemas'
 
 const hex = z.string().regex(/^#[\da-f]{6}$/i)
+
 export const designBriefSchema = z.object({
+  variation_seed: z.string().trim().min(1).max(80).optional().describe('Reuse the seed from plan_workspace_design for this concept.'),
   brief: z.string().trim().min(1).max(4000),
   building_type: z.enum(BUILDING_TYPES).optional(),
   style: z.string().trim().min(1).max(120).optional(),
@@ -169,8 +172,9 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
   const marbleRequested = /\bmarble\b/i.test([input.brief, profile.style].join(' '))
   const marbleFloor = marbleRequested && choose('floor', 'marble')
   if (marbleRequested && !marbleFloor) skip('marble flooring', 'textured marble is unavailable in the current material catalog')
-  const facade = choose('wall', ...(historicMasonry ? ['stone-weathered-masonry', 'paint'] : /timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
-    /industrial|cafe|warm/i.test(profile.style) ? ['brick-red', 'wood'] : ['painted-bricks-001', 'paint'])) as WallMaterial
+  const options = input.variation_seed ? designOptions(input.variation_seed, input.style ?? '', fullMaterials).materials : undefined
+  const facade = (!historicMasonry && options?.exterior[0] || choose('wall', ...(historicMasonry ? ['stone-weathered-masonry', 'paint'] : /timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
+    /industrial|cafe|warm/i.test(profile.style) ? ['brick-red', 'wood'] : ['painted-bricks-001', 'paint']))) as WallMaterial
   const ground = choose('floor', 'concrete', 'solid-gray', 'plain') as FloorMaterial
   if (!finishesOnly && !scene.groundMaterial) {
     scene.groundMaterial = ground
@@ -191,9 +195,9 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
       const social = socialRoom.test(room.label)
       let config = roomConfig(scene.rooms, room.id)
       if (!config) { config = { roomId: room.id }; scene.rooms.push(config) }
-      config.floorMaterial ??= (wet ? choose('floor', 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
-        prep || /\bgarage\b/i.test(room.label) ? choose('floor', 'concrete-smooth', 'concrete', 'solid-gray', 'plain') :
-          (marbleFloor && /\b(?:great hall|entrance hall|foyer|gallery|lobby)\b/i.test(room.label) ? marbleFloor : choose('floor', 'wood-floor-herringbone', 'wood', 'plain'))) as FloorMaterial
+      config.floorMaterial ??= (wet ? choose('floor', ...(options?.wet ?? []), 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
+        prep || /\bgarage\b/i.test(room.label) ? choose('floor', ...(options?.kitchen ?? []), 'concrete-smooth', 'concrete', 'solid-gray', 'plain') :
+          (marbleFloor && /\b(?:great hall|entrance hall|foyer|gallery|lobby)\b/i.test(room.label) ? marbleFloor : choose('floor', ...(options?.dry ?? []), 'wood-floor-herringbone', 'wood', 'plain'))) as FloorMaterial
       config.wallMaterial ??= room.wallMaterial ?? (wet ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') : 'paint') as WallMaterial
       config.wallColor ??= wet || prep ? '#F8F5ED' : profile.palette.dominant
       config.exteriorWallMaterial ??= room.exteriorWallMaterial ?? facade

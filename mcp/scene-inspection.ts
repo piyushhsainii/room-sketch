@@ -15,7 +15,7 @@ import { McpToolError } from './errors';
 
 export const SCENE_FIELDS = ['rooms', 'openings', 'furniture', 'lights', 'walls', 'outdoor', 'stairs', 'wall_decor'] as const;
 export const LAYOUT_RULES = ['collisions', 'door_swing', 'window_blocking', 'walkway', 'seat_clearance', 'out_of_bounds',
-  'bare_surfaces', 'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability'] as const;
+  'bare_surfaces', 'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'dining_seating'] as const;
 type SceneField = typeof SCENE_FIELDS[number];
 type Rule = typeof LAYOUT_RULES[number];
 type Point = { x: number; z: number };
@@ -428,8 +428,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       if (rules.has('seat_clearance') && seats.test(item.type)) {
         const { x, z } = boxPoint(item.box, 0, item.box.hd + SEAT_CLEARANCE / 2);
         const front = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
-        const pullback = (item.type === 'chair' || item.type === 'desk_chair' || item.type === 'stool_bar') &&
-          ground.some(other => /^(dining_table|desk|work_surface|cafe_counter)$/.test(other.type) && rotRectsOverlap(front, other.box));
+        const pullback = (item.type.startsWith('studio_chair_') || item.type === 'chair' || item.type === 'desk_chair' || item.type === 'stool_bar') &&
+          ground.some(other => /^(studio_dining_.+|dining_table|desk|work_surface|cafe_counter)$/.test(other.type) && rotRectsOverlap(front, other.box));
         const behind = pullback ? boxPoint(item.box, 0, -item.box.hd - .3) : null;
         const area = behind ? { ...item.box, cx: behind.x, cz: behind.z, hd: .3 } : front;
         const blocker = ground.find(other => other.id !== item.id && rotRectsOverlap(area, other.box));
@@ -444,6 +444,37 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         if (!nearby.some(other => rotRectsOverlap(item.box, { ...other.box, hw: other.box.hw + .35, hd: other.box.hd + .35 }))) {
           add('rug_alignment', 'warning', [item.id], 'Center the rug under or just in front of the seating group.');
         }
+      }
+    }
+
+    if (rules.has('dining_seating')) {
+      const tables = ground.filter(item => item.type === 'dining_table');
+      const chairs = ground.filter(item => item.type === 'chair');
+      const groups = new Map<string, { id: string; side: string }[]>();
+      for (const chair of chairs) {
+        const table = tables.map(item => {
+          const dx = chair.box.cx - item.box.cx, dz = chair.box.cz - item.box.cz;
+          const cos = Math.cos(item.box.rotation), sin = Math.sin(item.box.rotation);
+          const x = dx * cos + dz * sin, z = -dx * sin + dz * cos;
+          const gap = Math.hypot(Math.max(0, Math.abs(x) - item.box.hw), Math.max(0, Math.abs(z) - item.box.hd));
+          return { item, x, z, gap };
+        }).filter(candidate => candidate.gap <= .85).sort((a, b) => a.gap - b.gap)[0];
+        if (!table) continue;
+        const direction = boxPoint(chair.box, 0, 1);
+        const dx = table.item.box.cx - chair.box.cx, dz = table.item.box.cz - chair.box.cz;
+        const alignment = ((direction.x - chair.box.cx) * dx + (direction.z - chair.box.cz) * dz) / Math.hypot(dx, dz);
+        if (alignment < .55) add('dining_seating', 'warning', [table.item.id, chair.id],
+          'Turn the chair toward the dining table and leave space to pull it back.');
+        const side = Math.abs(table.x / table.item.box.hw) > Math.abs(table.z / table.item.box.hd)
+          ? (table.x > 0 ? 'east' : 'west') : (table.z > 0 ? 'south' : 'north');
+        const group = groups.get(table.item.id) ?? [];
+        group.push({ id: chair.id, side });
+        groups.set(table.item.id, group);
+      }
+      for (const [table, group] of groups) {
+        if (group.length >= 3 && group.every(seat => seat.side === group[0].side))
+          add('dining_seating', 'warning', [table, ...group.slice(0, 8).map(seat => seat.id)],
+            'All nearby chairs are on one side. Review opposing seats, chair pullback and the path around the dining table.');
       }
     }
 

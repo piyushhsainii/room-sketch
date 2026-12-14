@@ -1,3 +1,4 @@
+import { getFurnitureFootprintFor } from '@/components/workspace/lib/furniture-constants';
 import { applyOperations, emptyDocument, validateDocument } from '../document';
 import { renderPreview } from '../preview';
 import { furnitureCatalog } from '../catalog';
@@ -152,14 +153,15 @@ test('token schema requires read scope alongside write and bounds expiry', () =>
   expect(tokenInputSchema.parse({ name: 'test', scopes: ['projects:read'] }).expires_in_days).toBe(30);
 });
 
-test('public furniture degrees and dimensions round-trip into the existing renderer contract', () => {
+test.each(['chair', 'sofa_dune'])('public dimensions match the rendered footprint for %s', (asset_id) => {
   const doc = blank(), floor_id = doc.projectFloorPlan.floors[0].id;
   const { document } = applyOperations(doc, [{ op: 'place_furniture', floor_id, ref: 'chair',
-    asset_id: furnitureCatalog()[0].id, x: 0, z: 0, rotation: 90, width: 2, depth: 1, height: 0.8 }]);
+    asset_id, x: 0, z: 0, rotation: 90, width: 2, depth: 1, height: 0.8 }]);
   const item = document.projectFloorPlan.floors[0].state.furniture[0];
   expect(item.rotation).toBeCloseTo(Math.PI / 2);
-  expect(item.targetWidth! * 1.3).toBeCloseTo(2);
-  expect(item.targetDepth! * 1.3).toBeCloseTo(1);
+  const footprint = getFurnitureFootprintFor(item);
+  expect(footprint.w).toBeCloseTo(2);
+  expect(footprint.d).toBeCloseTo(1);
   expect(parseDocument(document).projectFloorPlan.floors[0].state.furniture).toHaveLength(1);
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 'motion/react';
-import { Archive, Check, Lock, LockOpen, LayoutTemplate, MoreHorizontal, Info, Pencil, Share2, Star, Trash2, X } from 'lucide-react';
+import { Archive, ArrowUpRight, Check, Lock, LockOpen, LayoutTemplate, MoreHorizontal, Info, Pencil, Share2, Star, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ShareDialog } from '../ui/ExportShareable';
@@ -11,11 +11,12 @@ import { projectMetrics, relativeEdited, type GalleryProject } from './project-c
 import { useGalleryFeedback } from './GalleryProvider';
 import { cardMotion as timing } from './project-card.motion';
 import styles from './ProjectCard.module.css';
+import { ProjectCardDialog, ProjectCardMenu, projectMenuItemMotion } from './ProjectCardOverlays';
 
 export type ProjectCardUpdate = { published?: boolean; starred?: boolean; star_count?: number };
 export type ProjectCardProps = {
   project: GalleryProject; onOpen?: () => void; href?: string; readOnly?: boolean;
-  onRename?: (name: string) => void; onArchive?: () => void; onDelete?: () => void;
+  onRename?: (name: string) => void; onArchive?: () => void; onDelete?: () => void | Promise<void>;
   onUpdate?: (patch: ProjectCardUpdate) => void;
   onEditLayout?: () => void; onViewRenders?: () => void; onApproveSelection?: () => void; onAddTask?: () => void;
 };
@@ -35,15 +36,18 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   const publishQueue = useRef(Promise.resolve());
   const publishVersion = useRef(0);
   const confirmedPublication = useRef(!!project.published);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [toolbarIndex, setToolbarIndex] = useState(0);
   const toolbar = useRef<HTMLDivElement>(null);
   const shareTrigger = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [popup, setPopup] = useState<'menu' | 'details' | 'delete' | null>(null);
+  const menuOpen = popup === 'menu';
   const [shareOpen, setShareOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(project.name || 'Untitled');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const deleteLock = useRef(false);
+  const deleted = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const receiveImage = useCallback((image: HTMLImageElement | null) => {
@@ -56,6 +60,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const menuId = useId();
+  const menuItemTransition = { type: 'tween' as const, duration: reduced ? 0 : timing.micro };
   const draft = isWorkspaceDraft(project);
   const thumbnail = draft ? null : projectPreviewUrl(project, { public: readOnly });
   const metrics = useMemo(() => projectMetrics(project), [project]);
@@ -78,15 +83,30 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
   useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
   useEffect(() => {
     if (!menuOpen) return;
-    menu.current?.querySelector<HTMLButtonElement>('button')?.focus();
     function outside(event: PointerEvent) {
-      if (!menu.current?.contains(event.target as Node) && !more.current?.contains(event.target as Node)) setMenuOpen(false);
+      if (!menu.current?.contains(event.target as Node) && !more.current?.contains(event.target as Node)) setPopup(null);
+    }
+    function focusOutside(event: FocusEvent) {
+      if (!menu.current?.contains(event.target as Node) && !more.current?.contains(event.target as Node)) setPopup(null);
     }
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    document.addEventListener('focusin', focusOutside);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', focusOutside); };
   }, [menuOpen]);
 
-  function closeMenu(restore = true) { setMenuOpen(false); if (restore) more.current?.focus(); }
+  function closeMenu(restore = true) { setPopup(null); if (restore) more.current?.focus(); }
+  async function deleteProject() {
+    if (!onDelete || deleteLock.current) return;
+    deleteLock.current = true; setDeleteBusy(true); setDeleteError('');
+    try {
+      await onDelete();
+      deleted.current = true;
+      setPopup(null);
+      notify({ message: `Deleted: ${project.name || 'Untitled'}` });
+    } catch {
+      setDeleteError('Could not delete this project. Your project is still available. Please try again.');
+    } finally { deleteLock.current = false; setDeleteBusy(false); }
+  }
   function changePublication(next: boolean, undo = false) {
     if (!undo && !publishBusy) confirmedPublication.current = published;
     const version = ++publishVersion.current;
@@ -135,6 +155,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
 
   return <motion.article className={styles.card} data-project-card={project.id}
     onHoverStart={() => setHovered(true)} onHoverEnd={() => setHovered(false)} whileHover={reduced ? undefined : { y: timing.lift }} transition={timing.spring}>
+    <span className={styles.hoverBadge} aria-hidden="true"><ArrowUpRight /></span>
     <div className={styles.media}>
       {(!thumbnail || imageFailed) && <div className={styles.placeholder} aria-label={imageFailed ? 'Preview unavailable' : 'No layout saved yet'}><LayoutTemplate aria-hidden="true" /></div>}
       {thumbnail && !loaded && !imageFailed && <div className={`${styles.placeholder} ${styles.skeleton}`} aria-hidden="true" />}
@@ -154,10 +175,10 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
           }} />
         <button type="button" className={styles.button} title="Save name" aria-label="Save name" onClick={saveName}><Check aria-hidden="true" /></button>
         <button type="button" className={styles.button} title="Cancel rename" aria-label="Cancel rename" onClick={() => { setEditing(false); more.current?.focus(); }}><X aria-hidden="true" /></button>
-      </div> : <h3 className={styles.title} title={`${project.name || 'Untitled'} — ${details}`}>{project.name || 'Untitled'}</h3>}
+      </div> : <h3 className={styles.title}>{project.name || 'Untitled'}</h3>}
     </div>
     {!editing && <Link href={href ?? `/projects/${project.id}`} prefetch={false} className={styles.open}
-        aria-label={`Open ${project.name || 'Untitled'}`} title={`${project.name || 'Untitled'} — ${details}`} onClick={event => {
+        aria-label={`Open ${project.name || 'Untitled'}`} onClick={event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
           if (thumbnail && loaded && !imageFailed) preview(project.id, thumbnail);
           if (onOpen) { event.preventDefault(); onOpen(); }
@@ -165,7 +186,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
 
     <div className={styles.more} data-open={menuOpen}>
       <ProjectActionTile ref={more} label="More actions" popup="menu" expanded={menuOpen} controls={menuOpen ? menuId : undefined}
-        onClick={() => setMenuOpen(value => !value)}><MoreHorizontal aria-hidden="true" /></ProjectActionTile>
+        onClick={() => setPopup(value => value === 'menu' ? null : 'menu')}><MoreHorizontal aria-hidden="true" /></ProjectActionTile>
     </div>
 
     {!editing && <div ref={toolbar} role="toolbar" aria-label={`Actions for ${project.name || 'project'}`} className={styles.toolbar} onKeyDown={event => {
@@ -188,31 +209,21 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
       </ProjectActionTile>
     </div>}
 
-    <AnimatePresence>{menuOpen && <motion.div ref={menu} id={menuId} role="menu" aria-label="Project actions" className={styles.menu}
-      initial={{ opacity: 0, scale: reduced ? 1 : timing.exitScale }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: reduced ? 1 : timing.exitScale }}
-      transition={{ duration: timing.tooltip }} onKeyDown={event => {
-        const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
-        const index = items.indexOf(document.activeElement as HTMLButtonElement);
-        if (event.key === 'Escape') { event.preventDefault(); closeMenu(); }
-        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-          event.preventDefault(); items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-        }
-        if (event.key === 'Tab') setMenuOpen(false);
-      }}>
-      <button type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => { closeMenu(false); setDetailsOpen(true); }}><Info aria-hidden="true" />Details</button>
-      {onRename && <button type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => { closeMenu(false); setName(project.name || 'Untitled'); setEditing(true); }}><Pencil aria-hidden="true" />Rename</button>}
-      {onArchive && <button type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => { closeMenu(); onArchive(); }}><Archive aria-hidden="true" />Archive</button>}
-      {onDelete && <button type="button" role="menuitem" className={styles.button} data-variant="destructive-ghost" onClick={() => { closeMenu(false); setConfirmDelete(true); }}><Trash2 aria-hidden="true" />Delete</button>}
-    </motion.div>}</AnimatePresence>
-    {detailsOpen && <div className={styles.menu} role="dialog" aria-label="Project details" onKeyDown={event => { if (event.key === 'Escape') { setDetailsOpen(false); more.current?.focus(); } }}>
-      <p>{details}</p>{project.author_name && <p>By {project.author_name}</p>}
-      <button autoFocus type="button" className={styles.button} onClick={() => { setDetailsOpen(false); more.current?.focus(); }}>Close details</button>
-    </div>}
-    {confirmDelete && <div className={styles.menu} role="alertdialog" aria-label="Delete project?" aria-describedby={`${menuId}-delete`} onKeyDown={event => { if (event.key === 'Escape') { setConfirmDelete(false); more.current?.focus(); } }}>
-      <p id={`${menuId}-delete`}>Delete “{project.name || 'Untitled'}”? This cannot be undone.</p>
-      <button autoFocus type="button" className={styles.button} onClick={() => { setConfirmDelete(false); more.current?.focus(); }}>Cancel</button>
-      <button type="button" className={styles.button} data-variant="destructive-ghost" onClick={() => { setConfirmDelete(false); onDelete?.(); }}><Trash2 aria-hidden="true" />Delete</button>
-    </div>}
+    <AnimatePresence mode="wait" initial={false}>
+      {popup === 'menu' && <ProjectCardMenu key="menu" id={menuId} menuRef={menu} onClose={closeMenu}>
+        <motion.button variants={projectMenuItemMotion} transition={menuItemTransition} type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => setPopup('details')}><Info aria-hidden="true" />Details</motion.button>
+        {onRename && <motion.button variants={projectMenuItemMotion} transition={menuItemTransition} type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => { closeMenu(false); setName(project.name || 'Untitled'); setEditing(true); }}><Pencil aria-hidden="true" />Rename</motion.button>}
+        {onArchive && <motion.button variants={projectMenuItemMotion} transition={menuItemTransition} type="button" role="menuitem" className={styles.button} data-variant="ghost" onClick={() => { closeMenu(); onArchive(); }}><Archive aria-hidden="true" />Archive</motion.button>}
+        {onDelete && <motion.button variants={projectMenuItemMotion} transition={menuItemTransition} type="button" role="menuitem" className={styles.button} data-variant="destructive-ghost" onClick={() => { setDeleteError(''); setPopup('delete'); }}><Trash2 aria-hidden="true" />Delete</motion.button>}
+      </ProjectCardMenu>}
+      {(popup === 'details' || popup === 'delete') && <ProjectCardDialog key={popup} kind={popup} name={project.name || 'Untitled'} details={details} author={project.author_name}
+        busy={deleteBusy} error={popup === 'delete' ? deleteError : ''} onClose={() => { if (!deleteLock.current) setPopup(null); }} onDelete={() => void deleteProject()}
+        onAfterClose={() => {
+          const remaining = deleted.current ? Array.from(document.querySelectorAll<HTMLButtonElement>('[data-project-card] button[aria-label="More actions"]'))
+            .find(button => button.closest('[data-project-card]')?.getAttribute('data-project-card') !== project.id) : null;
+          (remaining ?? more.current ?? document.querySelector<HTMLElement>('[aria-label="Recent projects"]'))?.focus();
+        }} />}
+    </AnimatePresence>
     {shareOpen && <ShareDialog projectId={project.id} onClose={() => { setShareOpen(false); shareTrigger.current?.focus(); }} anchorEl={shareTrigger.current} />}
   </motion.article>;
 }

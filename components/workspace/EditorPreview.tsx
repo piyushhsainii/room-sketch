@@ -69,7 +69,11 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
     const quality = degraded ? 'performance' : requestedQuality;
     const onContextLoss = useCallback(() => setDegraded(true), []);
     const assetProgress=useSceneAssetProgress();
+    // Once the first scene is drawn, distance-driven asset requests must not
+    // suspend the canvas or trigger global shader preparation again.
     const loadingAssets=assetProgress.active;
+    const initialAssets = !rendered && loadingAssets;
+    const initialLoaded = rendered ? 0 : assetProgress.loaded;
     const frameLoop = sceneProps.walkMode || sceneProps.interactiveMode || process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === '0' ? "always" : "demand";
     const height = sceneProps.activeFp.roomHeight;
     const multipleFloors = sceneProps.viewMode !== 'single' && sceneProps.floors.filter(f => f.visible).length > 1;
@@ -88,7 +92,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
     const canTrace = !suspended && !preparation.busy && rendered && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
-        <div className="relative size-full" aria-busy={!rendered||preparation.busy||loadingAssets} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
+        <div className="relative size-full" aria-busy={!rendered||preparation.busy} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
             <ResilientCanvas
                 onContextLoss={onContextLoss}
                 // ANGLE's info-log query can synchronize the GPU for seconds even
@@ -113,7 +117,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
             >
                 <Suspense fallback={null}>
-                    <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={loadingAssets} loaded={assetProgress.loaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
+                    <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
                     <FurnitureSuspended.Provider value={suspended}>
                     <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
                     </FurnitureSuspended.Provider>
@@ -125,7 +129,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
             {failure ? <div role="alert" className="absolute inset-0 z-[1001] grid place-content-center gap-3 bg-white/95 p-6 text-center">
                 <p>{failure}</p><button type="button" onClick={() => { setFailure(null); setRendered(false); setAttempt(value => value + 1); }}>Retry floor preview</button>
-            </div> : (!rendered || preparation.busy || loadingAssets) && (loadingPreview && !rendered ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
+            </div> : (!rendered || preparation.busy) && (loadingPreview && !rendered ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={loadingPreview.src} alt={loadingPreview.alt} className="size-full object-contain" />
                 <p role="status" aria-live="polite" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-700 shadow-sm">Preparing interactive 3D view…</p>

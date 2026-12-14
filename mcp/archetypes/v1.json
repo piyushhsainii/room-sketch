@@ -164,19 +164,20 @@
         "purpose": "Eat and gather",
         "required": [
           {
-            "asset_id": "dining_table",
+            "asset_id": "studio_dining_petite",
             "x": 0.7,
             "z": 0.42
           },
           {
-            "asset_id": "chair",
+            "asset_id": "studio_chair_woven",
             "x": 0.7,
             "z": 0.27
           },
           {
-            "asset_id": "chair",
+            "asset_id": "studio_chair_woven",
             "x": 0.7,
-            "z": 0.58
+            "z": 0.58,
+            "rotation": 180
           }
         ],
         "optional": []
@@ -239,7 +240,7 @@
         "purpose": "Rest and bedside access",
         "required": [
           {
-            "asset_id": "bed_double",
+            "asset_id": "studio_bed_igea",
             "x": 0.52,
             "z": 0.31
           }
@@ -251,7 +252,7 @@
         "purpose": "Clothing and dressing",
         "required": [
           {
-            "asset_id": "bookcase",
+            "asset_id": "studio_bookcase_ladder",
             "x": 0.14,
             "z": 0.73
           }
@@ -316,7 +317,7 @@
         "purpose": "Conversation and viewing",
         "required": [
           {
-            "asset_id": "sofa",
+            "asset_id": "sofa_dune",
             "x": 0.54,
             "z": 0.68
           },
@@ -401,7 +402,7 @@
             "z": 0.39
           },
           {
-            "asset_id": "bookcase",
+            "asset_id": "studio_bookcase_ladder",
             "x": 0.15,
             "z": 0.62
           }
@@ -483,14 +484,15 @@
         "purpose": "Casual seating",
         "required": [
           {
-            "asset_id": "dining_table",
+            "asset_id": "studio_dining_petite",
             "x": 0.66,
             "z": 0.66
           },
           {
-            "asset_id": "chair",
+            "asset_id": "studio_chair_woven",
             "x": 0.66,
-            "z": 0.83
+            "z": 0.83,
+            "rotation": 180
           }
         ],
         "optional": []
@@ -705,7 +707,7 @@
         "purpose": "Rest and privacy",
         "required": [
           {
-            "asset_id": "bed_double",
+            "asset_id": "studio_bed_igea",
             "x": 0.71,
             "z": 0.24
           }
@@ -717,7 +719,7 @@
         "purpose": "Relax and host",
         "required": [
           {
-            "asset_id": "sofa",
+            "asset_id": "sofa_dune",
             "x": 0.37,
             "z": 0.72
           },

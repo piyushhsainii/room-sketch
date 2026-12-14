@@ -50,10 +50,10 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/brand/roomsketch-homepage-preview.png",
-        width: 1987,
-        height: 1088,
-        alt: `${APP.name} — draw the plan, walk the home before it's built`,
+        url: "/brand/roomsketch-plan-3d-preview.png",
+        width: 1582,
+        height: 970,
+        alt: `${APP.name} — Draw your plan. Walk it in 3D.`,
       },
     ],
   },
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: APP.name,
     description: APP.description,
-    images: ["/brand/roomsketch-homepage-preview.png"],
+    images: ["/brand/roomsketch-plan-3d-preview.png"],
   },
 };
 

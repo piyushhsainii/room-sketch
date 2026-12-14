@@ -393,3 +393,35 @@ test('roof capability, operation fields and finish domain are available through 
   expect(preview.requirements).toEqual([expect.objectContaining({ item: 'red gabled roof', status: 'placed' })]);
   expect(preview.preview_token).toEqual(expect.any(String));
 });
+
+test('planned exterior builds ask only missing preferences and flag invalid room assignments before save', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const plan = await call('plan_workspace_design', { source: 'exterior_photo', decided: ['architecture'] });
+  expect(plan.questions.map((question: { key: string }) => question.key)).toEqual(['setting', 'detail', 'lighting', 'mood']);
+  expect(plan.source_guidance).toContain('assumptions');
+  const input = { name: 'Planned house', request_id: '00000000-0000-4000-8000-000000000803',
+    build_json: JSON.stringify({
+      design_plan: { source: 'exterior_photo', observations: ['Brick facade'], assumptions: ['Interior layout'],
+        rooms: [{ floor_id: 'ground', room_id: 'room', purpose: 'Bedroom' }, { floor_id: 'ground', room_id: 'room', purpose: 'Studio' }],
+        connections: [{ floor_id: 'ground', room_id: 'room', target_room_id: 'studio' }],
+        stairs: [{ entity_id: 'stair', from: { floor_id: 'ground', room_id: 'room' }, to: { floor_id: 'upper', room_id: 'landing' } }] },
+      batches: [[{ op: 'add_room', floor_id: 'ground', ref: 'room', label: 'Bedroom', x: 0, z: 0, width: 6, depth: 6 }]],
+    }) };
+  const preview = await call('preview_workspace_build', { ...input, preview_view: 'none' });
+  expect(preview.ready).toBe(false);
+  expect(preview.design_plan_review.findings.map((finding: { code: string }) => finding.code))
+    .toEqual(['duplicate_planned_room', 'missing_planned_doorway', 'wrong_planned_stair_landings']);
+  expect((await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).error.code).toBe('native_review_required');
+});
+
+test('new concepts vary and explicit seeds reproduce furniture and finishes over HTTP', async () => {
+  const plan = async (variation_seed?: string) => value(await rpc('tools/call', { name: 'plan_workspace_design',
+    arguments: {source: 'text', style: 'Scandi', variation_seed} })).design_options;
+  const first = await plan();
+  expect(first.variation_seed).not.toBe((await plan()).variation_seed);
+  expect(await plan(first.variation_seed)).toEqual(first);
+  expect(first.furniture.wardrobes).toHaveLength(2);
+  expect(first.furniture.armchairs).toHaveLength(2);
+  expect(first.furniture.styling).toContain('studio_decor_frame');
+  expect(first.materials.dry).toEqual(['wood']);
+});

@@ -7,9 +7,15 @@
 .header h2 { font: var(--pc-title); margin: 0; }
 .header select { font: var(--pc-button); color: var(--pc-primary); background: var(--pc-control); border: var(--pc-border-width) solid var(--pc-ui-border); border-radius: var(--pc-radius-button); min-height: var(--pc-control-size); padding: var(--pc-space-2); }
 .card, .card *, .card *::before, .card *::after { box-sizing: border-box; }
-.card { position: relative; isolation: isolate; width: 100%; min-width: 0; aspect-ratio: var(--pc-media-ratio); border-radius: var(--pc-radius-card); background: var(--pc-well); color: var(--pc-on-scrim); box-shadow: var(--pc-shadow-rest); font: var(--pc-body); }
-.card > .skeleton, .media { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-.media::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 var(--pc-border-width) var(--pc-border); background: linear-gradient(to top, rgb(0 0 0 / 80%), var(--pc-scrim) calc(var(--pc-title-height) + var(--pc-space-2)), transparent calc(var(--pc-title-height) * 2.5)); }
+.card { position: relative; isolation: isolate; width: 100%; min-width: 0; aspect-ratio: var(--pc-media-ratio); border: 1px solid var(--pc-border); border-radius: var(--pc-radius-card); background: var(--pc-card); color: var(--pc-primary); box-shadow: var(--pc-shadow-rest); font: var(--pc-body); transition: border-color var(--pc-standard) var(--pc-ease-out), background var(--pc-standard) var(--pc-ease-out), box-shadow var(--pc-standard) var(--pc-ease-out); }
+.card > .skeleton, .media { position: absolute; inset: 0 0 64px; overflow: hidden; border-radius: calc(var(--pc-radius-card) - 1px) calc(var(--pc-radius-card) - 1px) 0 0; background: var(--pc-well); }
+.card::before { content: ""; position: absolute; inset: -1px; z-index: 3; border: 2px solid var(--pc-accent); border-radius: inherit; opacity: 0; pointer-events: none; mask-image: radial-gradient(circle at 20px 20px, transparent 25px, #000 26px); transition: opacity var(--pc-standard) var(--pc-ease-out); }
+.card::after { content: ""; box-sizing: border-box; position: absolute; top: -8px; left: -8px; z-index: 3; width: 54px; height: 54px; border: 2px solid var(--pc-accent); border-radius: 50%; clip-path: polygon(27px 8px, 54px 8px, 54px 54px, 8px 54px, 8px 27px, 27px 27px); opacity: 0; pointer-events: none; transition: opacity var(--pc-standard) var(--pc-ease-out); }
+.card:is(:hover, :focus-within)::before, .card:is(:hover, :focus-within)::after { opacity: 1; }
+.hoverBadge { position: absolute; top: 4px; left: 4px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid var(--pc-accent); border-radius: 50%; background: var(--pc-accent); color: var(--pc-on-accent); box-shadow: 0 0 0 6px var(--pc-page); opacity: 0; transform: scale(.8); pointer-events: none; transition: opacity var(--pc-micro) var(--pc-ease-out), transform var(--pc-standard) var(--pc-ease-out); }
+.card:is(:hover, :focus-within) .hoverBadge { opacity: 1; transform: scale(1); }
+.card:is(:hover, :focus-within) .media { mask-image: radial-gradient(circle at 19px 19px, transparent 25px, #000 26px); }
+.card:is(:hover, :focus-within) { background: var(--pc-page); border-color: transparent; }
 .card:active { box-shadow: var(--pc-shadow-pressed); }
 .thumbnailImage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pc-space-2); color: var(--pc-secondary); font: var(--pc-meta); }
@@ -35,7 +41,7 @@
 .transitionPreview img { width: 100%; height: 100%; object-fit: contain; }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (max-width: 600px) { .page { padding: var(--pc-space-4); } .gallery { grid-template-columns: minmax(0,1fr); } }
-@media (prefers-reduced-motion: reduce) { .card *, .card::before { transition: none !important; } .card:hover .thumbnailImage, .button:active { transform: none; } .skeleton::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .card, .card *, .card::before, .card::after { transition: none !important; } .card:hover .thumbnailImage, .button:active, .hoverBadge { transform: none; } .skeleton::after { animation: none; } }
 
 .gallery > li:focus-within, .gallery > li:hover { z-index: 3; }
 .starIcon { display: flex; position: relative; }
@@ -51,14 +57,15 @@
 
 
 .card:hover, .card:focus-within { box-shadow: var(--pc-shadow-hover); }
-.titleRow { display: flex; align-items: center; position: absolute; bottom: var(--pc-space-2); left: var(--pc-space-4); right: calc(var(--pc-tile-min) * 3 + var(--pc-space-3)); min-height: var(--pc-tile-min); }
-.card:has(.rename) .titleRow { right: var(--pc-space-4); z-index: 3; }
+.titleRow { display: flex; align-items: center; position: absolute; bottom: 0; left: 0; right: 0; height: 64px; padding: var(--pc-space-2) calc(var(--pc-tile-min) * 3 + var(--pc-space-3)) var(--pc-space-2) var(--pc-space-4); border-top: 1px solid var(--pc-border); border-radius: 0 0 var(--pc-radius-card) var(--pc-radius-card); background: var(--pc-card); }
+.titleRow .title { font-size: 15px; line-height: 20px; }
+.card:has(.rename) .titleRow { padding-right: var(--pc-space-4); z-index: 3; }
 .open { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .open:focus-visible { outline: var(--pc-focus-width) solid var(--pc-accent); outline-offset: var(--pc-focus-offset); }
 .toolbar, .more { position: absolute; z-index: 2; right: var(--pc-space-2); display: flex; }
-.toolbar { bottom: var(--pc-space-2); }
+.toolbar { bottom: 10px; }
 .more { top: var(--pc-space-2); transition: opacity var(--pc-micro) var(--pc-ease-out); }
-.more::before { content: ""; position: absolute; inset: calc(-1 * var(--pc-space-2)) calc(-1 * var(--pc-space-2)) auto auto; width: calc(var(--pc-tile-min) * 2.5); aspect-ratio: 1; background: radial-gradient(at top right,var(--pc-scrim) 46%,transparent 70%); border-top-right-radius: var(--pc-radius-card); pointer-events: none; }
+.more > .tileWrap { border: 1px solid var(--pc-border); border-radius: var(--pc-radius-button); background: var(--pc-control); color: var(--pc-primary); }
 @media (hover: hover) and (pointer: fine) {
   .card:not(:hover) .more:not(:focus-within):not([data-open="true"]) { opacity: 0; pointer-events: none; }
 }
@@ -72,6 +79,37 @@
 .tileTooltip { position: absolute; left: var(--pc-tooltip-left); bottom: calc(100% + var(--pc-space-2)); translate: var(--pc-tooltip-x) 0; transform-origin: var(--pc-tooltip-origin); z-index: var(--pc-tooltip-layer);
   width: max-content; max-width: calc(var(--pc-grid-min) - var(--pc-space-8)); padding: var(--pc-space-2) var(--pc-space-3); background: var(--pc-control); color: var(--pc-primary);
   border: var(--pc-border-width) solid var(--pc-border); border-radius: var(--pc-radius-button); box-shadow: var(--pc-shadow-rest); font: var(--pc-meta); pointer-events: none; }
-.menu { position: absolute; right: var(--pc-space-2); top: calc(var(--pc-tile-min) + var(--pc-space-2)); min-width: calc(var(--pc-control-size) * 4); max-width: calc(100% - var(--pc-space-4)); padding: var(--pc-space-1); border: var(--pc-border-width) solid var(--pc-border); border-radius: var(--pc-radius-media); background: var(--pc-control); color: var(--pc-primary); box-shadow: var(--pc-shadow-hover); z-index: var(--pc-menu-layer); transform-origin: top right; font: var(--pc-body); }
-.menu p { padding: var(--pc-space-2); overflow-wrap: anywhere; }
-.menu .button { justify-content: flex-start; width: 100%; }
+.menu { position: absolute; right: var(--pc-space-2); top: calc(var(--pc-tile-min) + var(--pc-space-2)); width: 228px; max-width: calc(100% - var(--pc-space-4)); padding: var(--pc-space-2); border: var(--pc-border-width) solid var(--pc-border); border-radius: var(--pc-radius-card); background: var(--pc-control); color: var(--pc-primary); box-shadow: 0 12px 36px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 4%); z-index: var(--pc-menu-layer); transform-origin: top right; font: var(--pc-body); }
+.menuHeading { margin: 0; padding: var(--pc-space-2) var(--pc-space-3); font: var(--pc-meta); color: var(--pc-secondary); }
+.menu .button { justify-content: flex-start; width: 100%; transition: background var(--pc-micro) var(--pc-ease-out), color var(--pc-micro) var(--pc-ease-out); }
+.menu .button:hover, .menu .button:focus-visible { box-shadow: none; background: var(--pc-well); }
+.menu .button[data-variant="destructive-ghost"] { color: var(--pc-danger); margin-top: var(--pc-space-2); }
+.menu .button[data-variant="destructive-ghost"]::before { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--pc-space-1)); border-top: 1px solid var(--pc-border); }
+.menu .button[data-variant="destructive-ghost"]:hover, .menu .button[data-variant="destructive-ghost"]:focus-visible { background: var(--pc-danger-bg); }
+.dialog { composes: theme from "./project-card.tokens.module.css"; position: fixed; inset: 0; box-sizing: border-box; width: min(420px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow-y: auto; margin: auto; padding: var(--pc-space-6); border: 1px solid var(--pc-border); border-radius: 24px; background: var(--pc-card); color: var(--pc-primary); font: var(--pc-body); box-shadow: 0 24px 80px rgb(0 0 0 / 18%); }
+.dialog::backdrop { background: rgb(23 23 23 / 34%); backdrop-filter: blur(4px); animation: backdrop-in var(--pc-standard) var(--pc-ease-out) both; }
+.dialog[data-exiting="true"]::backdrop { animation: backdrop-out var(--pc-standard) var(--pc-ease-out) both; }
+.dialog h2 { margin: var(--pc-space-4) 0 var(--pc-space-2); font: 600 20px/28px var(--pc-font); letter-spacing: -.02em; }
+.dialogDescription { margin: 0; color: var(--pc-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+.dialogDescription strong { color: var(--pc-primary); font-weight: 500; }
+.dialogIcon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--pc-border); border-radius: 14px; background: var(--pc-well); }
+.dialogIcon[data-danger="true"] { color: var(--pc-danger); border-color: transparent; background: var(--pc-danger-bg); }
+.dialog svg { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
+.dialogClose { position: absolute; top: var(--pc-space-3); right: var(--pc-space-3); display: grid; place-items: center; width: 36px; height: 36px; border: none; border-radius: 10px; background: transparent; color: var(--pc-secondary); cursor: pointer; transition: background var(--pc-micro) var(--pc-ease-out); }
+.dialogClose:hover { background: var(--pc-well); }
+.dialogClose:focus-visible { outline: var(--pc-focus-width) solid var(--pc-accent); outline-offset: var(--pc-focus-offset); }
+.dialogClose:disabled { opacity: .45; cursor: not-allowed; }
+.dialogActions { display: flex; justify-content: flex-end; gap: var(--pc-space-2); margin-top: var(--pc-space-6); }
+.dialogActions .button { border-color: var(--pc-border); transition: background var(--pc-micro) var(--pc-ease-out), border-color var(--pc-micro) var(--pc-ease-out); }
+.dialogActions .button:hover { background: var(--pc-well); box-shadow: none; }
+.dialogActions .button[data-variant="destructive"] { background: #9e2929; border-color: #9e2929; color: white; }
+.dialogActions .button[data-variant="destructive"]:hover { background: #842020; border-color: #842020; }
+.dialogActions .button:disabled { opacity: .55; cursor: not-allowed; }
+.dialogStatus { margin: var(--pc-space-3) 0 0; color: var(--pc-secondary); font: var(--pc-meta); }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.spinner { animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@media (max-width: 480px) { .dialogActions .button { flex: 1; padding-inline: var(--pc-space-2); } }
+@media (prefers-reduced-motion: reduce) { .dialog, .dialog *, .dialog::backdrop, .menu, .menu * { animation: none !important; transition: none !important; } }

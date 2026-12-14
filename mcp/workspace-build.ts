@@ -1,3 +1,6 @@
+import { designOptions } from './design-options';
+import { stylingReview } from './styling-review';
+import { STYLING_DEFAULT } from './design-guidance';
 import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
 import { documentActivitySummary, operationEffects, failureActivitySummary } from '@/lib/live-agent/activity-summary';
 import { z } from 'zod';
@@ -24,6 +27,7 @@ import { rasterPreviewEnabled, renderRasterPreviews } from './raster-preview';
 import { editorReviewConfig, renderEditorReview } from './editor-review-render';
 import { checkRoute } from './routes';
 import { referencePlanSchema, reviewReferencePlan, reviewReferenceScale, referenceOverlay } from './reference-plan';
+import { designPlanSchema, designPreferences, reviewDesignPlan } from './design-plan';
 import { spaceTopology } from '@/components/workspace/lib/space-topology';
 
 const routePoint = z.object({ x: z.number().finite().min(-1000).max(1000), z: z.number().finite().min(-1000).max(1000) }).strict();
@@ -32,12 +36,15 @@ const requestedRoute = z.object({ label: z.string().trim().min(1).max(80), floor
 export const buildSchema = z.object({
   batches: z.array(operationsSchema).min(1).max(5),
   design_brief: designBriefSchema.optional(),
+  design_plan: designPlanSchema.optional(),
   requested_requirements: requestedRequirementsSchema.optional(),
   requested_routes: z.array(requestedRoute).max(6).optional(),
   auto_repair: z.boolean().default(false),
   reference_plan: referencePlanSchema.optional(),
   handoff: z.enum(['draft', 'reference_verified']).default('draft'),
 }).strict();
+
+const requiresNativeReview = (build: z.infer<typeof buildSchema>) => build.handoff === 'reference_verified' || !!build.design_plan;
 
 export function parseWorkspaceBuild(json: string) {
   let input: unknown;
@@ -142,6 +149,33 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
     return { ...result, proposal_hash, binding };
   }
 
+  server.registerTool('plan_workspace_design', {
+    description: 'Plan a complete workspace from text or imagery before generating operations. Supply the desired style. Omit variation_seed for a fresh concept or reuse it to repeat suggestions. Returns catalog options, optional questions and the planning schema.',
+    inputSchema: { source: designPlanSchema.shape.source,
+      style: designBriefSchema.shape.style, variation_seed: designBriefSchema.shape.variation_seed, decided: z.array(z.enum(['architecture', 'setting', 'detail', 'lighting', 'mood'])).max(5).default([]) },
+    outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  }, async ({ source, decided, style, variation_seed }) => {
+    try {
+      authorize(principal, 'projects:read');
+      return toolResult({
+        design_options: designOptions(variation_seed ?? randomUUID(), style ?? '', (await service.plan()).features.has('fullMaterials')),
+        styling_guidance: STYLING_DEFAULT,
+        questions: Object.entries(designPreferences).filter(([key]) => !decided.some(value => value === key))
+          .map(([key, choices]) => ({ key, choices: [...choices, 'Use your judgment'] })),
+        source_guidance: source === 'exterior_photo'
+          ? 'Extract visible massing, roof, facade, windows and materials. Treat hidden rooms, dimensions and stair location as assumptions.'
+          : 'Record explicit requirements and observed features. Separate interpretation and estimated dimensions from facts. For floor plans use review_reference_plan and the reference_verified handoff.',
+        steps: [
+          'Ask only consequential unanswered questions in one turn. Proceed if the user already answered or delegated the choice.',
+          'Plan distinct room functions and dimensions by floor, entry, direct doorway connections, and stair approach and arrival spaces.',
+          'Plan furniture groupings, clearances, material transitions and daylight before generating operations. Use requested_requirements for room-scoped furniture and design_brief for style and lighting.',
+          'Include design_plan in build_json with room and stair refs. Preview every floor and the exterior. Show the result to the user before saving.',
+        ],
+        design_plan_schema: z.toJSONSchema(designPlanSchema, { io: 'input' }),
+      });
+    } catch (error) { return toolFailure(planError(error)); }
+  });
+
   server.registerTool('get_build_schema', {
     description: 'Get the exact required and optional fields for atomic workspace build operations. Call before previewing. Request up to eight comma-separated operation names.',
     inputSchema: { operations: z.string().trim().min(1).max(320).optional() },
@@ -154,7 +188,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       return toolResult({
         build: { batches: 'Array of 1–5 arrays of 1–100 operations. Each operation has op and the named fields below.',
           ground_floor_ref: 'ground', coordinates: 'Metres on X/Z. Rotation is in degrees.',
-          optional_fields: ['design_brief', 'requested_requirements', 'requested_routes', 'auto_repair', 'reference_plan', 'handoff'],
+          optional_fields: ['design_plan', 'design_brief', 'requested_requirements', 'requested_routes', 'auto_repair', 'reference_plan', 'handoff'],
           json_schema: z.toJSONSchema(buildSchema, { io: 'input' }),
           coordinate_conventions: { add_room: 'northwest corner; metres', roof_sections: 'northwest corner; metres',
             place_furniture: 'footprint centre; metres', place_outdoor: 'footprint centre; metres',
@@ -187,22 +221,33 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       const target = preview_floor ? result.refs[preview_floor] ?? preview_floor : result.document.projectFloorPlan.activeFloorId;
       if (!result.document.projectFloorPlan.floors.some(floor => floor.id === target))
         throw new McpToolError('not_found', 'Preview floor not found. Use a saved floor ID or build ref.');
-      const view = preview_view ?? 'cutaway';
+      const strict = requiresNativeReview(parseWorkspaceBuild(input.build_json));
+      const view = preview_view ?? (strict ? 'review' : 'cutaway');
       if (view !== 'none') await run?.emit('validating', { key:'preview:rendering', summary:sanitizeObservedSummary({ effects:[`Preparing the ${view.replaceAll('_',' ')} preview image.`] }) });
       let nativeReviewed = false;
       const render = view === 'none' ? undefined : view === 'review' ? await (async () => {
-        if (!editorReviewConfig()) return { images: [], evidence: { kind: 'unavailable', warning: 'Native review is not configured. Schematic images do not verify a reference handoff.' } };
+        const populated = result.document.projectFloorPlan.floors.filter(f => f.state.rooms.length || f.state.closedShapes.length);
+        const fallback = async (warning: string) => {
+          const images: Array<Awaited<ReturnType<typeof renderDraft>>['images'][number]> = [];
+          const floors = [];
+          for (const floor of populated) {
+            const draft = await renderDraft(result.document, floor.id, 'cutaway');
+            floors.push({ floor_id: floor.id, first_image: draft.images.length ? images.length + 1 : null, view: draft.evidence });
+            images.push(...draft.images);
+          }
+          return { images, evidence: { kind: 'unavailable', warning, schematic_floors: floors } };
+        };
+        if (!editorReviewConfig()) return fallback('Native review is not configured. Schematic views are for layout review.');
         const images: Awaited<ReturnType<typeof renderEditorReview>>['images'] = [], floors = [];
         try {
-          for (const floor of result.document.projectFloorPlan.floors.filter(f => f.state.rooms.length || f.state.closedShapes.length)) {
+          for (const floor of populated) {
             const capture = await renderEditorReview(result.document, floor.id, ['cutaway', 'eye_level', 'exterior']);
             images.push(...capture.images); floors.push({ floor_id: floor.id, views: capture.evidence });
           }
           nativeReviewed = floors.length > 0 && floors.every(f => f.views.every(v => !v.assets.pending && !v.assets.fallbacks.length));
           return { images, evidence: { kind: 'editor_webgl', floors, assets_complete: nativeReviewed } };
-        } catch { return { images, evidence: { kind: 'unavailable', warning: 'Native review did not finish for every floor. Retry review before handoff.' } }; }
+        } catch { return fallback('Native review did not finish for every floor. Retry review before saving.'); }
       })() : await renderDraft(result.document, target, view);
-      const strict = parseWorkspaceBuild(input.build_json).handoff === 'reference_verified';
       const ready = result.ready && (!strict || nativeReviewed);
       await run?.emit(ready ? 'preview_ready' : 'needs_attention', {
         key: ready ? 'preview_ready' : 'preview_needs_attention',
@@ -220,9 +265,10 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       });
       const response = toolResult({ ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
         readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
-        ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview,
+        ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview, design_plan_review: result.designPlanReview,
         refs: result.refs, entities: result.entities.slice(0, 100), entities_next_cursor: result.entities.length > 100 ? 100 : null,
         proposal_hash: result.proposal_hash,
+        styling_review: stylingReview(result.document),
         preview_token: signPreview(result.binding), workspace_review: result.review,
         requirements: result.requirements, routes: result.routes, auto_repairs: result.repairs, visual_preview: render?.evidence,
         floors: result.document.projectFloorPlan.floors.map(floor => ({
@@ -253,13 +299,13 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       if (receipt) return toolResult({ ...await done(receipt), replayed: true });
       const result = await stage(input, run);
       verifyPreview(preview_token, result.binding);
-      const strict = parseWorkspaceBuild(input.build_json).handoff === 'reference_verified';
+      const strict = requiresNativeReview(parseWorkspaceBuild(input.build_json));
       if (strict) {
-        if (!visual_review_token) throw new McpToolError('native_review_required', 'Reference handoff requires preview_view review and its visual_review_token. Schematic fallback cannot satisfy this check.');
+        if (!visual_review_token) throw new McpToolError('native_review_required', 'This build requires preview_view review and its visual_review_token. Schematic fallback cannot satisfy this check.');
         verifyPreview(visual_review_token, visualBinding(result));
       }
       if (!result.ready) throw new McpToolError('workspace_not_ready', 'Resolve blocking findings, unverified routes and explicit requirements before saving.',
-        { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected) });
+        { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected), design_plan_review: result.designPlanReview });
       await run?.emit('saving', { summary: documentActivitySummary(result.document, ['Preview verified. Saving the draft as one private revision.']) });
       const saved = await service.write({ requestId: input.request_id, hash, projectId: input.project_id ?? randomUUID(),
         name: input.name, create: !input.project_id, baseRevision: input.base_revision ?? null, document: result.document,
@@ -372,6 +418,8 @@ function* workspaceBuildSteps(project: { name: string; document: DesignDocument 
   if (reference) document.projectFloorPlan.referencePlan = { manifest: reference, manifestHash: payloadHash(reference) };
   const layout = checkLayout(document);
   const review = reviewWorkspace(document, { layout });
+  const plan = build.design_plan && designPlanSchema.parse(resolveReferences(build.design_plan, refs));
+  const designPlanReview = plan && reviewDesignPlan(document, plan);
   const requested = requestedRequirementsSchema.optional().parse(resolveReferences(build.requested_requirements, refs));
   const requirements = inspectRequirements(document, undefined, [...(reference?.requirements ?? []), ...(requested ?? [])]);
   const unresolved = requirements.filter(item => item.status !== 'placed');
@@ -404,10 +452,12 @@ function* workspaceBuildSteps(project: { name: string; document: DesignDocument 
       document.projectFloorPlan.floors.some(s => s.state.stairs.some(stair => stair.toLevel === f.id)); });
   const readiness = { schema_valid: true, geometry_valid: !review.blocking && !review.analysis_truncated,
     circulation_verified: circulationVerified && routes.every(route => route.connected),
+    design_plan_met: designPlanReview ? !designPlanReview.findings.length && circulationVerified : undefined,
     reference_verified: referenceReview?.status === 'annotation_match' && !unresolved.length,
     native_visual_review: 'not_reviewed' as const };
-  return { document, refs: Object.fromEntries(refs), review, requirements, routes, repairs, entities, referenceReview, readiness,
+  return { document, refs: Object.fromEntries(refs), review, requirements, routes, repairs, entities, referenceReview, designPlanReview, readiness,
     ready: !review.blocking && !review.analysis_truncated && !unresolved.length && routes.every(route => route.connected) &&
+      (!designPlanReview || readiness.design_plan_met) &&
       (build.handoff !== 'reference_verified' || readiness.circulation_verified && readiness.reference_verified), unresolved };
 }
 

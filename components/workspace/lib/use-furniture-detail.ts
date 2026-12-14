@@ -1,4 +1,4 @@
-import { useDeferredValue, useRef, useState, type RefObject } from 'react'
+import { startTransition, useDeferredValue, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, type Object3D } from 'three'
 import type { SceneQuality } from '../hooks/useSceneQuality'
@@ -27,7 +27,8 @@ export function useFurnitureDetail(quality: SceneQuality, enabled: boolean, x: n
         const next = distanceDetail(worldDistance, size, previous.current)
         if (next !== previous.current) {
             previous.current = next
-            setLevel(next)
+            // Keep the committed LOD visible if the next GLTF suspends.
+            startTransition(() => setLevel(next))
         }
     })
     const deferred = useDeferredValue(level)

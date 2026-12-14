@@ -14,12 +14,12 @@ export default function RecentActivity({ projects, loading, error, onRetry, onOp
 }: {
   projects: GalleryProject[]; loading: boolean; error: string | null; onRetry: () => void;
   onOpenProject: (id: string) => void; onRenameProject: (id: string, name: string) => void;
-  onArchiveProject: (id: string) => void; onDeleteProject: (id: string) => void;
+  onArchiveProject: (id: string) => void; onDeleteProject: (id: string) => void | Promise<void>;
   onUpdateProject?: (id: string, patch: ProjectCardUpdate) => void;
   onCreateNew: () => void; onBrowseTemplates: () => void; onNavigate: (feature: ActiveFeature) => void;
 }) {
   const { guard, atProjectLimit, plan } = useGatedCreate();
-  return <section className={styles.recent} aria-label="Recent projects">
+  return <section className={styles.recent} aria-label="Recent projects" tabIndex={-1}>
     <header className={styles.header}><h2><Clock aria-hidden="true" />Recent Activity</h2></header>
     {atProjectLimit && plan && !loading && !error && projects.length > 0 && <div className={styles.quota}>
       <span>You&apos;ve used {plan.projectsUsed}/{plan.projectLimit} projects on the {plan.planLabel} plan.</span>

@@ -15,7 +15,7 @@ const tools = new Set([
   'list_archetypes', 'list_materials', 'list_projects', 'list_revisions', 'preview_changes', 'propose_custom_object',
   'rename_project', 'archive_project', 'render_preview', 'restore_revision', 'search_catalog', 'set_lighting_mood',
   'check_routes', 'compare_designs', 'start_job', 'undo_last_agent_change', 'update_custom_object', 'validate_project',
-  'get_build_schema', 'preview_workspace_build', 'save_workspace_build', 'review_workspace', 'preview_workspace_repairs',
+  'get_build_schema', 'plan_workspace_design', 'preview_workspace_build', 'save_workspace_build', 'review_workspace', 'preview_workspace_repairs',
   'inspect_workspace_draft', 'review_reference_plan', 'render_editor_review',
 ]);
 

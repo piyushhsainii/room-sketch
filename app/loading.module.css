@@ -1,0 +1,22 @@
+.screen { composes: theme from "../components/dashboard/project-card.tokens.module.css"; min-height: 100dvh; display: flex; flex-direction: column; background: var(--pc-page); color: var(--pc-primary); font-family: var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif; }
+.screen, .screen * { box-sizing: border-box; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1120px; margin-inline: auto; padding: 28px 32px; }
+.header span { padding-left: 16px; border-left: 1px solid var(--pc-border); color: var(--pc-secondary); font-size: 12px; }
+.main { display: grid; flex: 1; place-items: center; padding: 48px 24px; }
+.panel { width: min(100%, 400px); padding: 36px 28px 28px; border: 1px solid var(--pc-border); border-radius: 24px; background: var(--pc-card); text-align: center; box-shadow: 0 8px 32px rgb(0 0 0 / 3%); animation: appear 240ms ease-out both; }
+.icon { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 28px; border: 1px solid var(--pc-border); border-radius: 18px; background: var(--pc-well); }
+.icon > svg { width: 28px; height: 28px; stroke-width: 1.25; }
+.icon span { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid var(--pc-card); border-radius: 50%; background: var(--pc-accent); color: var(--pc-on-accent); }
+.icon span svg { width: 14px; height: 14px; animation: spin 1.4s linear infinite; }
+.eyebrow { margin: 0 0 8px; color: var(--pc-secondary); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.panel h1 { margin: 0; color: var(--pc-primary); font-size: clamp(20px, 5vw, 24px); font-weight: 550; line-height: 1.35; letter-spacing: -.035em; }
+.description { margin: 12px 0 0; color: var(--pc-secondary); font-size: 13px; line-height: 1.6; text-wrap: balance; }
+.track { height: 3px; max-width: 200px; margin: 28px auto 16px; overflow: hidden; border-radius: 8px; background: var(--pc-well); }
+.track span { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--pc-accent); animation: progress 1.8s ease-in-out infinite; }
+.hint { margin: 0; color: var(--pc-tertiary); font-size: 12px; line-height: 1.5; }
+.footer { padding: 24px; color: var(--pc-secondary); text-align: center; font-size: 12px; }
+@keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes progress { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
+@media (max-width: 480px) { .header { padding: 24px; } .main { padding: 32px 20px; } .panel { padding-inline: 24px; } }
+@media (prefers-reduced-motion: reduce) { .panel, .icon span svg, .track span { animation: none; } .track span { margin-inline: auto; opacity: .65; } }

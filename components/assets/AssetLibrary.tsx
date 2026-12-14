@@ -13,7 +13,12 @@ const SofaViewer = dynamic(() => import('./SofaViewer'), { ssr: false, loading: 
 
 const GROUP_ICONS = { Materials: Layers, Furniture: Armchair, Lighting: Lightbulb, Architecture: DoorOpen, Outdoor: Trees };
 const DESCRIPTIONS: Record<AssetGroup, string> = { Materials: 'Surfaces, textures & finishes', Furniture: 'Objects for everyday spaces', Lighting: 'Fixtures for every atmosphere', Architecture: 'Openings, levels & circulation', Outdoor: 'Landscape, terraces & streets' };
-const INITIAL_VISIBLE = 8;
+const categorySlug = (label: string) => label.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function AssetCarousel({ children, label }: { children: React.ReactNode; label: string }) {
+  const track = useRef<HTMLUListElement>(null);
+  const move = (direction: number) => track.current?.scrollBy({ left: direction * track.current.clientWidth * .8, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  return <div><div className={styles.carouselControls}><span>Swipe or scroll to explore</span><button aria-label={`Previous ${label}`} onClick={() => move(-1)}>←</button><button aria-label={`Next ${label}`} onClick={() => move(1)}>→</button></div><ul ref={track} className={styles.carousel} tabIndex={0} aria-label={label} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); move(event.key === 'ArrowRight' ? 1 : -1); } }}>{children}</ul></div>;
+}
 
 function Preview({ asset, large = false }: { asset: Asset; large?: boolean }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -60,11 +65,13 @@ function AssetDetails({ asset, interactive = false }: { asset: Asset; interactiv
   </div>;
 }
 
-export default function AssetLibrary({ assets }: { assets: Asset[] }) {
+export default function AssetLibrary({ assets, categoryPage = false }: { assets: Asset[]; categoryPage?: boolean }) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<AssetGroup | 'All'>('All');
   const [category, setCategory] = useState('All');
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [finish, setFinish] = useState('All');
+  const [maxWidth, setMaxWidth] = useState('');
+  const finishes = Array.from(new Set(assets.flatMap(a => a.properties.filter(([key]) => /finish|texture|surface/i.test(key)).map(([,value]) => value)))).sort();
   const [selectedId, setSelectedId] = useState(assets[0]?.id);
   const [inspecting, setInspecting] = useState<Asset | null>(null);
   const match = inspecting && /^(sofa|armchair)_/.test(inspecting.sourceId) ? assets.find(item => item.modelUrl && item.sourceId === (inspecting.sourceId.startsWith('armchair_')
@@ -74,8 +81,8 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
   const categories = useMemo(() => Array.from(new Set(assets.map(a => a.category))).map(id => ({ id, label: assets.find(a => a.category === id)!.categoryLabel, group: assets.find(a => a.category === id)!.group, count: assets.filter(a => a.category === id).length })), [assets]);
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
-    return assets.filter(a => (group === 'All' || a.group === group) && (category === 'All' || a.category === category) && (!term || [a.name, a.sourceId, a.categoryLabel, a.group, ...a.properties.map(p => p.join(' '))].join(' ').toLocaleLowerCase().includes(term)));
-  }, [assets, query, group, category]);
+    return assets.filter(a => (group === 'All' || a.group === group) && (category === 'All' || a.category === category) && (finish === 'All' || a.properties.some(([,value]) => value === finish)) && (!maxWidth || (() => { const size = a.properties.find(([key]) => /width|size|footprint/i.test(key)); if (!size) return false; const width = parseFloat(size[1]); return width <= Number(maxWidth) * (size[1].includes('cm') ? 100 : 1); })()) && (!term || [a.name, a.sourceId, a.categoryLabel, a.group, ...a.properties.map(p => p.join(' '))].join(' ').toLocaleLowerCase().includes(term)));
+  }, [assets, query, group, category, finish, maxWidth]);
   const selected = filtered.find(asset => asset.id === selectedId) ?? filtered[0];
   const sections = categories.map(c => ({ ...c, assets: filtered.filter(a => a.category === c.id) })).filter(c => c.assets.length);
 
@@ -88,17 +95,18 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
       dialog.current?.scrollTo(0, 0);
     }
   }, []);
-  function reset() { setQuery(''); setGroup('All'); setCategory('All'); }
+  function reset() { setQuery(''); setGroup('All'); setCategory('All'); setFinish('All'); setMaxWidth(''); }
 
   return <div className={styles.page}>
     <a className={styles.skip} href="#asset-catalog">Skip to assets</a>
     <header className={styles.header}><Link href="/" aria-label="RoomSketch home"><RoomSketchLogo width={136} /></Link><nav aria-label="Main navigation"><Link href="/dashboard">Projects</Link><Link href="/community">Community</Link><Link href="/assets" aria-current="page">Assets</Link></nav><Link href="/projects/new" className={styles.headerCta}>Start designing<ArrowRight size={16} aria-hidden="true" /></Link></header>
     <main className={styles.main}>
-      <div className={styles.intro}><div><p className={styles.eyebrow}>The RoomSketch collection</p><h1>Good spaces start<br />with the details.</h1><p>Explore the furniture, objects and finishes that bring your plans to life.</p></div><div className={styles.catalogMark}><span>{assets.length}</span><p>assets, ready for<br />your next idea.</p></div></div>
+      <div className={styles.compactIntro}><h1>{categoryPage ? assets[0]?.categoryLabel : 'Good spaces start with the details.'}</h1><Link href="/assets">{categoryPage ? '← All assets' : `${assets.length} assets to explore`}</Link></div>
       <div className={styles.toolbar}>
         <div className={styles.search}><Search size={18} aria-hidden="true" /><input type="search" aria-label="Search assets" placeholder="Search furniture, objects, finishes…" value={query} onChange={e => setQuery(e.target.value)} />{query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={16} /></button>}</div>
         <span className={styles.resultCount} role="status">{filtered.length} {filtered.length === 1 ? 'asset' : 'assets'}</span>
       </div>
+      {categoryPage && <div className={styles.facets}><label>Texture / finish<select value={finish} onChange={e => setFinish(e.target.value)}><option value="All">All finishes</option>{finishes.map(value => <option key={value}>{value}</option>)}</select></label><label>Maximum width (m)<input type="number" min="0" step="0.1" placeholder="Any size" value={maxWidth} onChange={e => setMaxWidth(e.target.value)} /></label><button onClick={reset}>Clear filters</button></div>}
       <div className={styles.layout}>
         <aside className={styles.sidebar} aria-label="Asset categories"><p className={styles.eyebrow}>Browse library</p><button className={styles.all} aria-pressed={group === 'All' && category === 'All'} onClick={() => chooseGroup('All')}><Box size={17} strokeWidth={1.5} />All assets<span>{assets.length}</span></button>
           {GROUPS.map(g => { const Icon = GROUP_ICONS[g]; return <details key={g} open={group === 'All' || group === g} className={styles.categoryGroup}><summary><Icon size={17} strokeWidth={1.5} aria-hidden="true" />{g}<ChevronDown size={14} aria-hidden="true" /></summary><div><button aria-pressed={group === g && category === 'All'} onClick={() => chooseGroup(g)}>All {g.toLowerCase()}<span>{assets.filter(a => a.group === g).length}</span></button>{categories.filter(c => c.group === g).map(c => <button key={c.id} aria-pressed={category === c.id} onClick={() => { setGroup(g); setCategory(c.id); }}>{c.label}<span>{c.count}</span></button>)}</div></details>; })}
@@ -108,11 +116,8 @@ export default function AssetLibrary({ assets }: { assets: Asset[] }) {
           <div className={styles.mobileFilters}><SlidersHorizontal size={16} aria-hidden="true" /><label>Category<select aria-label="Filter asset category" value={category} onChange={e => { setCategory(e.target.value); setGroup('All'); }}><option value="All">All categories</option>{GROUPS.map(g => <optgroup key={g} label={g}>{categories.filter(c => c.group === g).map(c => <option key={c.id} value={c.id}>{c.label} ({c.count})</option>)}</optgroup>)}</select></label></div>
           <div className={styles.groupTabs} aria-label="Asset type filters"><button aria-pressed={group === 'All'} onClick={() => chooseGroup('All')}>All</button>{GROUPS.map(g => <button key={g} aria-pressed={group === g} onClick={() => chooseGroup(g)}>{g}</button>)}</div>
           {sections.length === 0 ? <div className={styles.empty}><Search size={28} strokeWidth={1.2} aria-hidden="true" /><h2>No assets found</h2><p>Try a different name, material, or category.</p><button onClick={reset}>Clear filters<ArrowRight size={16} /></button></div> : sections.map(section => {
-            const showAll = expanded.has(section.id) || Boolean(query.trim()) || category !== 'All';
-            const visible = showAll ? section.assets : section.assets.slice(0, INITIAL_VISIBLE);
-            return <section className={styles.section} key={section.id} aria-labelledby={`heading-${section.id}`}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{section.group}</p><h2 id={`heading-${section.id}`}>{section.label}<span>{section.assets.length}</span></h2></div><p>{DESCRIPTIONS[section.group]}</p></div>
-              <ul className={styles.grid} id={`grid-${section.id}`}>{visible.map(asset => <AssetCard key={asset.id} asset={asset} selected={selected?.id === asset.id} onSelect={selectAsset} />)}</ul>
-              {section.assets.length > INITIAL_VISIBLE && category === 'All' && !query.trim() && <button className={styles.showMore} aria-expanded={showAll} aria-controls={`grid-${section.id}`} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(section.id)) next.delete(section.id); else next.add(section.id); return next; })}>{showAll ? 'Show fewer' : `View all ${section.assets.length} ${section.label.toLowerCase()} assets`}<ChevronDown size={14} className={showAll ? styles.rotate : ''} aria-hidden="true" /></button>}
+            return <section className={styles.section} key={section.id} aria-labelledby={`heading-${section.id}`}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{section.group}</p><h2 id={`heading-${section.id}`}><Link className={styles.categoryLink} href={`/assets/${categorySlug(section.label)}`}>{section.label}<ArrowRight size={18} aria-hidden="true" /><span>Browse all</span></Link><span>{section.assets.length}</span></h2></div><p>{DESCRIPTIONS[section.group]}</p></div>
+              {categoryPage ? <ul className={styles.grid}>{section.assets.map(asset => <AssetCard key={asset.id} asset={asset} selected={selected?.id === asset.id} onSelect={selectAsset} />)}</ul> : <AssetCarousel label={section.label}>{section.assets.map(asset => <AssetCard key={asset.id} asset={asset} selected={selected?.id === asset.id} onSelect={selectAsset} />)}</AssetCarousel>}
             </section>;
           })}
         </div>

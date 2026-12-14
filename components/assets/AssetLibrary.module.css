@@ -158,3 +158,18 @@
 .colors input { width: 44px; height: 44px; background: none; padding: 2px; border: 1px solid var(--asset-line); cursor: pointer; }
 
 .dialogHeader .match { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-left: auto; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.compactIntro { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compactIntro h1 { margin: 0; font-size: clamp(16px, 2vw, 22px); font-weight: 500; letter-spacing: -.03em; }
+.compactIntro a { font-size: 12px; color: var(--asset-muted); white-space: nowrap; }
+.categoryLink { display: inline-flex; align-items: center; gap: 8px; text-decoration: underline !important; text-underline-offset: 5px; }
+.categoryLink span { font-size: 11px; font-weight: 400; color: var(--asset-muted); letter-spacing: 0; }
+.carousel { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 60px) / 4); gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 8px; padding: 8px 8px 18px; margin: 0; list-style: none; scrollbar-width: thin; }
+.carousel > li { min-width: 0; scroll-snap-align: start; }
+.carouselControls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+.carouselControls span { margin-right: auto; color: var(--asset-muted); font-size: 11px; }
+.carouselControls button { width: 44px; height: 44px; border: 1px solid var(--asset-line); border-radius: 50%; background: var(--asset-paper); }
+.facets { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.facets label { display: grid; gap: 6px; font-size: 12px; }
+.facets select, .facets input, .facets button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--asset-line); background: var(--asset-paper); max-width: 240px; }
+@media(min-width:600px) and (max-width:999px) { .carousel { grid-auto-columns: calc((100% - 40px) / 3); } }
+@media(max-width:599px) { .carousel { grid-auto-columns: 70%; } .compactIntro a { font-size: 10px; } .categoryLink span { display: none; } }

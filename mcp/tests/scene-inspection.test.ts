@@ -49,6 +49,8 @@ const fixtures = {
   floating: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('a', 3, 3, { heightOffset: 1 })),
   wall_intersection: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('a', 3, .17)),
   rug_alignment: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('rug', 3, 3, { type: 'gaming_rug_rect' })),
+  dining_seating: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(
+    item('chair', 3, 2, { type: 'chair', rotation: Math.PI }), item('table', 3, 3, { type: 'dining_table' })),
   plan_readability: (state: ReturnType<typeof fixture>['state']) => { state.rooms[0].label = 'Overlong label '.repeat(10); },
 };
 
@@ -159,3 +161,15 @@ test('registered tools have read annotations and use the project service', async
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+
+test('flags a row of dining chairs on one side even when every chair faces the table', () => {
+  const { document, state } = fixture();
+  state.furniture.push(item('table', 4, 3, { type: 'dining_table', targetWidth: 2.4, targetDepth: 1 }),
+    ...[3.3, 4, 4.7].map((x, i) => item('chair-' + i, x, 2.15, { type: 'chair' })));
+  const issues = () => checkLayout(document, { rules: ['dining_seating'] }).issues;
+  expect(issues()).toEqual([expect.objectContaining({ fix_hint: expect.stringContaining('one side') })]);
+  const chair = state.furniture[3];
+  chair.z = 3.85;
+  chair.rotation = Math.PI;
+  expect(issues()).toEqual([]);
+});

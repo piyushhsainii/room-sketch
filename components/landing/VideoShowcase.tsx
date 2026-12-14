@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { launchVideo } from "./launchVideo";
 
 export default function VideoShowcase() {
     const frameRef = useRef<HTMLDivElement>(null);
@@ -31,10 +32,6 @@ export default function VideoShowcase() {
         };
 
         const observer = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting && !video.hasAttribute("poster")) {
-                video.poster = "/walk-mode-poster.webp";
-            }
-
             // Use separate thresholds so small scrolls near the edge do not toggle playback.
             inFocus = entry.isIntersecting && entry.intersectionRatio >= (inFocus ? 0.45 : 0.75);
             setFocused(inFocus);
@@ -59,7 +56,7 @@ export default function VideoShowcase() {
         <section id="walk-mode" className="px-4 py-12 sm:px-8 md:py-16">
             <div className="mx-auto mb-6 max-w-[1000px] text-center">
                 <p className="mb-3 text-[11px] font-medium tracking-[0.08em] text-neutral-600 uppercase">
-                    Walk Mode
+                    Product demo
                 </p>
                 <h2 className="text-[2.4rem] leading-[1.05] tracking-tight text-neutral-950 md:text-[3.2rem]">
                     See it before it&apos;s built
@@ -76,13 +73,9 @@ export default function VideoShowcase() {
                             <video
                                 ref={videoRef}
                                 className="block h-full w-full object-contain"
-                                src="/initial-hero-video.mp4"
+                                {...launchVideo}
                                 muted
                                 loop
-                                playsInline
-                                controls
-                                preload="none"
-                                aria-label="RoomSketch walk mode — walking through a finished 3D model"
                             />
                         </div>
                     </div>

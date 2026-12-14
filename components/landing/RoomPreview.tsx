@@ -6,6 +6,7 @@ import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 import { isWaitlistMode } from "@/lib/flags";
 import apartment from "./apartment.json";
+import { launchVideo } from "./launchVideo";
 import styles from "./RoomHero.module.css";
 
 export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode }) {
@@ -72,11 +73,11 @@ export function WatchDemo() {
       }}>
         <Play size={15} fill="currentColor" /> Watch demo
       </button>
-      <dialog className={styles.dialog} ref={dialog} aria-label="RoomSketch walkthrough"
+      <dialog className={styles.dialog} ref={dialog} aria-label="RoomSketch product demo"
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}
         onClose={() => video.current?.pause()}>
         <button type="button" aria-label="Close demo" onClick={() => dialog.current?.close()}><X size={21} /></button>
-        <video ref={video} src="/initial-hero-video.mp4" controls playsInline muted preload="none" />
+        <video ref={video} {...launchVideo} />
       </dialog>
     </>
   );

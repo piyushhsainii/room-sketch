@@ -16,6 +16,36 @@ function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true }: 
     type: LightFixtureType; pendantDrop?: number; glow?: string; lit?: boolean
 }) {
     switch (type) {
+        case 'wall_tube':
+            return (
+                <group>
+                    <mesh position={[0, 0, -0.025]}>
+                        <boxGeometry args={[0.92, 0.052, 0.045]} />
+                        <meshStandardMaterial color="#343431" roughness={0.55} metalness={0.4} />
+                    </mesh>
+                    <mesh position={[0, 0, 0.015]} rotation={[0, 0, Math.PI / 2]}>
+                        <capsuleGeometry args={[0.025, 0.84, 6, 16]} />
+                        <meshStandardMaterial color="#F8F2E8" emissive={glow} emissiveIntensity={lit ? 1.4 : 0} />
+                    </mesh>
+                </group>
+            )
+        case 'wall_globe':
+            return (
+                <group>
+                    <mesh position={[0, 0, -0.025]} rotation={[Math.PI / 2, 0, 0]}>
+                        <cylinderGeometry args={[0.075, 0.075, 0.045, 24]} />
+                        <meshStandardMaterial color="#A57B4C" roughness={0.42} metalness={0.68} />
+                    </mesh>
+                    <mesh position={[0, -0.055, 0.06]}>
+                        <boxGeometry args={[0.03, 0.032, 0.14]} />
+                        <meshStandardMaterial color="#A57B4C" roughness={0.42} metalness={0.68} />
+                    </mesh>
+                    <mesh position={[0, 0.014, 0.12]}>
+                        <sphereGeometry args={[0.08, 24, 16]} />
+                        <meshStandardMaterial color="#FBF2DF" emissive={glow} emissiveIntensity={lit ? 1.15 : 0} />
+                    </mesh>
+                </group>
+            )
         case 'wall_sconce':
             return (
                 <mesh castShadow>
@@ -138,6 +168,8 @@ function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true }: 
 
 function bulbLocalPosition(type: LightFixtureType): [number, number, number] {
     switch (type) {
+        case 'wall_tube': return [0, 0, 0.05]
+        case 'wall_globe': return [0, 0.014, 0.205]
         case 'wall_sconce': return [0, 0, 0]
         case 'ceiling_pendant': return [0, 0, 0]
         case 'ceiling_recessed': return [0, -0.02, 0]
@@ -445,7 +477,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
             <FixtureBody type={light.type} glow={light.color} lit={intensity > 0}
                 pendantDrop={ceilingHeight === undefined ? undefined : Math.max(0.015, (ceilingHeight - position[1]) / scale)} />
 
-            <mesh position={bulbPos}>
+            {light.type !== 'wall_tube' && light.type !== 'wall_globe' && <mesh position={bulbPos}>
                 <sphereGeometry
                     args={[
                         light.type === 'chandelier'
@@ -467,7 +499,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                     metalness={0.1}
                     toneMapped={false}
                 />
-            </mesh>
+            </mesh>}
 
             {realLight && <pointLight
                 position={bulbPos}

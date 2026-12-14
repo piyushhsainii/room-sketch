@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Armchair, Box, Check, ChevronDown, Copy, DoorOpen, Layers, Lightbulb, PanelTop, Plus, Search, SlidersHorizontal, Trees, X } from 'lucide-react';
+import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { RoomSketchLogo } from '@/components/ui/RoomSketchLogo';
 import { GROUPS, type Asset, type AssetGroup } from '@/lib/assets/types';
 import styles from './AssetLibrary.module.css';
@@ -47,7 +48,8 @@ function AssetDetails({ asset, interactive = false }: { asset: Asset; interactiv
   }
   return <div className={interactive && asset.modelUrl ? styles.dialogSplit : undefined}>
     <div className={styles.detailPreview}>{interactive && asset.modelUrl
-      ? <SofaViewer url={asset.modelUrl} name={asset.name} poster={asset.image} />
+      ? <SofaViewer url={asset.modelUrl} name={asset.name} poster={asset.image}
+          curtain={isCurtain(asset.sourceId) ? asset.sourceId : undefined} />
       : <Preview key={asset.id} asset={asset} large />}</div>
     <div className={styles.detailBody}>
     <p className={styles.eyebrow}>{asset.group} / {asset.categoryLabel}</p>

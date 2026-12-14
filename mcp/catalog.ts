@@ -1,6 +1,7 @@
 import { stairTypes, railingStyles } from './stair-schema';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
+import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { FURNITURE_CATALOG, FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
 import { MATERIAL_REGISTRY, type MaterialDomain } from '@/components/workspace/lib/constants';
 import { CUSTOM_ASSETS } from '@/components/workspace/lib/custom-furniture';
@@ -11,6 +12,8 @@ import { DOOR_VARIANTS, WINDOW_VARIANTS, GLAZING_OPTIONS } from '@/components/wo
 import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 
 const furnitureUses: Record<string, string> = {
+  curtain_linen: 'Open pleated linen panels that frame the window and leave the center clear.',
+  curtain_blackout: 'Closed pleated drapes for bedrooms, media rooms and privacy.',
   desk: 'Focused work or study; leave chair pullback and screen sightlines.',
   desk_chair: 'Task seating at workstations or study desks.',
   dining_table: 'Shared meals, group work or meetings; allow access around occupied chairs.',
@@ -40,6 +43,8 @@ const materialUses: Record<string, string> = {
 };
 
 const lightUses = {
+  wall_tube: 'Horizontal diffused wall light for utility rooms, vanities and kitchen task zones.',
+  wall_globe: 'Warm opal globe with a brass mount for bedside, entry and dining accents.',
   wall_sconce: 'Vertical wall light for corridors, waiting areas and ambient accents.',
   ceiling_pendant: 'Focused overhead light above a table, counter or reception point.',
   ceiling_recessed: 'General ambient coverage with no low-hanging fixture.',
@@ -63,6 +68,7 @@ export function furnitureCatalog() {
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
       suitable_for: furnitureUses[entry.type],
+      ...(isCurtain(entry.type) && { mount: 'window', resizable: true }),
       ...(REFERENCE_FURNITURE_INFO[entry.type] && { render_family: REFERENCE_FURNITURE_FAMILY,
         appearance: REFERENCE_FURNITURE_INFO[entry.type], facing_at_zero: '-Z/north', resizable: true }) };
   });

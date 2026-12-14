@@ -11,6 +11,7 @@ import { TOOL_CURSORS, Toolbar } from './Tools/ToolBar'
 import { brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from "./lib/brand-theme"
 import { isCustomAsset } from "./lib/custom-furniture"
 import { Annotation, ClosedShape, DEFAULT_FP, DEFAULT_SCENE_CONFIG, EditorOpening, EditorRoom, EditorTool, FloorPlanState, KEY_TO_DEFAULT_TOOL, LineNode, LineSegment, MIN_ROOM, PlacedWallDecor, PX_PER_M, STAIRS_FOOTPRINTS, WALL_DECOR_DEFAULTS, WallDecorType } from './lib/constants'
+import { curtainPlacement, isCurtain } from './lib/curtain-placement'
 import { bboxForEntity, bboxFullyInside, deriveClosedPolygons, getFloorContentBounds, getSegmentOpeningWorldPos, getWallHit, labelForHover, roomContainsPoint, snapFurniture, snapM, toCanvas, toWorld, tryConvertClosedLineShape, uid } from '@/lib/helpers'
 import * as THREE from 'three'
 import * as Icons from 'lucide-react'
@@ -70,6 +71,8 @@ import type { SceneConfig } from './lib/scene-config'
 export type { SceneConfig, RoomSceneConfig } from './lib/scene-config'
 import { useProjectDocument } from './hooks/useProjectDocument'
 import { PracticalTools } from './PracticalTools'
+import { ProjectReviews, type ReviewPin, type ReviewPoint } from './ProjectReviews'
+import reviewStyles from './WorkspaceReviews.module.css'
 import { TracingUnderlay } from './TracingUnderlay'
 import { drawAlignmentGuides } from './lib/alignment-guides'
 import { FloorHistory, type HistoryEntry } from './lib/floor-history'
@@ -167,6 +170,25 @@ export default function FloorPlanEditor({
         setViewMode, setRoof, setShowUnderlay, replaceDocument,
     } = useProjectDocument(initialPlan)
     const { floors, activeFloorId, viewMode, roof, showUnderlay } = projectDocument
+    const [commentsOpen, setCommentsOpen] = useState(false)
+    const [pinMode, setPinMode] = useState(false)
+    const [reviewPins, setReviewPins] = useState<ReviewPin[]>([])
+    const [commentAnchor, setCommentAnchor] = useState<(ReviewPoint & { floorId: string }) | undefined>()
+    const [focusedComment, setFocusedComment] = useState<string>()
+    const activePins = reviewPins.filter(pin => pin.floorId === activeFloorId)
+    if (commentAnchor?.floorId === activeFloorId)
+        activePins.push({ ...commentAnchor, id: 'draft-pin', body: 'Unsaved edit pin', draft: true })
+    const pickCommentPoint = useCallback((point: ReviewPoint) => {
+        setCommentAnchor({ ...point, floorId: activeFloorId })
+        setFocusedComment(undefined)
+        setPinMode(false)
+        setCommentsOpen(true)
+    }, [activeFloorId])
+    const openReviewPin = useCallback((id: string) => {
+        setFocusedComment(id)
+        setPinMode(false)
+        setCommentsOpen(true)
+    }, [])
     const activeFloorIdRef = useRef(activeFloorId)
     activeFloorIdRef.current = activeFloorId
     const fpRef = useRef(fp); fpRef.current = fp
@@ -2026,6 +2048,15 @@ export default function FloorPlanEditor({
                 furnitureDragRef.current = { id: clickedFurniture.id, ox: wx - clickedFurniture.x, oz: wz - clickedFurniture.z }
                 return
             }
+            if (isCurtain(selectedFurnitureType)) {
+                const mount = curtainPlacement(fpRef.current, wx, wz)
+                if (!mount) return
+                const curtain: PlacedFurniture = { ...mount, id: uid(), type: selectedFurnitureType, scale: 1 }
+                pushHistory()
+                setFp(prev => ({ ...prev, furniture: [...(prev.furniture ?? []), curtain] }))
+                setSelectedId(curtain.id)
+                return
+            }
             // Place new furniture
             const room = hitRoom(wx, wz)
             const theme = sceneConfigRef.current.rooms.find(entry => entry.roomId === room?.id)?.brandTheme
@@ -2259,7 +2290,9 @@ export default function FloorPlanEditor({
         const isLightTool = tool.startsWith('light-')
         if (isLightTool) {
             const lightType: LightFixtureType =
-                tool === 'light-wall-sconce' ? 'wall_sconce'
+                tool === 'light-wall-tube' ? 'wall_tube'
+                    : tool === 'light-wall-globe' ? 'wall_globe'
+                    : tool === 'light-wall-sconce' ? 'wall_sconce'
                     : tool === 'light-ceiling-pendant' ? 'ceiling_pendant'
                         : tool === 'light-ceiling-recessed' ? 'ceiling_recessed'
                             : tool === 'light-track' ? 'track_lighting'
@@ -3624,6 +3657,33 @@ export default function FloorPlanEditor({
                 ref={editorRef}
                 style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: THEME.bg, fontFamily: 'var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif', color: THEME.text, overflow: 'hidden', maxHeight: '100vh', maxWidth: '100vw' }}
             >
+                {projectId && <>
+                    <button type="button" aria-expanded={commentsOpen}
+                        onClick={() => { setPinMode(false); setCommentsOpen(open => !open) }}
+                        className="absolute right-4 top-28 z-[110] inline-flex min-h-11 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-sm font-medium shadow-md">
+                        <Icons.Sparkles size={16} aria-hidden /> Edit with AI
+                    </button>
+                    {pinMode && <div className="absolute left-1/2 top-20 z-[110] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-neutral-900 px-4 py-2 text-sm text-white shadow-md">
+                        <span role="status">Click a spot in the floor plan or 3D view to pin a comment.</span>
+                        <button type="button" className="underline" onClick={() => { setPinMode(false); setCommentsOpen(true) }}>Cancel</button>
+                    </div>}
+                    <aside hidden={!commentsOpen || pinMode} aria-label="Edit with AI"
+                        className={`${reviewStyles.panel} absolute bottom-20 right-4 top-40 z-[110] w-[min(92vw,360px)] overflow-auto p-4`}>
+                        <div className={reviewStyles.header}>
+                            <h2 className={reviewStyles.heading}>Edit with AI</h2>
+                            <button type="button" aria-label="Close edit panel" onClick={() => setCommentsOpen(false)} className="grid size-11 place-items-center"><Icons.X size={18} /></button>
+                        </div>
+                        <div className={reviewStyles.controls}>
+                            <button type="button" aria-pressed={!commentAnchor} onClick={() => { setCommentAnchor(undefined); setFocusedComment(undefined) }}
+                                className={reviewStyles.button}>Whole project</button>
+                            <button type="button" onClick={() => { setPinMode(true); setPhotorealistic(false) }}
+                                aria-pressed={!!commentAnchor} className={reviewStyles.button}><Icons.MapPin size={16} /> Pin a spot</button>
+                        </div>
+                        <ProjectReviews key={projectId} projectId={projectId} floors={floors} activeFloorId={activeFloorId}
+                            anchor={commentAnchor} onAnchorClear={() => setCommentAnchor(undefined)} onPins={setReviewPins} focusedId={focusedComment}
+                            editPanel />
+                    </aside>
+                </>}
                 {/* ── Top bar ────────────────────────────────────────────────────── */}
                 <div style={{ position: 'relative', zIndex: 100 }}>
                     {process.env.NODE_ENV === 'development' &&
@@ -3736,7 +3796,12 @@ export default function FloorPlanEditor({
                             style={{
                                 position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
                             }}
-                            onMouseDown={handleMouseDown}
+                            onMouseDown={event => {
+                                if (!pinMode || event.button !== 0) { handleMouseDown(event); return }
+                                event.preventDefault()
+                                const { wx, wz } = evWorld(event)
+                                pickCommentPoint({ x: wx, z: wz })
+                            }}
                             onMouseMove={handleMouseMove}
                             onMouseUp={handleMouseUp}
                             onMouseLeave={() => {
@@ -3759,6 +3824,10 @@ export default function FloorPlanEditor({
                             onContextMenu={handleContextMenu}
 
                         />
+                        {!pinMode && activePins.map(pin => <button type="button" key={pin.id}
+                            aria-label={`Show comment: ${pin.body}`} onClick={() => openReviewPin(pin.id)}
+                            className={`absolute z-20 grid size-8 -translate-x-1/2 -translate-y-full place-items-center rounded-full border-2 border-white text-white shadow ${pin.draft ? 'bg-blue-700 ring-2 ring-blue-200' : 'bg-neutral-900'}`}
+                            style={{ left: pan.x + pin.x * PX_PER_M * zoom, top: pan.y + pin.z * PX_PER_M * zoom }}><Icons.MapPin size={17} aria-hidden /></button>)}
 
                         {/* Tool hint */}
                         <ToolHintBar
@@ -3860,6 +3929,9 @@ export default function FloorPlanEditor({
                             >
                                 <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#EFEFEC' }}>
                                     <EditorPreview
+                                        reviewPins={pinMode ? undefined : activePins}
+                                        onReviewPoint={pinMode ? pickCommentPoint : undefined}
+                                        onReviewPinClick={openReviewPin}
                                         suspended={!previewOpen && !walkMode}
                                         preserveCamera
                                         sceneRef={scene3DRef}

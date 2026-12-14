@@ -1,3 +1,6 @@
+import { FurnitureTabContext, type FurnitureTab } from './FurnitureFinish'
+import tokens from '../assets/asset-library.tokens.module.css'
+import { X } from 'lucide-react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
@@ -49,7 +52,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
     const { gl, camera, size } = useThree()
     useEffect(() => () => onTransformActivity?.(false), [onTransformActivity])
     const [selection, setSelection] = useState<Pick | null>(null)
-    const [mode, setMode] = useState<TransformMode>('translate')
+    const [mode, setMode] = useState<FurnitureTab>('catalog')
     const [transforming, setTransforming] = useState(false)
     const hovered = useRef<Pick | null>(null)
     const gesture = useRef<{ id: number; x: number; y: number; moved: boolean; target: string | null } | null>(null)
@@ -62,7 +65,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
     const outdoor = fp.outdoorObjects?.find(item => item.id === selectedId)
     const stairs = fp.stairs?.find(item => item.id === selectedId && !item.anchorSegmentId)
     const canTransform = !!(selectedObject && onChange && (furniture || outdoor || stairs))
-    const panelWidth = Math.min(304, size.width - 16)
+    const panelWidth = Math.min(furniture ? 372 : 304, size.width - 16)
     const closePanel = () => {
         setSelection(null)
         onSelect(null)
@@ -128,7 +131,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
             const hit = pick(event)
             if ((hit?.id ?? null) !== start.target) return
             setSelection(hit)
-            if (hit?.id !== selectedId) setMode('translate')
+            if (hit?.id !== selectedId) setMode('catalog')
             onSelect(hit?.id ?? null)
         }
         function onCancel() {
@@ -201,7 +204,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
     return <>
         <primitive object={hoverBox} />
         <primitive object={selectedBox} />
-        {canTransform && selectedObject && <ObjectGizmo
+        {canTransform && selectedObject && mode !== "catalog" && mode !== "finish" && <ObjectGizmo
             key={selectedId}
             object={selectedObject}
             mode={!furniture && mode === 'scale' ? 'translate' : mode}
@@ -233,21 +236,24 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
                     ]
                 }}>
                 <div ref={dialog} role="dialog" aria-label="Object properties"
-                    className="pointer-events-auto flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-xl"
-                    style={{ width: panelWidth, maxHeight: Math.min(410, size.height - 16), visibility: transforming ? 'hidden' : 'visible' }}>
+                    onWheel={event => event.stopPropagation()}
+                    className={tokens.tokens + " pointer-events-auto flex flex-col overflow-hidden rounded-xl border border-(--asset-line) bg-(--asset-paper) text-(--asset-ink) shadow-xl"}
+                    style={{ width: panelWidth, maxHeight: Math.min(furniture ? 540 : 410, size.height - 70), visibility: transforming ? 'hidden' : 'visible' }}>
                     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-2 py-1.5">
-                        <div className="flex items-center gap-1" aria-label="Transform tools">
-                            {canTransform && transformModes.filter(tool => furniture || tool.mode !== 'scale').map(tool => (
-                                <button key={tool.mode} type="button" aria-pressed={mode === tool.mode} onClick={() => setMode(tool.mode)}
-                                    className="rounded-md px-2 py-1.5 text-xs font-medium hover:bg-neutral-100 aria-pressed:bg-blue-100 aria-pressed:text-blue-800">
+                        <div className="flex flex-1 flex-wrap items-center justify-between" aria-label="Object tools">
+                            {canTransform && [...(furniture ? [{mode:'catalog', label:'Catalog'}, {mode:'finish', label:'Finish'}] as const : []), ...transformModes].filter(tool => furniture || tool.mode !== 'scale').map(tool => (
+                                <button key={tool.mode} type="button" aria-pressed={mode === tool.mode} onClick={() => setMode(mode === tool.mode ? "catalog" : tool.mode)}
+                                    className="cursor-pointer rounded-md px-1.5 py-2 text-xs font-medium hover:bg-(--asset-well) aria-pressed:bg-(--asset-ink) aria-pressed:text-white">
                                     {tool.label}
                                 </button>
                             ))}
                         </div>
                         <button type="button" aria-label="Close object properties" onClick={closePanel}
-                            className="rounded-md px-2 py-1 text-base leading-none hover:bg-neutral-100">×</button>
+                            className="rounded-md px-2 py-1 text-base leading-none hover:bg-neutral-100"><X size={16} /></button>
                     </div>
-                    <div key={selectedId} className="min-h-0 overflow-y-auto overscroll-contain">{panel}</div>
+                    <FurnitureTabContext.Provider value={mode}>
+                        <div key={selectedId + mode} className="flex min-h-0 flex-col overflow-y-auto overscroll-contain">{panel}</div>
+                    </FurnitureTabContext.Provider>
                 </div>
             </Html>
         </group>}

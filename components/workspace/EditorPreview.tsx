@@ -1,11 +1,13 @@
 "use client";
 
 import dynamic from 'next/dynamic'
-import { ACESFilmicToneMapping } from 'three';
-import { Lightbulb, LightbulbOff } from 'lucide-react';
+import { ACESFilmicToneMapping, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Html } from '@react-three/drei';
+import { Lightbulb, LightbulbOff, MapPin } from 'lucide-react';
 
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from "react";
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import type { ReviewPin, ReviewPoint } from './ProjectReviews';
 import {useSceneAssetProgress} from './lib/scene-asset-progress';
 import { WorkspaceLoading } from './WorkspaceLoading';
 import Scene3D, { type Scene3DHandle } from "./3DScene";
@@ -26,7 +28,40 @@ type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal" | "showL
     photorealistic?: boolean;
     onExitPhotorealistic?: () => void;
     loadingPreview?: { src: string; alt: string };
+    reviewPins?: ReviewPin[];
+    onReviewPoint?: (point: ReviewPoint) => void;
+    onReviewPinClick?: (id: string) => void;
 };
+
+function ReviewPoints3D({ pins, onPoint, onPinClick }: {
+    pins?: ReviewPin[]; onPoint?: (point: ReviewPoint) => void; onPinClick?: (id: string) => void;
+}) {
+    const { gl, camera } = useThree()
+    useEffect(() => {
+        if (!onPoint) return
+        const canvas = gl.domElement
+        const ray = new Raycaster()
+        const plane = new Plane(new Vector3(0, 1, 0), 0)
+        const capture = (event: PointerEvent) => {
+            if (event.button !== 0) return
+            event.stopPropagation()
+            event.preventDefault()
+            const rect = canvas.getBoundingClientRect()
+            ray.setFromCamera(new Vector2((event.clientX - rect.left) / rect.width * 2 - 1,
+                1 - (event.clientY - rect.top) / rect.height * 2), camera)
+            const hit = ray.ray.intersectPlane(plane, new Vector3())
+            if (hit && Math.max(Math.abs(hit.x), Math.abs(hit.z)) <= 10000) onPoint({ x: hit.x, z: hit.z })
+        }
+        canvas.addEventListener('pointerdown', capture, true)
+        return () => canvas.removeEventListener('pointerdown', capture, true)
+    }, [camera, gl, onPoint])
+    return pins?.map(pin => <Html key={pin.id} position={[pin.x, 0.08, pin.z]} center zIndexRange={[40, 10]}>
+        <button type="button" aria-label={`Show comment: ${pin.body}`} onClick={() => onPinClick?.(pin.id)}
+            className={`grid size-8 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-white shadow ${pin.draft ? 'bg-blue-700 ring-2 ring-blue-200' : 'bg-neutral-900'}`}>
+            <MapPin size={17} aria-hidden />
+        </button>
+    </Html>)
+}
 
 function FirstSceneFrame({ onReady }: { onReady: () => void }) {
     const isPreparing = useScenePreparing();
@@ -52,7 +87,7 @@ export default function EditorPreview(props: Props) {
     return <FloorPreview key={JSON.stringify([props.activeFloorId, props.viewMode, props.previewRevision])} {...props} showLightControls={showLightControls} toggleLightControls={() => setShowLightControls(value => !value)} />;
 }
 
-function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, previewRevision, showLightControls, toggleLightControls, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
+function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, previewRevision, showLightControls, toggleLightControls, reviewPins, onReviewPoint, onReviewPinClick, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
     void previewRevision;
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
@@ -116,6 +151,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
                 onWheel={e => e.stopPropagation()}
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
             >
+                {!suspended && !photorealistic && <ReviewPoints3D pins={reviewPins} onPoint={onReviewPoint} onPinClick={onReviewPinClick} />}
                 <Suspense fallback={null}>
                     <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
                     <FurnitureSuspended.Provider value={suspended}>

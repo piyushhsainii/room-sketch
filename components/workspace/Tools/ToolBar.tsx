@@ -109,6 +109,8 @@ export const TOOL_CURSORS: Record<EditorTool, string> = {
     'light-ceiling-recessed': 'default',
     'light-floor-lamp': 'default',
     'light-wall-sconce': 'default',
+    'light-wall-tube': 'default',
+    'light-wall-globe': 'default',
     'outdoor-crosswalk': 'crosshair',
     'outdoor-dustbin': 'crosshair',
     'outdoor-bench': 'crosshair',

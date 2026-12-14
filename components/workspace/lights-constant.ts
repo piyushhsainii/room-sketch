@@ -3,6 +3,8 @@ import type { LightMode } from './lib/rgb-lighting'
 
 export type LightFixtureType =
   | "wall_sconce"
+  | "wall_tube"
+  | "wall_globe"
   | "ceiling_pendant"
   | "ceiling_recessed"
   | "floor_lamp"
@@ -61,6 +63,8 @@ export const LIGHT_FIXTURE_DEFAULTS: Record<
   LightFixtureType,
   { color: string; intensity: number; heightOffset: number }
 > = {
+  wall_tube: { color: "#FFEDCF", intensity: 3.2, heightOffset: 2.05 },
+  wall_globe: { color: "#FFDFB2", intensity: 2.2, heightOffset: 1.65 },
   wall_sconce: { color: "#FFF4E0", intensity: 2.5, heightOffset: 1.6 },
   ceiling_pendant: { color: "#FFF8F0", intensity: 3.5, heightOffset: 2.4 },
   ceiling_recessed: { color: "#FFFFFF", intensity: 3.2, heightOffset: 2.6 },
@@ -75,6 +79,8 @@ export const LIGHT_FIXTURE_DEFAULTS: Record<
 
 export const LIGHT_FIXTURE_LABELS: Record<LightFixtureType, string> = {
   wall_sconce: "Wall Sconce",
+  wall_tube: "Wall Tube Light",
+  wall_globe: "Opal Globe Sconce",
   ceiling_pendant: "Pendant Light",
   ceiling_recessed: "Recessed Light",
   floor_lamp: "Floor Lamp",
@@ -117,6 +123,8 @@ export const LIGHT_PLACEMENT_KIND: Record<
   "wall-point" | "free-point" | "wall-strip" | "path"
 > = {
   wall_sconce: "wall-point",
+  wall_tube: "wall-point",
+  wall_globe: "wall-point",
   spotlight: "wall-point", // can also free-place on ceiling — handled as free-point variant, see tool handler
   ceiling_pendant: "free-point",
   ceiling_recessed: "free-point",

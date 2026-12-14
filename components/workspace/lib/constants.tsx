@@ -828,6 +828,14 @@ export const TOOL_CONFIG = {
             <path d="M10 19h4" />
         </>),
     },
+    'light-wall-tube': {
+        cursor: 'default',
+        icon: S(<rect x="2" y="9" width="20" height="6" rx="3" />),
+    },
+    'light-wall-globe': {
+        cursor: 'default',
+        icon: S(<><circle cx="12" cy="9" r="5" /><path d="M12 14v5m-5 0h10" /></>),
+    },
     'light-wall-sconce': {
         cursor: 'default',
         icon: S(<>

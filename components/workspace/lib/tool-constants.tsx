@@ -220,6 +220,16 @@ export function getToolGroups(ctx: ToolGroupsContext): ToolGroup[] {
       label: "Lights",
       leaves: [
         {
+          id: "light-wall-tube",
+          label: "Wall Tube Light",
+          icon: ICONS["light-wall-tube"],
+        },
+        {
+          id: "light-wall-globe",
+          label: "Opal Globe Sconce",
+          icon: ICONS["light-wall-globe"],
+        },
+        {
           id: "light-wall-sconce",
           label: "Wall Sconce",
           icon: ICONS["light-wall-sconce"],

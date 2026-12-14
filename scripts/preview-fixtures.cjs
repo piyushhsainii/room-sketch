@@ -46,6 +46,8 @@ exports.fixture = function fixture(group,id) {
     } else if(group==='Lighting') {
         switch(id) {
             case 'floor_lamp': post(); cyl(0,.027,0,.186,.054); cyl(0,1.15,0,.29,.34,light,.178); break
+            case 'wall_tube': box(0,.23,0,.92,.052,.045); box(0,.23,.034,.88,.042,.032); break
+            case 'wall_globe': box(0,.22,0,.14,.14,.045,wood); box(0,.17,.06,.03,.032,.14,wood); ball(0,.24,.12,.08); break
             case 'wall_sconce': box(0,.25,0,.19,.5,.06); box(0,.22,.1,.09,.05,.22,wood); ball(0,.31,.21,.135); break
             case 'ceiling_pendant': post(); cyl(0,1.1,0,.16,.08); cyl(0,.16,0,.46,.32,wood,.115); cyl(0,0,0,.42,.03,light); break
             case 'ceiling_recessed': cyl(0,.09,0,.28,.16,stone); cyl(0,.01,0,.39,.048); cyl(0,-.02,0,.31,.02,light); model.rotation.x=-1.32; break

@@ -1,3 +1,4 @@
+import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
 import sofas from '@/components/workspace/lib/sofas.json';
 import 'server-only';
@@ -55,7 +56,8 @@ export function getAssetCatalog(): Asset[] {
       continue;
     }
     const sofa = sofas[item.type as keyof typeof sofas];
-    if (hideLegacyFurniture && !sofa) continue;
+    const curtain = isCurtain(item.type);
+    if (hideLegacyFurniture && !sofa && !curtain) continue;
     const chair = item.type.startsWith('armchair_');
     const category = sofa ? (chair ? 'armchairs' : 'sofas') : gaming ? 'gaming' : item.category;
     const placement = { type: item.type as FurnitureType, scale: 1, x: 0, z: 0, rotation: 0, id: item.type };
@@ -63,8 +65,8 @@ export function getAssetCatalog(): Asset[] {
     const size = custom?.size ?? (model && item.type !== 'lamp' ? [w, resolvedFurnitureHeight(placement), d] : undefined);
     add('Furniture', category, categoryLabels[category] ?? titleCase(category), {
       id: `furniture:${item.type}`, sourceId: item.type, name: item.label,
-      image: localImage(getPreviewUrl(item.type)), modelUrl: sofa?.url,
-      description: sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
+      image: localImage(getPreviewUrl(item.type)), modelUrl: sofa?.url ?? (curtain ? localImage(model?.url) : undefined),
+      description: sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : curtain ? 'Choose this curtain under Furniture in the editor, then click a window to hang it. Select the placed curtain to open or close it.' : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
       properties: sofa ? [['Finish', sofa.finish], ['Width × depth × height', [sofa.width, sofa.depth, sofa.height].map(v => Math.round(v * 100)).join(' × ') + ' cm'], ['Seat height (approx.)', sofa.seat + ' cm']] : [['Category', categoryLabels[category] ?? titleCase(category)], ['Asset type', custom ? 'Parametric model' : 'Furniture model'], ...(size ? [['Default model size (W × H × D)', dimensions([...size])]] as [string, string][] : [])],
     });
   }

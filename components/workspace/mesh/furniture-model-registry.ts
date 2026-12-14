@@ -1,3 +1,4 @@
+import { CURTAIN_ASSETS } from '../lib/curtain-placement';
 import studio from '../lib/studio.json'
 import sofas from '../lib/sofas.json'
 import { furnitureVariants } from '../lib/furniture-variants'
@@ -379,6 +380,14 @@ const sofaEntries = Object.entries(sofas).map(([type, sofa]) => {
   return { type, label, icon: type.startsWith('armchair_') ? 'Armchair' : 'Sofa', category: 'seating' as const };
 });
 
+for (const { type } of CURTAIN_ASSETS) {
+  FURNITURE_MODELS[type] = {
+    url: M(type), trueScale: true, nativeSize: [1.88, 2.18, .2],
+    defaultTargetWidth: 1.88, defaultTargetHeight: 2.18, defaultTargetDepth: .2,
+    materialSlots: ['upholstery', 'upholstery hem'],
+  };
+}
+
 export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
     ...sofaEntries,
     ...studioEntries,
@@ -527,6 +536,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
   ...CUSTOM_ASSET_ENTRIES,
 
   // Decor
+  ...CURTAIN_ASSETS,
   { type: "plant", label: "Plant", icon: "Flower2", category: "decor" },
   {
     type: "mirror",

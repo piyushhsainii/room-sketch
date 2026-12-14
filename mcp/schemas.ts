@@ -99,6 +99,7 @@ const operations = [
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
     x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),
+    window_id: id.optional().describe('Curtains only. Same-floor window ID or earlier batch ref. x and z choose the side for a segment window. The mount determines rotation, dimensions and height offset.'),
     width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
     delta_x: coordinate.optional(), delta_z: coordinate.optional(),

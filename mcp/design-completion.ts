@@ -234,7 +234,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
         changes.push(`Added ${count} ${recessed ? 'recessed' : 'pendant'} light(s) in ${room.label}.`)
       }
       if (social && room.width >= 3.2 && room.depth >= 2.6 && !wet &&
-        !roomLights.some(light => light.type === 'wall_sconce' || light.type === 'shelf_strip')) {
+        !roomLights.some(light => ['wall_sconce', 'wall_tube', 'wall_globe', 'shelf_strip'].includes(light.type))) {
         if (fixtureLimit()) {
           skip(`accent light in ${room.label}`, 'the floor entity or fixture limit was reached')
           continue

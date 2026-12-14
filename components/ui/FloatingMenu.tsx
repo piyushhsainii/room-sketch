@@ -100,10 +100,10 @@ export function FloatingMenu({
     return (
         <div role="group" aria-label="3D preview controls" className={cn(menuSurface, "flex items-center gap-1 shadow-sm")} style={{ fontFamily: editorMenuTheme.font }}>
             <DockButton active={walkMode} disabled={interactiveMode} onClick={onToggleWalkMode}
-                hint={interactiveMode ? "Exit Edit in 3D to use Walk Mode" : undefined}
+                hint={interactiveMode ? "Exit Select mode to use Walk Mode" : undefined}
                 label={walkMode ? "Exit Walk" : "Walk Mode"} icon={<PersonStanding size={16} aria-hidden="true" />} />
             <DockButton active={interactiveMode} onClick={onToggleInteractive}
-                label="Edit in 3D" hint="Select, move, and rotate objects in the 3D preview" icon={<MousePointer2 size={16} aria-hidden="true" />} />
+                label="Select" hint="Select, move, and rotate objects in the 3D preview" icon={<MousePointer2 size={16} aria-hidden="true" />} />
             <div ref={displayRef} className="relative" onKeyDown={event => {
                 if (event.key === "Escape" && displayOpen) {
                     event.stopPropagation();

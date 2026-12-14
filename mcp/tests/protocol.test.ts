@@ -425,3 +425,19 @@ test('new concepts vary and explicit seeds reproduce furniture and finishes over
   expect(first.furniture.styling).toContain('studio_decor_frame');
   expect(first.materials.dry).toEqual(['wood']);
 });
+
+test('edit event discovery is advertised and rejects malformed subscription requests', async () => {
+  const previous = process.env.MCP_EVENTS_ENABLED;
+  process.env.MCP_EVENTS_ENABLED = 'true';
+  try {
+    const init = await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    expect(init.body.result.capabilities.events).toEqual({});
+    const list = await rpc('events/list', {});
+    expect(list.body.result.events).toEqual([expect.objectContaining({ name: 'roomsketch.ai_edit_requested' })]);
+    const invalid = await rpc('events/subscribe', { name: 'roomsketch.ai_edit_requested' });
+    expect(invalid.body.error.code).toBe(-32602);
+  } finally {
+    if (previous === undefined) delete process.env.MCP_EVENTS_ENABLED;
+    else process.env.MCP_EVENTS_ENABLED = previous;
+  }
+});

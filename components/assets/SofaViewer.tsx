@@ -6,6 +6,7 @@ import * as T from 'three';
 import { GLTFLoader, MeshoptDecoder, type KTX2Loader } from 'three-stdlib';
 import { furnitureCompression, furnitureTextureDecoder } from '../workspace/lib/furniture-compression';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { curtainDrawScale, curtainIsOpen, type CurtainAsset } from '../workspace/lib/curtain-placement';
 import styles from './AssetLibrary.module.css';
 
 const swatches = [
@@ -23,7 +24,9 @@ function disposeModel(model: T.Object3D) {
   });
 }
 
-export default function SofaViewer({ url, name, poster }: { url: string; name: string; poster?: string }) {
+export default function SofaViewer({ url, name, poster, curtain }: { url: string; name: string; poster?: string; curtain?: CurtainAsset }) {
+  const [curtainOpen, setCurtainOpen] = useState<boolean>();
+  const draw = useRef<(scale: number) => void>(() => {});
   const [hasFabric, setHasFabric] = useState(false);
   const [color, setColor] = useState<string | null>(null);
   const tint = useRef<(hex: string | null) => void>(() => {});
@@ -123,12 +126,22 @@ export default function SofaViewer({ url, name, poster }: { url: string; name: s
       object.position.sub(box.getCenter(new T.Vector3()));
       radius = box.getBoundingSphere(new T.Sphere()).radius;
       scene.add(object);
+      draw.current = scale => {
+        object.traverse(node => {
+          const side = node.userData.curtain_side;
+          if (side !== -1 && side !== 1) return;
+          node.scale.x = scale;
+          node.position.x = side * .84 * (1 - scale);
+        });
+        render();
+      };
       fit();
       setState('ready');
     }).catch(() => { if (active) setState('error'); });
     return () => {
       active = false;
       tint.current = () => {};
+      draw.current = () => {};
       observer.disconnect();
       controls.dispose();
       if (model) disposeModel(model);
@@ -151,6 +164,11 @@ export default function SofaViewer({ url, name, poster }: { url: string; name: s
         <button aria-label="Zoom out" onClick={() => move.current('out')}><Minus size={18} /></button>
         <button aria-label="Zoom in" onClick={() => move.current('in')}><Plus size={18} /></button>
         <button aria-label="Reset view" onClick={() => move.current('reset')}><RotateCcw size={18} /></button>
+        {curtain && <button onClick={() => {
+          const next = !curtainIsOpen(curtain, curtainOpen);
+          setCurtainOpen(next);
+          draw.current(curtainDrawScale(curtain, next));
+        }}>{curtainIsOpen(curtain, curtainOpen) ? 'Close curtains' : 'Open curtains'}</button>}
       </>}
     </div>
     {state === 'ready' && hasFabric && <div className={styles.colors} role="group" aria-label="Upholstery color">

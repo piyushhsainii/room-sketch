@@ -1,3 +1,4 @@
+import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
 import { furnitureIntersectsWallSegment, furnitureToRect, rotRectsOverlap, type RotRect } from '@/components/workspace/lib/collision';
 import type { Floor } from '@/components/workspace/lib/floor-data';
@@ -502,7 +503,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       }
       if (opening.type === 'window' && rules.has('window_blocking')) {
         const window = strip(frame, opening.width, .35, .175);
-        const blocker = obstacles.find(item => item.type !== 'gaming_blind' && item.top > opening.sillHeight + EPSILON &&
+        const blocker = obstacles.find(item => item.type !== 'gaming_blind' && !isCurtain(item.type) && item.top > opening.sillHeight + EPSILON &&
           item.bottom < opening.sillHeight + opening.height && rotRectsOverlap(window, item.box));
         if (blocker) add('window_blocking', 'warning', [opening.id, blocker.id], 'Use lower furniture or move it away from the window.');
       }

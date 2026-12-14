@@ -7,6 +7,7 @@ require.extensions['.ts'] = require.extensions['.tsx'] = (mod, file) =>
     mod._compile(compiler.process(fs.readFileSync(file, 'utf8'), file).code, file)
 const { REFERENCE_FURNITURE, referenceFurnitureTemplate } = require('../components/workspace/lib/reference-furniture')
 const { CUSTOM_ASSETS, resolveFurnitureParts } = require('../components/workspace/lib/custom-furniture')
+const { isCurtain } = require('../components/workspace/lib/curtain-placement')
 const { FURNITURE_CATALOG } = require('../components/workspace/lib/constants')
 const { LIGHT_FIXTURE_LABELS } = require('../components/workspace/lights-constant')
 const { STAIRS_LABELS } = require('../components/workspace/lib/stairs-constants')
@@ -122,12 +123,13 @@ async function main() {
     const dir='public/previews/studio'
     fs.mkdirSync(dir,{recursive:true})
     for (const [group,keys] of Object.entries({
-        Furniture:FURNITURE_CATALOG.map(e=>e.type).filter(id=>!id.startsWith('studio_') && !Object.hasOwn(require('../components/workspace/lib/sofas.json'),id) && !['bed','wardrobe'].includes(id)),
+        Furniture:FURNITURE_CATALOG.map(e=>e.type).filter(id=>!isCurtain(id) && !id.startsWith('studio_') && !Object.hasOwn(require('../components/workspace/lib/sofas.json'),id) && !['bed','wardrobe'].includes(id)),
         Lighting:Object.keys(LIGHT_FIXTURE_LABELS),
         Architecture:Object.keys({...OPENING_VARIANT_LABELS,...STAIRS_LABELS}),
         Outdoor:Object.keys(OUTDOOR_OBJECT_LABELS)
     })) {
         for(const id of keys) {
+            if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue
             await render(group==='Furniture'?furniture(id):fixture(group,id),dir+'/'+group+'-'+id+'.webp')
         }
         console.log(group,keys.length)

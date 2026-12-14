@@ -13,7 +13,7 @@ const opaqueArray = z.array(z.unknown()).max(10000).default([]);
 const point = z.object({ id, x: n, z: n }).passthrough();
 const room = point.extend({ label: z.string().max(1000), width: positive, depth: positive }).passthrough();
 const furniture = point.extend({ type: id, rotation: n, scale: positive,
-  targetWidth: positive.optional(), targetDepth: positive.optional(), targetHeight: positive.optional(),
+  targetWidth: positive.optional(), targetDepth: positive.optional(), targetHeight: positive.optional(), curtainOpen: z.boolean().optional(),
   modelParts: modelPartsSchema.optional(), modelLabel: z.string().max(120).optional() }).passthrough();
 const opening = z.object({ id, roomId: id, wall: z.enum(['north', 'south', 'east', 'west']), type: id,
   position: n, width: positive, height: positive, sillHeight: n, segmentNodeIds: z.array(id).max(10000).optional() }).passthrough();

@@ -3,6 +3,7 @@ jest.mock('@/lib/supabase/server', () => ({
     getSupabaseServerClient: jest.fn(),
 }))
 jest.mock('@/components/workspace/lib/getShareProject', () => ({ getShareProject: jest.fn() }))
+jest.mock('@/mcp/edit-events', () => ({ deliverEditRequest: jest.fn() }))
 
 import { GET, POST, PATCH } from '@/app/api/workspace/reviews/route'
 import { createServerSupabaseClient, getSupabaseServerClient } from '@/lib/supabase/server'
@@ -60,4 +61,38 @@ test('missing database migration produces a useful unavailable response', async 
     const response = await GET(new Request('https://example.test/api/workspace/reviews?token=' + token))
     expect(response.status).toBe(503)
     expect((await response.json()).error).toMatch(/migration/)
+})
+
+test.each([true, false])('only an opted-in owner comment is delivered (%s)', async request_ai => {
+    const projectId = '12345678-1234-4234-8234-123456789abc'
+    const userId = 'owner'
+    const comment = { id: 'comment', created_at: '2026-12-15T00:00:00.000Z' }
+    const project = { select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
+        maybeSingle: async () => ({ data: { id: projectId } }) }
+    userSession.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: userId } } }) },
+        from: () => project })
+    const reviews = { select: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
+        gte: jest.fn().mockReturnThis(), limit: async () => ({ data: [] }),
+        insert: jest.fn().mockReturnThis(), single: async () => ({ data: comment }) }
+    admin.mockReturnValue({ from: () => reviews })
+    const { deliverEditRequest } = jest.requireMock('@/mcp/edit-events')
+    deliverEditRequest.mockResolvedValue('delivered')
+    const response = await POST(new Request('https://example.test/api/workspace/reviews', {
+        method: 'POST', body: JSON.stringify({ project_id: projectId, body: 'Move the chair.', request_ai }),
+    }))
+    expect(response.status).toBe(201)
+    if (request_ai) {
+        expect(deliverEditRequest).toHaveBeenCalledWith(projectId, userId, comment.id, comment.created_at)
+        expect((await response.json()).delivery).toBe('delivered')
+    } else expect(deliverEditRequest).not.toHaveBeenCalled()
+})
+
+test('shared-link reviewers cannot trigger AI delivery', async () => {
+    userSession.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: 'reviewer' } } }) } })
+    sharedProject.mockResolvedValue({ id: 'project' })
+    const response = await POST(new Request('https://example.test/api/workspace/reviews', {
+        method: 'POST', body: JSON.stringify({ token, body: 'Move the door.', request_ai: true }),
+    }))
+    expect(response.status).toBe(403)
+    expect(admin).not.toHaveBeenCalled()
 })

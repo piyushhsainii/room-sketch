@@ -8,12 +8,14 @@ import {
 import { CUSTOM_ASSETS, FURNITURE_SIZE_MULTIPLIER, isCustomAsset, modelBounds, type CustomAssetId, type ModelPart } from "./custom-furniture";
 import { FurnitureCategory } from "./constants";
 import { GAMING_ASSETS, isGamingAsset } from './gaming-catalog';
+import type { CurtainAsset } from './curtain-placement';
 import type { IndoorAnchor } from './indoor-anchors';
 
 export type FurnitureType =
   | keyof typeof studio
   | keyof typeof sofas
   | FurnitureVariantId
+  | CurtainAsset
   | CustomAssetId
   | "sofa"
   | "sofa_l"
@@ -87,6 +89,8 @@ export type PlacedFurniture = {
   workstation?: boolean;
   /** Saved power for legacy lamp/LED-strip furniture. New builds use native lights. */
   lightEnabled?: boolean;
+  /** Curtain position. Assets retain their authored open/closed pose until edited. */
+  curtainOpen?: boolean;
   indoorAnchor?: IndoorAnchor;
   rotationOffset?: number;
   /** Escape hatch: force procedural fallback rendering even if a GLTF model
@@ -142,6 +146,8 @@ export const PLAN_FURNITURE_SELECTED = '#625BC1';
 export const FURNITURE_COLORS: Record<FurnitureType, string> = {
   ...Object.fromEntries(Object.keys(GAMING_ASSETS).map(id => [id, id.startsWith('gaming_rug') ? '#806454' : '#615988'])) as Record<keyof typeof GAMING_ASSETS, string>,
   custom_model: '#727C78',
+  curtain_linen: '#A48C70',
+  curtain_blackout: '#54777C',
   work_surface: '#927559',
   open_shelving: '#746558',
   room_divider: '#73837D',

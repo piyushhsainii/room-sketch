@@ -6,6 +6,7 @@ import { requestOrigin } from './origin';
 import { oauthAvailable, oauthChallenge } from './oauth-metadata';
 import { logMcpRequest, mcpRequestId, withMcpRequest, mcpRecord, mcpResultMetadata, noteMcpRpcResult } from './observability';
 import { recordMcpMutation } from './mutation-audit';
+import { handleEditEvents } from './edit-events';
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -45,6 +46,13 @@ async function respond(request: Request) {
   try {
     const principal = await authenticate(request);
     body = await boundedBody(request);
+    const rpc = mcpRecord(body);
+    if (typeof rpc.method === 'string' && rpc.method.startsWith('events/')) {
+      const response = await handleEditEvents(rpc.method, rpc.params, rpc.id, principal);
+      body = { method: rpc.method };
+      response.headers.set('Cache-Control', 'no-store');
+      return finish(response);
+    }
     const server = createServer(principal, requestOrigin(request));
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {

@@ -1,3 +1,4 @@
+import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
 import sofas from '@/components/workspace/lib/sofas.json';
 import parts from '@/components/workspace/lib/furniture-authored-materials.json';
@@ -69,6 +70,10 @@ const aliases: Record<string, string[]> = {
   'marble-travertine-010': ['travertine', 'travertine stone', 'honed stone'],
   'opening-archway': ['arched passage', 'stone arch', 'monumental gateway', 'arched gateway'],
   'tile-ceramic': ['ceramic tiles'], shelf_strip: ['rgb lighting', 'rgb strip', 'led strips', 'under shelf lighting', 'linear light'],
+  curtain_linen: ['curtains', 'drapes', 'window treatment', 'open panels', 'linen'],
+  curtain_blackout: ['curtains', 'drapes', 'window treatment', 'privacy', 'room darkening'],
+  wall_tube: ['tube light', 'linear wall light', 'vanity bar', 'batten'],
+  wall_globe: ['globe sconce', 'opal wall light', 'bedside wall lamp'],
   ceiling_pendant: ['pendant', 'hanging light'], ceiling_recessed: ['downlight', 'can light'], wall_sconce: ['sconce', 'wall light'],
   patio_set: ['bistro set', 'terrace seating'], patio_umbrella: ['parasol', 'outdoor umbrella'], awning: ['overdoor canopy', 'window canopy'],
   terrace: ['patio', 'deck'], outdoor_string_lights: ['fairy lights', 'festoon lights'], bollard: ['post barrier'],
@@ -101,6 +106,9 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
   const base = { ...entry, kind, aliases: aliases[entry.id] ?? [], status: 'builtin' } as const;
   if (kind === 'furniture') {
     const item = entry as FurnitureEntry;
+    if (isCurtain(item.id)) return { ...base, dimensions: { w: item.width, d: item.depth, h: item.height },
+      room_types: ['bedroom', 'living room', 'dining room'], anchor_points: ['window'],
+      placement_rules: ['against_wall'], tintable_parts: ['upholstery'] };
     const design = studio[item.id as keyof typeof studio] ?? sofas[item.id as keyof typeof sofas];
     if (design) {
       const group = 'group' in design ? design.group : 'seating';

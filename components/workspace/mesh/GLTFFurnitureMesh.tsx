@@ -1,4 +1,6 @@
 'use client'
+import { curtainDrawScale, isCurtain } from '../lib/curtain-placement'
+import { CurtainWave } from './CurtainWave'
 import {acquireSceneMaterial,releaseSceneMaterial} from '../lib/scene-material-cache'
 import { FurnitureQuality, furnitureModelUrl } from '../lib/furniture-quality'
 import { useFurnitureDetail } from '../lib/use-furniture-detail'
@@ -63,6 +65,7 @@ export function GLTFFurnitureMesh({
     opacity?: number
     transparent?: boolean
 }) {
+    const curtainType = isCurtain(f.type) ? f.type : undefined
     const itemTransparent = transparent || opacity < 1
     const showTextures = useContext(SceneTextures)
     const optimize = useContext(SceneRenderOptimizations)
@@ -93,8 +96,8 @@ export function GLTFFurnitureMesh({
      * instance does not modify the original cached GLTF scene.
      */
     const cloned = useMemo(() => {
-        return (optimize ? staticFurnitureTemplate(scene) : scene).clone(true)
-    }, [scene, optimize])
+        return (optimize && !curtainType ? staticFurnitureTemplate(scene) : scene).clone(true)
+    }, [scene, optimize, curtainType])
 
     // -------------------------------------------------------------------------
     // MEASURE MODEL
@@ -548,6 +551,7 @@ export function GLTFFurnitureMesh({
             onPointerOver={interactive ? handleOver : undefined}
             onPointerOut={interactive ? handleOut : undefined}
         >
+            {curtainType && <CurtainWave model={cloned} drawScale={curtainDrawScale(curtainType, f.curtainOpen)} ambient={!itemTransparent} />}
             <primitive
                 object={cloned}
                 position={[

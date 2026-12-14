@@ -302,3 +302,11 @@ In 3D editing mode, bulb buttons above active-floor fixtures and the object-prop
 For a new home, call `plan_workspace_design` with `source` and the desired `style`. Omit `variation_seed` for a fresh concept. Pass the returned `design_options.variation_seed` and the same style into `design_brief` for the entire build. Keep the same operations for exact reproduction. A seed repeats the shortlist and default finishes only. Preserve explicit layout, exclusions and surface choices.
 
 Use `get_design_guidance` with topic `furniture_models`. Check model dimensions and support heights before placement. Review `styling_review` from `preview_workspace_build` alongside the images. These room-specific suggestions are advisory. Skip irrelevant suggestions for sparse briefs, separate closets and equivalent custom pieces.
+
+### Automatic AI edit requests
+
+Apply the `202612150001_mcp_edit_subscriptions.sql` migration, then rescan the RoomSketch plugin in ChatGPT. In an eligible ChatGPT cloud conversation with access to the plugin, ask it to subscribe to `roomsketch.ai_edit_requested` for your project ID. Tell ChatGPT to retrieve each request, show a preview, and wait for explicit approval before applying.
+
+In the editor, **Edit with AI** accepts a project-wide request or a floor pin. Set `MCP_EVENTS_ENABLED=false` to disable event delivery. In project reviews, select **Request an AI preview in ChatGPT** to send a comment. Ordinary comments do not trigger an event. The server sends only the project and comment identifiers to matching active subscriptions. The MCP tool checks project access before returning the comment.
+
+Delivery is reported separately from saving the comment. If the conversation is unavailable, use **Copy for AI** from project reviews. Event delivery uses bounded retries during submission. No OpenAI API key is required.

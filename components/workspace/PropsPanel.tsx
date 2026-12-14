@@ -1,3 +1,5 @@
+import { FurnitureInspector } from './FurnitureFinish'
+import { curtainIsOpen, isCurtain } from './lib/curtain-placement'
 import materialNames from './lib/furniture-authored-materials.json'
 import { furnitureSurface, FURNITURE_SURFACES } from './lib/furniture-surface'
 import { toggleLightPower } from './lib/light-power'
@@ -21,7 +23,7 @@ import { DOOR_VARIANTS, WINDOW_VARIANTS } from "./lib/opening-options"
 import { customFurnitureSize, FURNITURE_LABELS, getFurnitureFootprintFor } from "./lib/furniture-constants"
 import { resolveIndoorAnchor, type IndoorAnchor } from './lib/indoor-anchors'
 import { isStripHost, ROOM_MOODS, roomMoodLights, roomRgbEnabled, setRoomMood } from './lib/rgb-lighting'
-import { FURNITURE_CATALOG } from "./mesh/furniture-model-registry"
+
 import { DEFAULT_RAILING, DEFAULT_SKIRT, DEFAULT_TREAD, FlightRailingConfig, RailingSideConfig } from "./objects/stair-config"
 import { RAILING_STYLE_LABELS, RailingStyle } from "./lib/stairs-constants"
 import { moveRoomWall, resizeRoom } from './lib/shared-wall-editing'
@@ -311,6 +313,110 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                     : outdoorObj ? OUTDOOR_OBJECT_LABELS[outdoorObj.type]
                                         : shape ? (shape.label || 'Area')
                                             : 'Wall Segment'
+
+    const customControls = furniture && customAsset && <Card>
+                    <SectionLabel>Custom GLB</SectionLabel>
+                    {customAsset === 'custom_model' && <>
+                        <PropField label="Model name">
+                            <input aria-label="Model name" className="w-full rounded border p-1" maxLength={120}
+                                value={furniture.modelLabel ?? ''} onChange={e => patchFurniture({ modelLabel: e.target.value })} />
+                        </PropField>
+                        <ModelPartsEditor parts={furniture.modelParts ?? DEFAULT_MODEL_PARTS}
+                            palette={furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE}
+                            onChange={modelParts => patchFurniture({ modelParts })} />
+                    </>}
+                    {(['targetWidth', 'targetHeight', 'targetDepth'] as const).map((key, index) => {
+                        const size = customFurnitureSize(furniture, customAsset)
+                        return <PropField key={key} label={['Width (m)', 'Overall height (m)', 'Depth (m)'][index]}>
+                            <NumInput value={size[index]} min={0.1} max={12} step={0.05} onChange={value =>
+                                patchFurniture({ [key]: value / furniture.scale / (index === 1 ? 1 : FURNITURE_SIZE_MULTIPLIER) })} />
+                        </PropField>
+                    })}
+                    {(['wood', 'upholstery', 'metal'] as const).map((key, index) => <PropField key={key} label={['Wood', 'Main finish', 'Metal'][index]}>
+                        <ColorSwatchInput value={(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE)[key]} onChange={value =>
+                            patchFurniture({ finishPalette: { ...(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE), [key]: value } })} />
+                    </PropField>)}
+                    <Button variant="secondary" onClick={() => {
+                        const file = buildFurnitureGlb(customAsset, customFurnitureSize(furniture, customAsset), furniture.finishPalette, furniture.modelParts)
+                        const url = URL.createObjectURL(new Blob([file], { type: 'model/gltf-binary' }))
+                        const link = document.createElement('a')
+                        link.href = url
+                        link.download = customAsset + '.glb'
+                        link.click()
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                    }}>Download custom GLB</Button>
+    </Card>
+
+    if (inViewport && furniture) return <FurnitureInspector item={furniture} patch={patchFurniture}
+        replace={replacement => onChange({ ...fp, furniture: fp.furniture.map(item => item.id === furniture.id ? replacement : item) })}
+        duplicate={onDuplicate} remove={onDelete} custom={customControls}
+        curtains={<>
+                    {isCurtain(furniture.type) && (
+                        <PropField label="Curtains">
+                            <Button variant="secondary" onClick={() => {
+                                if (isCurtain(furniture.type)) patchFurniture({ curtainOpen: !curtainIsOpen(furniture.type, furniture.curtainOpen) })
+                            }}>
+                                {curtainIsOpen(furniture.type, furniture.curtainOpen) ? 'Close curtains' : 'Open curtains'}
+                            </Button>
+                        </PropField>
+                    )}
+        </>}
+        styleOptions={<>
+                    {VARIANT_TYPES.has(furniture.type) && (
+                        <PropField label="Style">
+                            <div style={{ display: 'flex', gap: SPACE.xxs }}>
+                                {VARIANT_OPTIONS.map(opt => {
+                                    const active = (furniture.variant ?? 'modern') === opt.id;
+                                    return (
+                                        <Button
+                                            key={opt.id}
+                                            flex
+                                            variant={active ? 'secondary' : 'ghost'}
+                                            onClick={() => patchFurniture({ variant: opt.id })}
+                                        >
+                                            {opt.label}
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+                        </PropField>
+                    )}
+        </>}
+        move={<>
+                    <PropField label="X pos (m)">
+                        <NumInput value={furniture.x} min={-50} max={50} step={0.5}
+                            onChange={v => patchFurniture({ x: snapFurniture(v) })} />
+                    </PropField>
+                    <PropField label="Height (m)">
+                        <NumInput value={furniture.heightOffset ?? 0} min={0} max={fp.roomHeight} step={0.1}
+                            onChange={v => patchFurniture({ heightOffset: v })} />
+                    </PropField>
+                    <PropField label="Z pos (m)">
+                        <NumInput value={furniture.z} min={-50} max={50} step={0.5}
+                            onChange={v => patchFurniture({ z: snapFurniture(v) })} />
+                    </PropField>
+        </>}
+        resize={<>
+                    <PropField label="Scale">
+                        <RangeRow
+                            value={Math.round((furniture.scale ?? 1) * 100)}
+                            onChange={v => patchFurniture({ scale: v / 100 })}
+                            format={v => `${v}%`}
+                            min={50} max={150} step={5}
+                        />
+                    </PropField>
+        </>}
+        rotate={<>
+            <PropField label="Angle (deg)">
+                <NumInput min={-360} max={360} step={1} value={Math.round(furniture.rotation * 180 / Math.PI) % 360}
+                    onChange={v => patchFurniture({rotation: v * Math.PI / 180})} />
+            </PropField>
+                    <div style={{ display: 'flex', gap: SPACE.xxs }}>
+                        <Button flex variant="secondary" onClick={() => patchFurniture({ rotation: furniture.rotation - Math.PI / 2 })}>↺ −90°</Button>
+                        <Button flex variant="secondary" onClick={() => patchFurniture({ rotation: furniture.rotation + Math.PI / 2 })}>↻ +90°</Button>
+                    </div>
+        </>}
+    />
 
     return (
         <div style={{ padding: SPACE.md, display: 'flex', flexDirection: 'column', gap: SPACE.md, background: COLOR.bg }}>
@@ -1305,22 +1411,19 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
             {furniture && <>
                 <Card>
                     <PropField label="Type">
-                        {inViewport ? <select aria-label="Furniture type" value={furniture.type}
-                            className="w-full min-w-0 rounded border px-1 py-1 text-xs"
-                            onChange={event => {
-                                const type = FURNITURE_CATALOG.find(item => item.type === event.target.value)?.type as typeof furniture.type | undefined
-                                if (!type || type === furniture.type) return
-                                const { id, x, z, rotation, scale, heightOffset, finishPalette } = furniture
-                                onChange({ ...fp, furniture: fp.furniture.map(item => item.id === id
-                                    ? { id, type, x, z, rotation, scale, heightOffset, finishPalette } : item) })
-                            }}>
-                            {!FURNITURE_CATALOG.some(item => item.type === furniture.type) &&
-                                <option value={furniture.type}>{furniture.type}</option>}
-                            {FURNITURE_CATALOG.map(item => <option key={item.type} value={item.type}>{item.label}</option>)}
-                        </select> : <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
+                        <span style={{ fontSize: 12.5, color: COLOR.accent, fontWeight: 600 }}>
                             {FURNITURE_LABELS[furniture.type] ?? furniture.type}
-                        </span>}
+                        </span>
                     </PropField>
+                    {isCurtain(furniture.type) && (
+                        <PropField label="Curtains">
+                            <Button variant="secondary" onClick={() => {
+                                if (isCurtain(furniture.type)) patchFurniture({ curtainOpen: !curtainIsOpen(furniture.type, furniture.curtainOpen) })
+                            }}>
+                                {curtainIsOpen(furniture.type, furniture.curtainOpen) ? 'Close curtains' : 'Open curtains'}
+                            </Button>
+                        </PropField>
+                    )}
                     <PropField label="X pos (m)">
                         <NumInput value={furniture.x} min={-50} max={50} step={0.5}
                             onChange={v => patchFurniture({ x: snapFurniture(v) })} />
@@ -1445,38 +1548,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     </div>
                 </div>
 
-                {customAsset && <Card>
-                    <SectionLabel>Custom GLB</SectionLabel>
-                    {customAsset === 'custom_model' && <>
-                        <PropField label="Model name">
-                            <input aria-label="Model name" className="w-full rounded border p-1" maxLength={120}
-                                value={furniture.modelLabel ?? ''} onChange={e => patchFurniture({ modelLabel: e.target.value })} />
-                        </PropField>
-                        <ModelPartsEditor parts={furniture.modelParts ?? DEFAULT_MODEL_PARTS}
-                            palette={furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE}
-                            onChange={modelParts => patchFurniture({ modelParts })} />
-                    </>}
-                    {(['targetWidth', 'targetHeight', 'targetDepth'] as const).map((key, index) => {
-                        const size = customFurnitureSize(furniture, customAsset)
-                        return <PropField key={key} label={['Width (m)', 'Overall height (m)', 'Depth (m)'][index]}>
-                            <NumInput value={size[index]} min={0.1} max={12} step={0.05} onChange={value =>
-                                patchFurniture({ [key]: value / furniture.scale / (index === 1 ? 1 : FURNITURE_SIZE_MULTIPLIER) })} />
-                        </PropField>
-                    })}
-                    {(['wood', 'upholstery', 'metal'] as const).map((key, index) => <PropField key={key} label={['Wood', 'Main finish', 'Metal'][index]}>
-                        <ColorSwatchInput value={(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE)[key]} onChange={value =>
-                            patchFurniture({ finishPalette: { ...(furniture.finishPalette ?? DEFAULT_FURNITURE_PALETTE), [key]: value } })} />
-                    </PropField>)}
-                    <Button variant="secondary" onClick={() => {
-                        const file = buildFurnitureGlb(customAsset, customFurnitureSize(furniture, customAsset), furniture.finishPalette, furniture.modelParts)
-                        const url = URL.createObjectURL(new Blob([file], { type: 'model/gltf-binary' }))
-                        const link = document.createElement('a')
-                        link.href = url
-                        link.download = customAsset + '.glb'
-                        link.click()
-                        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-                    }}>Download custom GLB</Button>
-                </Card>}
+                {customControls}
 
                 {!customAsset && (
                     <Card>

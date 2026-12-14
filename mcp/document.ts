@@ -16,6 +16,7 @@ import { DOOR_VARIANTS, WINDOW_VARIANTS } from '@/components/workspace/lib/openi
 import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/workspace/lib/outdoor-anchors';
 import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { curtainPlacement, isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
 import { lightControlPosition } from '@/components/workspace/lib/light-controls';
 import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
@@ -348,6 +349,12 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (asset.id !== 'custom_model' && operation.model_parts)
           throw new McpToolError('unsupported_asset', 'Shape assemblies require the custom_model asset.');
         if (operation.rug_finish && !isRug(asset.id)) throw new McpToolError('unsupported_material', 'Rug finishes apply only to floor-layer rugs.');
+        if (operation.window_id && !isCurtain(asset.id))
+          throw new McpToolError('unsupported_asset', 'window_id is supported only for curtains.');
+        const mount = isCurtain(asset.id) ? curtainPlacement(fp, operation.x, operation.z,
+          operation.window_id ? resolve(operation.window_id) : undefined) : undefined;
+        if (isCurtain(asset.id) && !mount)
+          throw new McpToolError('invalid_geometry', 'Place curtains at a vertical window or open passage with clearance for the rod.');
         const id = issueId(operation.ref);
         const room = fp.rooms.find(({ x, z, width, depth }) => operation.x >= x && operation.x <= x + width && operation.z >= z && operation.z <= z + depth);
         const theme = isCustomAsset(asset.id) ? themeFor(room?.id) : undefined;
@@ -363,6 +370,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
           heightOffset: operation.height_offset, workstation: operation.workstation,
           finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
+        if (mount) Object.assign(item, mount);
         applyFurnitureMaterial(item, operation, fullMaterials);
         fp.furniture.push(item);
         changes.push(`Placed ${asset.label}`); break;

@@ -172,3 +172,18 @@ test('saved document validation rejects untrusted numeric markup before preview 
   corrupted.projectFloorPlan.floors[0].state.rooms[0].x = '0" onload="alert(1)';
   expect(() => parseDocument(corrupted)).toThrow('unsupported or invalid');
 });
+
+test.each(['wall_tube', 'wall_globe'] as const)('%s preserves its wall mount and power through scene serialization', type => {
+  const source = blank(), floor_id = source.projectFloorPlan.activeFloorId;
+  const { document, refs } = applyOperations(source, [room(floor_id), {
+    op: 'add_light', floor_id, ref: 'fixture', type, height: 1.8, enabled: false,
+    anchor: { kind: 'room_wall', room_id: 'bedroom', wall: 'north', position: 2 },
+  }]);
+  const persisted = parseDocument(JSON.parse(JSON.stringify(document)));
+  const floor = persisted.projectFloorPlan.floors[0];
+  const scene = projectFloorPlanToSceneJSON(persisted.projectFloorPlan, persisted.sceneConfig);
+  expect(floor.state.lights).toContainEqual(expect.objectContaining({
+    type, roomId: refs.bedroom, wall: 'north', position: 2, heightOffset: 1.8, enabled: false,
+  }));
+  expect(sceneJSONToFloorPlanState(scene).fp.lights).toContainEqual(expect.objectContaining({ type, enabled: false }));
+});

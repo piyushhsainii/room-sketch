@@ -17,6 +17,7 @@ import { LIGHT_FIXTURE_DEFAULTS, LIGHT_FIXTURE_LABELS } from '@/components/works
 import { OUTDOOR_OBJECT_FOOTPRINTS, OUTDOOR_OBJECT_LABELS } from '@/components/workspace/lib/outdoor-constants';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 import { GROUPS, type Asset, type AssetGroup } from './types';
+import { ASSET_RELEASE_DATES, compactHomesReleaseDate } from './releases';
 
 const titleCase = (id: string) => id.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const materialLabels: Record<string, string> = { tile: 'Tile', wood: 'Wood', 'marble-stone': 'Stone & marble', metal: 'Metal', fabric: 'Fabric', leather: 'Leather', brick: 'Brick', concrete: 'Concrete', solid: 'Solid colours', glass: 'Glass', wallpaper: 'Wallpaper', 'pvc-panel': 'Wall panels', outdoor: 'Outdoor finishes', wicker: 'Wicker' };
@@ -28,7 +29,7 @@ export function getAssetCatalog(): Asset[] {
   const assets: Asset[] = [];
   const hideLegacyFurniture = (process.env.HIDE_LEGACY_FURNITURE ??
     String(process.env.VERCEL_ENV === 'production')) === 'true';
-  const add = (group: AssetGroup, category: string, categoryLabel: string, data: Omit<Asset, 'group' | 'category' | 'categoryLabel'>) => assets.push({ group, category: `${group}-${category}`, categoryLabel, ...data, image: group === 'Materials' ? data.image : localImage(`/previews/studio/${group}-${data.sourceId}.webp`) ?? data.image });
+  const add = (group: AssetGroup, category: string, categoryLabel: string, data: Omit<Asset, 'group' | 'category' | 'categoryLabel'>) => assets.push({ group, category: `${group}-${category}`, categoryLabel, ...data, addedOn: ASSET_RELEASE_DATES[data.id] ?? data.addedOn, image: group === 'Materials' ? data.image : localImage(`/previews/studio/${group}-${data.sourceId}.webp`) ?? data.image });
 
   // Both material pickers are still used in the editor. Prefer the universal
   // definition when IDs overlap, retaining the older picker's unique finishes.
@@ -59,8 +60,9 @@ export function getAssetCatalog(): Asset[] {
     const home = compactHome(item.type);
     if (home && model) {
       const { width, depth, height, lift, finish } = home;
+      const addedOn = compactHomesReleaseDate(process.env.VERCEL_ENV === 'production');
       add('Furniture', item.category, categoryLabels[item.category], {
-        id: 'furniture:' + item.type, sourceId: item.type, name: item.label, modelUrl: model.url,
+        id: 'furniture:' + item.type, sourceId: item.type, name: item.label, modelUrl: model.url, addedOn,
         image: getPreviewUrl(item.type), aliases: furnitureAliases(item.type),
         description: item.label + ' in ' + finish + '. ' + (lift
           ? 'Place against a wall. Adjust mounting height in the editor.'
@@ -79,7 +81,7 @@ export function getAssetCatalog(): Asset[] {
     const { w, d } = getFurnitureFootprintFor(placement);
     const size = custom?.size ?? (model && item.type !== 'lamp' ? [w, resolvedFurnitureHeight(placement), d] : undefined);
     add('Furniture', category, categoryLabels[category] ?? titleCase(category), {
-      id: `furniture:${item.type}`, sourceId: item.type, name: item.label, aliases: furnitureAliases(item.type),
+      id: `furniture:${item.type}`, sourceId: item.type, name: item.label, aliases: furnitureAliases(item.type), addedOn: item.newSince,
       image: localImage(getPreviewUrl(item.type)), modelUrl: sofa?.url ?? (curtain ? localImage(model?.url) : undefined),
       description: item.type === 'commode' ? 'Oak bathroom vanity with drawers, a stone top, vessel basin and dark faucet.' : sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : curtain ? 'Choose this curtain under Furniture in the editor, then click a window to hang it. Select the placed curtain to open or close it.' : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
       properties: sofa ? [['Finish', sofa.finish], ['Width × depth × height', [sofa.width, sofa.depth, sofa.height].map(v => Math.round(v * 100)).join(' × ') + ' cm'], ['Seat height (approx.)', sofa.seat + ' cm']] : [['Category', categoryLabels[category] ?? titleCase(category)], ['Asset type', custom ? 'Parametric model' : 'Furniture model'], ...(size ? [['Default model size (W × H × D)', dimensions([...size])]] as [string, string][] : [])],

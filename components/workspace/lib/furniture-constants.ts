@@ -146,7 +146,7 @@ export const PLAN_FURNITURE_SELECTED = '#625BC1';
 export const FURNITURE_COLORS: Record<FurnitureType, string> = {
   ...Object.fromEntries(Object.keys(GAMING_ASSETS).map(id => [id, id.startsWith('gaming_rug') ? '#806454' : '#615988'])) as Record<keyof typeof GAMING_ASSETS, string>,
   custom_model: '#727C78',
-  curtain_linen: '#A48C70',
+  curtain_linen: '#91785D',
   curtain_blackout: '#54777C',
   work_surface: '#927559',
   open_shelving: '#746558',

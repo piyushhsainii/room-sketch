@@ -1,3 +1,4 @@
+import { compactHome, furnitureAliases } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
 import sofas from '@/components/workspace/lib/sofas.json';
@@ -55,18 +56,32 @@ export function getAssetCatalog(): Asset[] {
       });
       continue;
     }
+    const home = compactHome(item.type);
+    if (home && model) {
+      const { width, depth, height, lift, finish } = home;
+      add('Furniture', item.category, categoryLabels[item.category], {
+        id: 'furniture:' + item.type, sourceId: item.type, name: item.label, modelUrl: model.url,
+        image: getPreviewUrl(item.type), aliases: furnitureAliases(item.type),
+        description: item.label + ' in ' + finish + '. ' + (lift
+          ? 'Place against a wall. Adjust mounting height in the editor.'
+          : 'Place and rotate in your floor plan.'),
+        properties: [['Finish', finish], ['Width × depth × height', [width, depth, height].map(v => Number((v * 100).toFixed(1))).join(' × ') + ' cm'],
+          ['Placement', lift ? 'Wall · ' + Math.round(lift * 100) + ' cm above floor' : 'Floor']],
+      });
+      continue;
+    }
     const sofa = sofas[item.type as keyof typeof sofas];
     const curtain = isCurtain(item.type);
-    if (hideLegacyFurniture && !sofa && !curtain) continue;
+    if (hideLegacyFurniture && !sofa && !curtain && item.type !== 'commode') continue;
     const chair = item.type.startsWith('armchair_');
     const category = sofa ? (chair ? 'armchairs' : 'sofas') : gaming ? 'gaming' : item.category;
     const placement = { type: item.type as FurnitureType, scale: 1, x: 0, z: 0, rotation: 0, id: item.type };
     const { w, d } = getFurnitureFootprintFor(placement);
     const size = custom?.size ?? (model && item.type !== 'lamp' ? [w, resolvedFurnitureHeight(placement), d] : undefined);
     add('Furniture', category, categoryLabels[category] ?? titleCase(category), {
-      id: `furniture:${item.type}`, sourceId: item.type, name: item.label,
+      id: `furniture:${item.type}`, sourceId: item.type, name: item.label, aliases: furnitureAliases(item.type),
       image: localImage(getPreviewUrl(item.type)), modelUrl: sofa?.url ?? (curtain ? localImage(model?.url) : undefined),
-      description: sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : curtain ? 'Choose this curtain under Furniture in the editor, then click a window to hang it. Select the placed curtain to open or close it.' : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
+      description: item.type === 'commode' ? 'Oak bathroom vanity with drawers, a stone top, vessel basin and dark faucet.' : sofa ? `${sofa.label} in ${sofa.finish}. Find it under Seating in the editor.` : curtain ? 'Choose this curtain under Furniture in the editor, then click a window to hang it. Select the placed curtain to open or close it.' : 'Place, rotate, and arrange this asset in your floor plan. Adjust its finish and dimensions in the editor.',
       properties: sofa ? [['Finish', sofa.finish], ['Width × depth × height', [sofa.width, sofa.depth, sofa.height].map(v => Math.round(v * 100)).join(' × ') + ' cm'], ['Seat height (approx.)', sofa.seat + ' cm']] : [['Category', categoryLabels[category] ?? titleCase(category)], ['Asset type', custom ? 'Parametric model' : 'Furniture model'], ...(size ? [['Default model size (W × H × D)', dimensions([...size])]] as [string, string][] : [])],
     });
   }

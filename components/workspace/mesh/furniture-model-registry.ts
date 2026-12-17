@@ -1,4 +1,5 @@
 import { CURTAIN_ASSETS } from '../lib/curtain-placement';
+import compact from '../lib/compact.json'
 import studio from '../lib/studio.json'
 import sofas from '../lib/sofas.json'
 import { furnitureVariants } from '../lib/furniture-variants'
@@ -361,6 +362,15 @@ const studioGroups: Record<string, Pick<FurnitureCatalogEntry, 'category' | 'ico
   'floor-lamps': { category: 'lighting', icon: 'Lamp' },
 };
 
+const compactEntries: FurnitureCatalogEntry[] = Object.entries(compact).map(([type, item]) => {
+  const { width, height, depth, label, icon, category } = item;
+  FURNITURE_MODELS[type] = {
+    url: M('compact/' + type), trueScale: true, nativeSize: [width, height, depth],
+    defaultTargetWidth: width, defaultTargetHeight: height, defaultTargetDepth: depth,
+  };
+  return { type, label, icon, category: category as FurnitureCatalogEntry['category'] };
+});
+
 const studioEntries = Object.entries(studio).map(([type, item]) => {
   const { url, width, height, depth, label, group } = item;
   FURNITURE_MODELS[type] = {
@@ -391,6 +401,7 @@ for (const { type } of CURTAIN_ASSETS) {
 export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
     ...sofaEntries,
     ...studioEntries,
+    ...compactEntries,
     ...furnitureVariants,
   // Seating
   { type: "sofa", label: "Sofa", icon: "Sofa", category: "seating" },
@@ -456,7 +467,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
     icon: "Archive",
     category: "storage",
   },
-  { type: "commode", label: "Commode", icon: "Archive", category: "storage" },
+  { type: "commode", label: "Bathroom Vanity", icon: "Bath", category: "bathroom" },
   { type: "coat_rack", label: "Coat Rack", icon: "Shirt", category: "storage" },
 
   // Bedroom

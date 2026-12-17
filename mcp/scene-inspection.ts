@@ -1,3 +1,4 @@
+import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
 import { furnitureIntersectsWallSegment, furnitureToRect, rotRectsOverlap, type RotRect } from '@/components/workspace/lib/collision';
@@ -417,7 +418,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       if (rules.has('out_of_bounds') && rooms.length && !boxCorners(item.box).every(corner => rooms.some(zone => pointInPolygon(corner, zone.polygon)))) {
         add('out_of_bounds', 'warning', [item.id], 'Move the entire footprint within the intended room or use an outdoor object.');
       }
-      if (rules.has('floating') && item.bottom > .08 && !item.anchor &&
+      if (rules.has('floating') && item.bottom > .08 && !item.anchor && !compactHome(item.type)?.lift &&
         !/wall|ceiling|painting|mirror|chimney|led_strip|blind|poster|neon|ledge|panel/.test(item.type) &&
         !obstacles.some(host => host.id !== item.id && Math.abs(host.top - item.bottom) < .12 && rotRectsOverlap(item.box, host.box))) {
         add('floating', 'warning', [item.id], 'Lower the item or place it on a supported surface with a valid anchor.');

@@ -16,6 +16,7 @@ import { DOOR_VARIANTS, WINDOW_VARIANTS } from '@/components/workspace/lib/openi
 import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/workspace/lib/outdoor-anchors';
 import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { curtainPlacement, isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
 import { lightControlPosition } from '@/components/workspace/lib/light-controls';
@@ -368,7 +369,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
-          heightOffset: operation.height_offset, workstation: operation.workstation,
+          heightOffset: operation.height_offset ?? compactHome(asset.id)?.lift, workstation: operation.workstation,
           finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
         if (mount) Object.assign(item, mount);
         applyFurnitureMaterial(item, operation, fullMaterials);

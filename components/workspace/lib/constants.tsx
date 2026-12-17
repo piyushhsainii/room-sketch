@@ -1146,7 +1146,7 @@ const legacyCatalog: FurnitureCatalogEntry[] = [
     { type: 'bed', label: 'Bed', icon: 'BedDouble', category: 'bedroom' },
     { type: 'wardrobe', label: 'Wardrobe', icon: 'DoorClosed', category: 'storage' },
     { type: 'shoe_rack', label: 'Shoe Rack', icon: 'AlignJustify', category: 'storage' },
-    { type: 'commode', label: 'Commode', icon: 'Archive', category: 'storage' },
+    { type: 'commode', label: 'Bathroom Vanity', icon: 'Bath', category: 'bathroom' },
     { type: 'kitchen_stove', label: 'Stove', icon: 'Flame', category: 'kitchen' },
     { type: 'chimney', label: 'Chimney', icon: 'Wind', category: 'kitchen' },
     { type: 'bathtub', label: 'Bathtub', icon: 'Bath', category: 'bathroom' },

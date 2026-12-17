@@ -1,0 +1,353 @@
+{
+  "compact_base_corner": {
+    "label": "L-shaped corner base",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "corner base cabinet",
+      "corner worktop"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.9,
+    "depth": 0.9,
+    "height": 0.934
+  },
+  "compact_upper_corner": {
+    "label": "Corner wall cabinet",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "corner cupboard",
+      "upper corner"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 1.45,
+    "width": 0.64,
+    "depth": 0.64,
+    "height": 0.72
+  },
+  "compact_drawer_base": {
+    "label": "Drawer base cabinet",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "drawers",
+      "prep counter",
+      "drawer bank"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.45,
+    "depth": 0.6,
+    "height": 0.934
+  },
+  "compact_pullout_pantry": {
+    "label": "Tall pull-out pantry",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "larder",
+      "tall pantry",
+      "pullout cabinet"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.35,
+    "depth": 0.6,
+    "height": 2.17
+  },
+  "compact_appliance_tower": {
+    "label": "Oven and microwave tower",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "appliance tower",
+      "built in oven",
+      "microwave"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.17
+  },
+  "compact_filler_panel": {
+    "label": "Base cabinet filler",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "filler panel",
+      "gap cover"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.05,
+    "depth": 0.6,
+    "height": 0.934
+  },
+  "compact_end_panel": {
+    "label": "Tall cabinet end panel",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "sage, brushed brass and pale stone",
+    "aliases": [
+      "side panel",
+      "end cap"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.025,
+    "depth": 0.6,
+    "height": 2.17
+  },
+  "compact_wall_wc": {
+    "label": "Wall-hung toilet",
+    "category": "bathroom",
+    "icon": "Bath",
+    "finish": "soft white and brushed steel",
+    "aliases": [
+      "WC",
+      "wall mounted commode",
+      "floating toilet"
+    ],
+    "rooms": [
+      "bathroom",
+      "powder room"
+    ],
+    "lift": 0.12,
+    "width": 0.362,
+    "depth": 0.53,
+    "height": 0.326
+  },
+  "compact_medicine_cabinet": {
+    "label": "Mirrored medicine cabinet",
+    "category": "bathroom",
+    "icon": "Bath",
+    "finish": "soft white and brushed steel",
+    "aliases": [
+      "mirror cabinet",
+      "mirror storage",
+      "vanity mirror"
+    ],
+    "rooms": [
+      "bathroom",
+      "powder room"
+    ],
+    "lift": 1.14,
+    "width": 0.6,
+    "depth": 0.16,
+    "height": 0.72
+  },
+  "compact_towel_rail": {
+    "label": "Towel rail",
+    "category": "bathroom",
+    "icon": "Bath",
+    "finish": "soft white and brushed steel",
+    "aliases": [
+      "towel bar",
+      "towel holder",
+      "towel rack"
+    ],
+    "rooms": [
+      "bathroom",
+      "powder room"
+    ],
+    "lift": 0.83,
+    "width": 0.6,
+    "depth": 0.117,
+    "height": 0.359
+  },
+  "compact_health_faucet": {
+    "label": "Handheld health faucet",
+    "category": "bathroom",
+    "icon": "Bath",
+    "finish": "soft white and brushed steel",
+    "aliases": [
+      "bidet shower",
+      "jet spray",
+      "hygiene shower"
+    ],
+    "rooms": [
+      "bathroom",
+      "powder room"
+    ],
+    "lift": 0.19,
+    "width": 0.192,
+    "depth": 0.1354,
+    "height": 0.6365
+  },
+  "compact_geyser": {
+    "label": "Compact water heater",
+    "category": "bathroom",
+    "icon": "Bath",
+    "finish": "soft white and brushed steel",
+    "aliases": [
+      "geyser",
+      "hot water tank",
+      "water boiler"
+    ],
+    "rooms": [
+      "bathroom",
+      "powder room"
+    ],
+    "lift": 1.67,
+    "width": 0.36,
+    "depth": 0.392,
+    "height": 0.553
+  },
+  "compact_sliding_wardrobe": {
+    "label": "Sliding wardrobe · 120 cm",
+    "category": "storage",
+    "icon": "Archive",
+    "finish": "oak and warm ivory",
+    "aliases": [
+      "closet",
+      "sliding door cupboard"
+    ],
+    "rooms": [
+      "bedroom"
+    ],
+    "lift": 0,
+    "width": 1.2,
+    "depth": 0.595,
+    "height": 2.1
+  },
+  "compact_tv_console": {
+    "label": "Floating TV console · 135 cm",
+    "category": "storage",
+    "icon": "Archive",
+    "finish": "oak and warm ivory",
+    "aliases": [
+      "TV unit",
+      "media console",
+      "TV cabinet"
+    ],
+    "rooms": [
+      "living room",
+      "bedroom"
+    ],
+    "lift": 0.28,
+    "width": 1.35,
+    "depth": 0.353,
+    "height": 0.3
+  },
+  "compact_fold_desk": {
+    "label": "Fold-down desk · 90 cm",
+    "category": "tables",
+    "icon": "Archive",
+    "finish": "oak and warm ivory",
+    "aliases": [
+      "folding desk",
+      "wall desk",
+      "study table"
+    ],
+    "rooms": [
+      "bedroom",
+      "office"
+    ],
+    "lift": 0.44,
+    "width": 0.9,
+    "depth": 0.49,
+    "height": 0.8219
+  },
+  "compact_drying_rack": {
+    "label": "Balcony drying rack",
+    "category": "storage",
+    "icon": "AlignJustify",
+    "finish": "stainless steel",
+    "aliases": [
+      "clothes drying rack",
+      "laundry airer"
+    ],
+    "rooms": [
+      "utility",
+      "balcony",
+      "laundry"
+    ],
+    "lift": 1.32,
+    "width": 0.95,
+    "depth": 0.476,
+    "height": 0.268
+  },
+  "compact_utility_sink": {
+    "label": "Utility sink",
+    "category": "kitchen",
+    "icon": "Droplets",
+    "finish": "brushed steel and sage",
+    "aliases": [
+      "laundry sink",
+      "wash basin",
+      "service sink"
+    ],
+    "rooms": [
+      "utility",
+      "balcony",
+      "laundry",
+      "kitchen"
+    ],
+    "lift": 0,
+    "width": 0.6,
+    "depth": 0.52,
+    "height": 1.142
+  },
+  "compact_ro_purifier": {
+    "label": "Wall-mounted RO purifier",
+    "category": "kitchen",
+    "icon": "Droplets",
+    "finish": "porcelain and ocean blue",
+    "aliases": [
+      "reverse osmosis",
+      "water filter",
+      "drinking water"
+    ],
+    "rooms": [
+      "utility",
+      "kitchen"
+    ],
+    "lift": 1.24,
+    "width": 0.38,
+    "depth": 0.286,
+    "height": 0.499
+  },
+  "compact_puja_unit": {
+    "label": "Compact puja unit",
+    "category": "decor",
+    "icon": "Archive",
+    "finish": "oak and warm ivory",
+    "aliases": [
+      "pooja",
+      "mandir",
+      "shrine",
+      "prayer cabinet"
+    ],
+    "rooms": [
+      "living room",
+      "prayer room"
+    ],
+    "lift": 0,
+    "width": 0.62,
+    "depth": 0.394,
+    "height": 1.0935
+  }
+}

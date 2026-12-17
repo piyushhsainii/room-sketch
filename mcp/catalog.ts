@@ -1,6 +1,7 @@
 import { stairTypes, railingStyles } from './stair-schema';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
+import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { FURNITURE_CATALOG, FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
 import { MATERIAL_REGISTRY, type MaterialDomain } from '@/components/workspace/lib/constants';
@@ -64,7 +65,9 @@ export function furnitureCatalog() {
     return model && model.available !== false;
   }).map(entry => {
     const model = FURNITURE_MODELS[entry.type]!;
+    const home = compactHome(entry.type);
     return { id: entry.type, label: entry.label, category: entry.category,
+      ...(home && { facing_at_zero: '-Z/north', resizable: true, default_height_offset: home.lift }),
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
       suitable_for: furnitureUses[entry.type],

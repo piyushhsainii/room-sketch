@@ -4,6 +4,7 @@ export type AssetGroup = typeof GROUPS[number];
 export type Asset = {
   id: string;
   sourceId: string;
+  aliases?: string[];
   name: string;
   group: AssetGroup;
   category: string;

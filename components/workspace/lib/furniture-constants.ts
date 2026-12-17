@@ -1,3 +1,4 @@
+import compact from './compact.json'
 import studio from './studio.json'
 import sofas from './sofas.json'
 import type { FurnitureVariantId } from './furniture-variants'
@@ -12,6 +13,7 @@ import type { CurtainAsset } from './curtain-placement';
 import type { IndoorAnchor } from './indoor-anchors';
 
 export type FurnitureType =
+  | keyof typeof compact
   | keyof typeof studio
   | keyof typeof sofas
   | FurnitureVariantId
@@ -155,6 +157,9 @@ export const FURNITURE_COLORS: Record<FurnitureType, string> = {
   cafe_banquette: '#79856B',
   cafe_espresso: '#8E774F',
   cafe_display: '#6E8589',
+  ...Object.fromEntries(Object.entries(compact).map(([id, item]) =>
+    [id, item.category === 'kitchen' ? '#687361' : item.category === 'bathroom' ? '#667F88' : '#866F57']
+  )) as Record<keyof typeof compact, string>,
   ...Object.fromEntries(Object.entries(studio).map(([id, item]) => [id, item.planColor])) as Record<keyof typeof studio, string>,
   ...Object.fromEntries(Object.keys(sofas).map(id => [id, '#786758'])) as Record<keyof typeof sofas, string>,
   sofa: '#8A806F',

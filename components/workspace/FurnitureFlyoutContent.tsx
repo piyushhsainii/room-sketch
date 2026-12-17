@@ -6,6 +6,7 @@ import { getPreviewUrl, FURNITURE_CATALOG } from './mesh/furniture-model-registr
 import { FURNITURE_CATALOG as completeCatalog } from './lib/constants'
 import { CATEGORY_LABELS } from './lib/furniture-constants'
 import { isCurtain } from './lib/curtain-placement'
+import { furnitureAliases } from './lib/compact-homes'
 import studio from './lib/studio.json'
 import sofas from './lib/sofas.json'
 import library from '../assets/AssetLibrary.module.css'
@@ -44,7 +45,7 @@ export function FurnitureFlyoutContent({ selected, onPick, anchor }: {
     const visible = groups.flatMap(([name, items]) => {
         if (filter && name !== filter) return []
         const matches = items.filter(item => [
-            name, item.label, CATEGORY_LABELS[item.category], item.type,
+            name, item.label, CATEGORY_LABELS[item.category], item.type, ...furnitureAliases(item.type),
             isCurtain(item.type) ? 'drapes window treatment' : '',
         ].join(' ').toLowerCase().includes(term))
         return matches.length ? [{ name, matches }] : []

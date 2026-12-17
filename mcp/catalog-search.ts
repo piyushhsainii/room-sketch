@@ -1,3 +1,4 @@
+import { compactHome, furnitureAliases } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
 import sofas from '@/components/workspace/lib/sofas.json';
@@ -49,7 +50,7 @@ const aliases: Record<string, string[]> = {
   sofa: ['settee', 'couch', 'divan', 'lounge sofa'], sofa_l: ['sectional', 'corner sofa', 'corner couch'],
   lounge_recliner: ['recliner', 'lounge armchair'], desk: ['work desk', 'writing desk', 'computer desk'],
   desk_chair: ['office chair', 'task chair', 'swivel chair'], bookcase: ['bookshelf', 'book shelf'],
-  kitchen_island: ['breakfast island', 'island counter', 'kitchen island'], commode: ['bathroom vanity', 'vessel sink vanity'],
+  kitchen_island: ['breakfast island', 'island counter', 'kitchen island'], commode: furnitureAliases('commode'),
   bathtub: ['oval bathtub', 'freestanding tub'], dining_table: ['oval dining table', 'pedestal dining table'],
   bed_double: ['double mattress', 'full bed'], kitchen_stove: ['cooktop', 'range'], stool_bar: ['counter stool', 'bar seat'],
   cafe_counter: ['coffee counter', 'service counter', 'point of sale counter'], cafe_espresso: ['espresso machine', 'coffee machine'],
@@ -109,6 +110,12 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
     if (isCurtain(item.id)) return { ...base, dimensions: { w: item.width, d: item.depth, h: item.height },
       room_types: ['bedroom', 'living room', 'dining room'], anchor_points: ['window'],
       placement_rules: ['against_wall'], tintable_parts: ['upholstery'] };
+    const home = compactHome(item.id);
+    if (home) return { ...base, aliases: [...home.aliases, 'Blender', home.finish],
+      dimensions: { w: home.width, d: home.depth, h: home.height },
+      room_types: home.rooms, styles: ['contemporary', 'compact'],
+      placement_rules: [home.lift ? 'against_wall' : 'floor'],
+      anchor_points: home.lift ? ['room_edge'] : undefined };
     const design = studio[item.id as keyof typeof studio] ?? sofas[item.id as keyof typeof sofas];
     if (design) {
       const group = 'group' in design ? design.group : 'seating';

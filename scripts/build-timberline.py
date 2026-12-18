@@ -154,6 +154,17 @@ def parasol():
   tube(a,'teak wood',[(0,0,1.85),(x*.58,y*.58,2.37)],.008)
  a.lathe('antique brass',0,0,[(2.54,.035,.035),(2.57,.021,.021),(2.58,.009,.009)],16)
  return a
+def shaded_set():
+ # Model this as one linked assembly, not two colliding boxes or a room-wide collision exemption.
+ a=floorpie('shaded_set','Timberline | Shaded Terrace Two-top','tables','teak, cream canvas and dark steel','covered bistro table|outdoor seating with umbrella|shaded terrace seating|two people under a parasol')
+ for part in (patio(),parasol()):
+  v={p:a.bm.verts.new(p.co) for p in part.bm.verts}
+  for f in part.bm.faces:
+   material=part.slots[f.material_index]
+   if material not in a.slots:a.slots.append(material)
+   face=a.bm.faces.new([v[p] for p in f.verts]);face.material_index=a.slots.index(material);face.smooth=f.smooth
+  part.bm.free()
+ return a
 def deck():
  a=floorpie('deck','Timberline | Slatted Terrace Deck','decor','weathered teak boards','wooden terrace|timber platform|plank deck')
  a.box('smoked oak wood',0,0,.029,6.30,3.5,.058,.003)
@@ -244,7 +255,7 @@ def main():
  for p in [root,modelroot]:p.mkdir(parents=True,exist_ok=True)
  sc=bpy.context.scene;coll=bpy.data.collections.new('Timberline Coffee | Furniture')
  sc.collection.children.link(coll);mats=finisher(coll);manifest={}
- pieces=[booth(),bar('bar',3.5,.82,1.06),bar('pickup_bar',2.7,.82,1.06),bar('prep',3.85,.66,.94),pastry(),espresso(),patio(),parasol(),deck(),pendant(),plaque('ORDER'),plaque('PICKUP'),planter()]
+ pieces=[booth(),bar('bar',3.5,.82,1.06),bar('pickup_bar',2.7,.82,1.06),bar('prep',3.85,.66,.94),pastry(),espresso(),patio(),parasol(),deck(),pendant(),plaque('ORDER'),plaque('PICKUP'),planter(),shaded_set()]
  for a in pieces:
   a.finish(coll,mats,manifest)
   ob=coll.objects[a.id];uv(ob);ob.asset_mark();ob['generator']='RoomSketch authored in Blender';ob['front_axis']='-Z in glTF' if a.id in ('timberline_booth','timberline_bar','timberline_pickup_bar','timberline_prep','timberline_espresso','timberline_order','timberline_pickup') else 'none'

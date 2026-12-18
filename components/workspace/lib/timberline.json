@@ -255,5 +255,26 @@
     "width": 0.462,
     "depth": 0.462,
     "height": 0.6366
+  },
+  "timberline_shaded_set": {
+    "label": "Timberline | Shaded Terrace Two-top",
+    "category": "tables",
+    "icon": "Table",
+    "finish": "teak, cream canvas and dark steel",
+    "aliases": [
+      "covered bistro table",
+      "outdoor seating with umbrella",
+      "shaded terrace seating",
+      "two people under a parasol"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 2.28,
+    "depth": 2.28,
+    "height": 2.5816
   }
 }

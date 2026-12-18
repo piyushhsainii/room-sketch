@@ -9,7 +9,7 @@ export function timberlinePlacement(id: string) {
   if (id === 'timberline_order' || id === 'timberline_pickup') return 'against_wall' as const
   if (id === 'timberline_espresso' || id === 'timberline_pastry') return 'on_surface' as const
   if (id === 'timberline_deck') return 'floor_layer' as const
-  if (id === 'timberline_parasol' || id === 'timberline_terrace_set') return 'outside' as const
+  if (id === 'timberline_parasol' || id === 'timberline_terrace_set' || id === 'timberline_shaded_set') return 'outside' as const
   return 'floor' as const
 }
 export const timberlinePlacementLabels = {

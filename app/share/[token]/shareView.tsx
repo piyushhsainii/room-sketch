@@ -5,7 +5,7 @@ import { DEFAULT_FP, DEFAULT_SCENE_CONFIG } from "@/components/workspace/lib/con
 import type { ShareProject } from "@/components/workspace/lib/getShareProject";
 import SceneErrorBoundary from "@/components/workspace/objects/error-boundary";
 import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
-import { Floor, ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
+import { DEFAULT_ROOF, type Floor, type ProjectFloorPlan, type RoofConfig } from "@/components/workspace/lib/floor-data";
 import { SceneJSON } from "@/types/workspace";
 import dynamic from 'next/dynamic';
 import {WorkspaceLoading} from '@/components/workspace/WorkspaceLoading';
@@ -18,6 +18,7 @@ import * as THREE from "three"
 import type { Scene3DHandle } from '@/components/workspace/3DScene'
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
 import { FloatingMenu } from '@/components/ui/FloatingMenu'
+import { RoofControls } from '@/components/ui/RoofControls'
 import { WeatherControl } from '@/components/ui/WeatherControl'
 import { CompactInspectionModes } from '@/components/workspace/CompactInspectionModes'
 import type { InspectionMode } from '@/components/workspace/mesh/inspection-wall'
@@ -25,6 +26,7 @@ import type { SceneConfig } from '@/components/workspace/lib/scene-config'
 import { hasFloorContent, projectPreviewUrl } from '@/lib/workspace/project-preview'
 import { migrateToMultiFloor } from '@/components/workspace/lib/migrateToMultiFloor'
 import type { FloorPlanState } from '@/components/workspace/lib/constants'
+import { isFloorRoofVisible, setRoofVisibility } from '@/components/workspace/lib/roof-settings'
 
 const EditorPreview=dynamic(()=>import('@/components/workspace/EditorPreview'),{ssr:false,loading:()=> <WorkspaceLoading label="Loading 3D viewer…"/>});
 
@@ -110,6 +112,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
     }, [data.floorplan_editor_state, data.scene_json])
 
     const projectFloorPlan: ProjectFloorPlan | null = converted?.projectFloorPlan ?? null
+    const [roof, setRoof] = useState<RoofConfig>(() => projectFloorPlan?.roof ?? DEFAULT_ROOF)
     const [sceneConfig, setSceneConfig] = useState<SceneConfig>(() => ({ ...DEFAULT_SCENE_CONFIG, ...converted?.sceneConfig }))
     const changeScene = useCallback((patch: Partial<SceneConfig>) => setSceneConfig(current => ({ ...current, ...patch })), [])
     const [showTextures, setShowTextures] = useState(true)
@@ -135,6 +138,20 @@ export default function ShareView({ token, initialData }: { token?: string; init
     const fp = activeFloor?.state ?? null
     const show3D = view !== '2d'
     const show2D = view !== '3d'
+
+    const changeRoof = (next: RoofConfig) => {
+        if (floors.some(floor => isFloorRoofVisible(next, floor.id) && !isFloorRoofVisible(roof, floor.id))) {
+            setInspection('solid')
+        }
+        setRoof(next)
+    }
+
+    const previewRoof = () => {
+        setRoof(current => setRoofVisibility(current, true, floors.map(floor => floor.id)))
+        setInspection('solid')
+        if (floors.filter(floor => floor.visible).length > 1) setViewMode('stacked-full')
+        setWalkMode(false)
+    }
 
     // Fixture power changes are local to this viewer session. No project save
     // or geometry-selection handlers are exposed to the shared scene.
@@ -253,6 +270,9 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         </button>
                     )}
 
+                    {show3D && !walkMode && fp && <RoofControls roof={roof} floors={floors} activeFloorId={activeFloorId}
+                        onChange={changeRoof} inspection={inspection} onPreviewRoof={previewRoof} visibilityOnly />}
+
                     {fp && <div ref={dockRef} className="sm:ml-auto">
                         <FloatingMenu walkMode={walkMode} interactiveMode={false}
                             onToggleWalkMode={() => {
@@ -294,7 +314,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
                                     onExitWalk={exitWalk} interactiveMode={false} cutoutDrawInProgress={false}
                                     prewarmShaders={false}
                                     showTextures={showTextures} inspection={inspection} onChangeFloor={changeFloorLighting}
-                                    roof={projectFloorPlan?.roof} designed={!!projectFloorPlan?.styleProfile}/>
+                                    roof={roof} designed={!!projectFloorPlan?.styleProfile}/>
                             </SceneErrorBoundary>
                             {show3D && !walkMode && <div className="absolute left-3 top-3 z-20"><CompactInspectionModes mode={inspection} onMode={setInspection} shortcutsEnabled={false} /></div>}
                             {show3D && <div className="absolute bottom-3 left-3 z-20"><WeatherControl config={sceneConfig} onChange={changeScene} shortcutsEnabled={!walkMode} /></div>}

@@ -15,7 +15,7 @@ export function NewProjectButton({ onCreate, label = "New project" }: Props) {
     if (loading) {
         return (
             <button
-                disabled
+                disabled aria-busy="true"
                 className="px-5 py-[10px] rounded-[14px] text-[13px]"
                 style={{ background: "#EAEAEA", color: "#999" }}
             >

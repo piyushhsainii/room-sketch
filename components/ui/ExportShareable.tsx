@@ -267,7 +267,7 @@ export function ShareDialog({ projectId, onClose, anchorEl }: { projectId: strin
                         <input readOnly aria-label="Share link"
                             value={shareUrl ?? (loading ? 'Loading share link…' : '')}
                             onFocus={event => event.currentTarget.select()}
-                            className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" />
+                            aria-busy={loading} className={cn("min-w-0 flex-1 bg-transparent py-2 text-sm outline-none", loading && "ra-skeleton")} />
                     </div>
                     <button type="button" onClick={handleCopy} disabled={!shareUrl} title="Copy link"
                         className={cn(menuButton, "bg-neutral-900 text-white hover:bg-neutral-800")}>

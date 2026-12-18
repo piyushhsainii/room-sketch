@@ -1,5 +1,6 @@
 'use client'
 
+import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { WORKSPACE } from '@/constants/content'
@@ -131,9 +132,9 @@ export default function WorkspaceContainer({ projectId, floorplanUrl, onExit }: 
         border: '1px solid rgba(148,163,184,0.16)',
         boxShadow: '0 30px 90px rgba(0,0,0,0.45)',
       }}>
-        {(status === 'extracting' || status === 'building') && (
-          <WorkspaceLoader status={status} currentStep={loadingStep} />
-        )}
+        <AnimatePresence>{(status === 'extracting' || status === 'building') && (
+          <WorkspaceLoader key="generation" status={status} currentStep={loadingStep} />
+        )}</AnimatePresence>
 
         {status === 'error' && (
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24 }}>

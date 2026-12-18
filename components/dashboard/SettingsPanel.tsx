@@ -178,7 +178,7 @@ export default function SettingsPanel({
     if (planLoading || !plan) {
         return (
             <div style={{ padding: "28px 36px 60px", maxWidth: 720, marginInline: "auto", background: CLAY.canvas, fontFamily: CLAY.font }}>
-                <p style={{ fontSize: 13.5, color: CLAY.textMuted }}>Loading account…</p>
+                <div role="status" aria-label="Loading account" className="space-y-4"><div className="ra-skeleton h-7 w-1/3" /><div className="ra-skeleton h-32" /><div className="ra-skeleton h-24" /></div>
             </div>
         );
     }

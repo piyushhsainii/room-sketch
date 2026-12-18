@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import StarButton from "@/components/workspace/dashboard/StarButton";
 import { useEffect, useMemo, useState } from "react";
 import { projectPreviewUrl } from '@/lib/workspace/project-preview';
@@ -107,11 +108,9 @@ export default function StarredPanel({
                 </div>
             </div>
 
-            {loading && (
-                <div style={{ textAlign: "center", padding: "48px 0", color: "rgba(15,23,42,0.45)", fontSize: 13.5 }}>
-                    Loading starred projects…
-                </div>
-            )}
+            <SkeletonHandoff loading={loading} label="Loading starred projects" className="grid gap-3 py-8 sm:grid-cols-2">
+                <div className="ra-skeleton h-36" /><div className="ra-skeleton h-36" />
+            </SkeletonHandoff>
 
             {!loading && error && (
                 <div style={{ textAlign: "center", padding: "48px 0", color: "#dc2626", fontSize: 13.5 }}>

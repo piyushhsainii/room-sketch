@@ -2,6 +2,7 @@
 // Shared design tokens + primitive components for the Property Inspector.
 // Pure presentation layer — no business logic lives here.
 
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import React from 'react'
 import { editorMenuTheme } from '../../ui/editor-menu-theme'
 
@@ -306,7 +307,7 @@ export function RangeRow({
 }: { value: number; onChange: (v: number) => void; format: (v: number) => string; min?: number; max?: number; step?: number }) {
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: SPACE.xs, flex: 1, minWidth: 0 }}>
-            <input
+            <VelocityRange
                 type="range"
                 min={min}
                 max={max}

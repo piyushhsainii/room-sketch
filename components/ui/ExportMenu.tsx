@@ -61,7 +61,7 @@ export function ExportMenu({
         <div style={{ position: "relative", display: "inline-block" }}>
             <button
                 onClick={() => setOpen((v) => !v)}
-                disabled={!!busy}
+                disabled={!!busy} aria-busy={!!busy}
                 style={{
                     padding: "6px 12px",
                     borderRadius: 6,

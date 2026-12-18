@@ -1,3 +1,4 @@
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { menuButton } from '../ui/editor-menu-theme'
 
@@ -105,7 +106,7 @@ export function ProjectReviews({ projectId, token, floors, activeFloorId, anchor
     return <section aria-label={editPanel ? 'Edit requests and comments' : 'Project reviews'} className={`flex flex-col gap-3 text-sm ${editPanel ? reviewStyles.reviews : ''}`}>
         <div className="flex items-center justify-between"><h3 className="font-medium">{editPanel ? 'Project feedback' : 'Client reviews'}</h3>
             <button type="button" disabled={busy} onClick={() => void load()} className={menuButton}>Refresh</button></div>
-        {loading && <p role="status">Loading reviews…</p>}
+        <SkeletonHandoff loading={loading} label="Loading reviews" className="space-y-2"><div className="ra-skeleton h-5 w-1/3" /><div className="ra-skeleton h-16 w-full" /><div className="ra-skeleton h-16 w-full" /></SkeletonHandoff>
         {error && <p role="alert" className="text-red-800">{error}</p>}
         {delivery && <p role="status">{delivery}</p>}
         {!loading && !error && comments.length === 0 && <p className="text-neutral-500">No comments yet.</p>}
@@ -163,7 +164,7 @@ export function ProjectReviews({ projectId, token, floors, activeFloorId, anchor
                         className="mt-2 min-h-24 w-full border border-neutral-200 p-2" />
                 </label>
             </details>}
-            <button type="submit" disabled={busy || !body.trim()} className={menuButton + ' bg-neutral-900 text-white'}>
+            <button type="submit" disabled={busy || !body.trim()} aria-busy={busy} className={menuButton + ' bg-neutral-900 text-white'}>
                 {busy ? 'Saving…' : requestAi ? 'Request AI preview' : 'Post comment'}
             </button>
         </form>}

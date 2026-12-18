@@ -1,5 +1,6 @@
 'use client';
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { useCallback, useEffect, useState } from 'react';
 import { CopyBlock } from './connection-guide';
 import { KeyRound, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -70,8 +71,9 @@ export function TokenManager() {
       <div className="mcp-token-heading"><div><h2 id="tokens-heading">Your connections</h2><p className="mcp-small">{loaded ? `${activeCount} active of 20 allowed` : 'Your assistant connections'}</p></div>
         <a href="#create-token" className="mcp-button mcp-button-dark"><Plus size={16} /> New token</a></div>
       <div className="mcp-token-toolbar"><label>Show<select value={filter} onChange={e => setFilter(e.target.value)}><option value="active">Active tokens</option><option value="all">All tokens</option></select></label>
-        <button className="mcp-button" type="button" disabled={loading || busy} onClick={() => { setError(''); void load(); }}><RefreshCw size={14} /> {loading ? 'Refreshing…' : 'Refresh'}</button></div>
-      {loading && !loaded ? <p role="status">Loading your connections…</p> : loaded && visible.length === 0 ? <div className="mcp-token-empty"><KeyRound size={24} /><h3>{filter === 'active' ? 'No active connections yet' : 'No connections yet'}</h3><p>Complete browser sign-in, then refresh to see your connection.</p></div> : <ul className="mcp-token-list">{visible.map(token => <li key={token.id}>
+        <button className="mcp-button" type="button" disabled={loading || busy} aria-busy={loading} onClick={() => { setError(''); void load(); }}><RefreshCw size={14} /> {loading ? 'Refreshing…' : 'Refresh'}</button></div>
+      <SkeletonHandoff loading={loading && !loaded} label="Loading your connections" className="space-y-3"><div className="ra-skeleton h-20" /><div className="ra-skeleton h-20" /></SkeletonHandoff>
+      {loading && !loaded ? null : loaded && visible.length === 0 ? <div className="mcp-token-empty"><KeyRound size={24} /><h3>{filter === 'active' ? 'No active connections yet' : 'No connections yet'}</h3><p>Complete browser sign-in, then refresh to see your connection.</p></div> : <ul className="mcp-token-list">{visible.map(token => <li key={token.id}>
         <div className="mcp-token-heading"><strong>{token.name}</strong><span className={`mcp-token-status is-${status(token).toLowerCase()}`}>{status(token)}</span></div>
         <dl className="mcp-token-details"><div><dt>Sign-in method</dt><dd>{token.authentication === 'browser' ? 'Browser' : 'Access token'}</dd></div><div><dt>Permission</dt><dd>{token.scopes.includes('projects:write') ? 'Read and edit' : 'Read only'}</dd></div><div><dt>Project access</dt><dd>{token.project_ids ? `${token.project_ids.length} selected projects` : 'All your projects'}</dd></div>
           <div><dt>Created</dt><dd>{date(token.created_at)}</dd></div><div><dt>Expires</dt><dd>{date(token.expires_at)}</dd></div><div><dt>Last used</dt><dd>{date(token.last_used_at)}</dd></div></dl>
@@ -85,7 +87,7 @@ export function TokenManager() {
         <div className="mcp-form-columns"><label>Permission<select value={access} onChange={e => setAccess(e.target.value)}><option value="read">Read projects</option><option value="write">Read and edit projects</option></select><small>Choose read and edit to build rooms or place furniture.</small></label>
         <label>Expires after<select value={days} onChange={e => setDays(Number(e.target.value))}>{[7,30,60,90].map(day => <option key={day} value={day}>{day} days</option>)}</select></label></div>
         <details><summary>Limit access to specific projects (optional)</summary><label>Project IDs<input value={projects} onChange={e => setProjects(e.target.value)} placeholder="Comma-separated project IDs" /></label><small>Leave empty for all your projects. Restricted tokens cannot create new projects.</small></details>
-        <button disabled={busy || loading || (loaded && activeCount >= 20)} className="mcp-button mcp-button-dark">{busy ? 'Working…' : 'Create access token'}</button>
+        <button disabled={busy || loading || (loaded && activeCount >= 20)} aria-busy={busy} className="mcp-button mcp-button-dark">{busy ? 'Working…' : 'Create access token'}</button>
       </form></section>
   </>;
 }

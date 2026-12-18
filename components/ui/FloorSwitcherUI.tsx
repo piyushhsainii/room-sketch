@@ -261,7 +261,7 @@ export default function FloorSwitcher({
             </button>
 
             {open && (
-                <div className={`${menuSurface} absolute top-full left-0 z-20 mt-2 grid w-[320px] max-w-[calc(100vw-32px)] grid-cols-[minmax(0,1fr)] gap-1`}>
+                <div className={`${menuSurface} menu-origin-enter origin-top-left absolute top-full left-0 z-20 mt-2 grid w-[320px] max-w-[calc(100vw-32px)] grid-cols-[minmax(0,1fr)] gap-1`}>
                     {sortedFloors.map(floor => (
                         <FloorRow
                             key={floor.id}

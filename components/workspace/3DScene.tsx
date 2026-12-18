@@ -105,7 +105,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         showUnderlay,
         sceneConfig,
         showTextures = true,
-        showLightControls = true,
+        showLightControls = false,
         walkMode = false,
         walkPoseRef,
         onExitWalk,

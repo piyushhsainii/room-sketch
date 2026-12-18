@@ -1,3 +1,4 @@
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { FurnitureInspector } from './FurnitureFinish'
 import { curtainIsOpen, isCurtain } from './lib/curtain-placement'
 import materialNames from './lib/furniture-authored-materials.json'
@@ -1326,7 +1327,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                         })} />
                                 </PropField>
                                 <PropField label="Open amount">
-                                    <input
+                                    <VelocityRange
                                         type="range"
                                         min={0}
                                         max={1}
@@ -1493,7 +1494,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         <span style={{ fontSize: 12.5, color: COLOR.textFaint, marginLeft: -4 }}>°</span>
                     </div>
 
-                    <input
+                    <VelocityRange
                         type="range"
                         min={0}
                         max={359}

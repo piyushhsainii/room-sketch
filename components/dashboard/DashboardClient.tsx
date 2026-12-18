@@ -195,7 +195,6 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
             loading={projectsLoading}
             error={projectsError}
             onRetry={() => void refreshProjects(undefined, true)}
-            onOpenProject={(id) => router.push(`/projects/${id}`)}
             onRenameProject={handleRenameProject}
             onArchiveProject={handleArchiveProject}
             onDeleteProject={handleDeleteProject}

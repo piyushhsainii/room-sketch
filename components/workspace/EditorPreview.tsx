@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence } from 'motion/react'
 import dynamic from 'next/dynamic'
 import { ACESFilmicToneMapping, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { Html } from '@react-three/drei';
@@ -24,10 +25,11 @@ const PhotorealisticPreview = dynamic(() => import('./PhotorealisticPreview'), {
 type Props = Omit<ComponentProps<typeof Scene3D>, "ref" | "panelPortal" | "showLightControls"> & {
     sceneRef: Ref<Scene3DHandle>;
     previewRevision?: string | number;
+    /** Public viewers stage geometry and assets without waiting on every GPU shader. */
+    prewarmShaders?: boolean;
     suspended?: boolean;
     photorealistic?: boolean;
     onExitPhotorealistic?: () => void;
-    loadingPreview?: { src: string; alt: string };
     reviewPins?: ReviewPin[];
     onReviewPoint?: (point: ReviewPoint) => void;
     onReviewPinClick?: (id: string) => void;
@@ -77,17 +79,17 @@ function FirstSceneFrame({ onReady }: { onReady: () => void }) {
 }
 
 export default function EditorPreview(props: Props) {
-    const [showLightControls, setShowLightControls] = useState(true);
+    const [showLightControls, setShowLightControls] = useState(false);
     // A plan-only session should never initialize WebGL or fetch furniture.
     // After first use, keep the camera mounted while the canvas is suspended.
     const [opened, setOpened] = useState(!props.suspended)
-    useEffect(() => { if (!props.suspended) setOpened(true) }, [props.suspended])
+    if (!props.suspended && !opened) setOpened(true)
     if (props.suspended && !opened) return null
     // Reset readiness and camera together; React discards callbacks from old sessions.
     return <FloorPreview key={JSON.stringify([props.activeFloorId, props.viewMode, props.previewRevision])} {...props} showLightControls={showLightControls} toggleLightControls={() => setShowLightControls(value => !value)} />;
 }
 
-function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, loadingPreview, previewRevision, showLightControls, toggleLightControls, reviewPins, onReviewPoint, onReviewPinClick, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
+function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, previewRevision, prewarmShaders = true, showLightControls, toggleLightControls, reviewPins, onReviewPoint, onReviewPinClick, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
     void previewRevision;
     const panelPortal = useRef<HTMLDivElement>(null);
     const [rendered, setRendered] = useState(false);
@@ -96,8 +98,15 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
     const onError = () => setFailure('Could not prepare this floor.');
     const floorName = sceneProps.floors.find(floor => floor.id === sceneProps.activeFloorId)?.label ?? 'selected floor';
     const [preparation,setPreparation]=useState({busy:true});
+    const previewRoot = useRef<HTMLDivElement>(null);
     // Progress is internal: do not rerender the Canvas for every queued batch.
-    const onPreparation=useCallback((state:SceneWorkProgress)=>setPreparation(current=>current.busy===state.busy?current:{busy:state.busy}),[]);
+    const onPreparation=useCallback((state:SceneWorkProgress)=>{
+        if (previewRoot.current) {
+            previewRoot.current.dataset.scenePending = String(state.pending);
+            previewRoot.current.dataset.sceneCompleted = String(state.completed);
+        }
+        setPreparation(current=>current.busy===state.busy?current:{busy:state.busy});
+    },[]);
     const [requestedQuality] = useSceneQuality();
     const optimize = useContext(SceneRenderOptimizations);
     const [degraded, setDegraded] = useState(false);
@@ -127,7 +136,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
     const canTrace = !suspended && !preparation.busy && rendered && !sceneProps.interactiveMode &&
         !sceneProps.cutoutDrawInProgress && (sceneProps.inspection ?? 'solid') === 'solid'
     return (
-        <div className="relative size-full" aria-busy={!rendered||preparation.busy} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
+        <div ref={previewRoot} className="relative size-full" aria-busy={!rendered||preparation.busy} data-scene-rendered={rendered} data-scene-preparing={preparation.busy} data-scene-lights-enabled={sceneConfig?.lightsEnabled!==false} data-scene-assets={loadingAssets} data-scene-loaded={assetProgress.loaded} data-scene-sun-enabled={sceneConfig?.sunToolEnabled??false} data-scene-weather={sceneConfig?.weather??"fair"} data-scene-time={sceneConfig?.sunTimeOfDay??12} data-scene-heading={sceneConfig?.sunCompassHeading??180} data-scene-temperature={sceneConfig?.sunTemperatureK??"auto"}>
             <ResilientCanvas
                 onContextLoss={onContextLoss}
                 // ANGLE's info-log query can synchronize the GPU for seconds even
@@ -153,7 +162,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
             >
                 {!suspended && !photorealistic && <ReviewPoints3D pins={reviewPins} onPoint={onReviewPoint} onPinClick={onReviewPinClick} />}
                 <Suspense fallback={null}>
-                    <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended}>
+                    <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended} prewarmShaders={prewarmShaders}>
                     <FurnitureSuspended.Provider value={suspended}>
                     <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
                     </FurnitureSuspended.Provider>
@@ -163,13 +172,9 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
             </ResilientCanvas>
             {photorealistic && canTrace && typeof sceneRef === 'object' && sceneRef &&
                 <PhotorealisticPreview sceneRef={sceneRef} revision={traceRevision} loadingAssets={loadingAssets} onExit={onExitPhotorealistic} />}
-            {failure ? <div role="alert" className="absolute inset-0 z-[1001] grid place-content-center gap-3 bg-white/95 p-6 text-center">
+            <AnimatePresence>{failure ? <div key="failure" role="alert" className="absolute inset-0 z-[1001] grid place-content-center gap-3 bg-white/95 p-6 text-center">
                 <p>{failure}</p><button type="button" onClick={() => { setFailure(null); setRendered(false); setAttempt(value => value + 1); }}>Retry floor preview</button>
-            </div> : (!rendered || preparation.busy) && (loadingPreview && !rendered ? <div className="pointer-events-none absolute inset-0 z-30 bg-[#f7f6f2]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={loadingPreview.src} alt={loadingPreview.alt} className="size-full object-contain" />
-                <p role="status" aria-live="polite" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-700 shadow-sm">Preparing interactive 3D view…</p>
-            </div> : <WorkspaceLoading label={`Loading ${floorName}...`} />)}
+            </div> : (!rendered || preparation.busy) && <WorkspaceLoading key="skeleton" label={`Loading 3D preview · ${floorName}…`} />}</AnimatePresence>
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>

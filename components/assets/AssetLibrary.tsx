@@ -11,7 +11,7 @@ import { GROUPS, type Asset, type AssetGroup } from '@/lib/assets/types';
 import { isNewAsset, newestAssets } from '@/lib/assets/recency';
 import styles from './AssetLibrary.module.css';
 
-const SofaViewer = dynamic(() => import('./SofaViewer'), { ssr: false, loading: () => <p role="status">Loading viewer…</p> });
+const SofaViewer = dynamic(() => import('./SofaViewer'), { ssr: false, loading: () => <div role="status" aria-label="Loading viewer" className="ra-skeleton aspect-square w-full rounded-xl" /> });
 
 const GROUP_ICONS = { Materials: Layers, Furniture: Armchair, Lighting: Lightbulb, Architecture: DoorOpen, Outdoor: Trees };
 const DESCRIPTIONS: Record<AssetGroup, string> = { Materials: 'Surfaces, textures & finishes', Furniture: 'Objects for everyday spaces', Lighting: 'Fixtures for every atmosphere', Architecture: 'Openings, levels & circulation', Outdoor: 'Landscape, terraces & streets' };

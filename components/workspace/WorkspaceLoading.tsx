@@ -1,11 +1,14 @@
 'use client'
 
-import { LoaderCircle } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 
 export function WorkspaceLoading({ label = 'Preparing 3D preview…' }: { label?: string }) {
-    return <div role="status" aria-live="polite" className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/85">
-        <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-5 py-4 text-sm font-medium text-neutral-800 shadow-sm">
-            <LoaderCircle size={18} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" /><span>{label}</span>
+    const reduced = useReducedMotion()
+    return <motion.div exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .22 }} role="status" aria-live="polite" className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-neutral-50/90">
+        <div className="w-[min(380px,80%)]">
+            <div aria-hidden="true" className="ra-skeleton aspect-[4/3] rounded-2xl border border-neutral-200" />
+            <div aria-hidden="true" className="mt-3 flex gap-2"><div className="ra-skeleton h-8 flex-1" /><div className="ra-skeleton h-8 w-1/3" /></div>
+            <p className="mt-3 text-center text-sm text-neutral-600">{label}</p>
         </div>
-    </div>
+    </motion.div>
 }

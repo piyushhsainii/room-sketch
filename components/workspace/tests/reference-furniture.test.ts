@@ -35,3 +35,18 @@ test.each(['sofa', 'single_sofa', 'lounge_recliner', 'chair', 'desk_chair'])('%s
     expect(count).toBeGreaterThan(0)
     expect(zSum / count).toBeGreaterThan(0)
 })
+
+// The exposed casing must not share the body’s horizontal planes.
+test.each(['kitchen_fridge', 'kitchen_dishwasher'])('%s casing does not overlap the exposed body top', type => {
+    const model = referenceFurnitureTemplate(type)
+    model.updateMatrixWorld(true)
+    const body = new Box3(), casing = new Box3()
+    model.traverse(node => {
+        if (!(node instanceof Mesh)) return
+        const material = node.material as MeshStandardMaterial
+        if (material.name === 'metal') body.union(new Box3().setFromObject(node))
+        if (material.name === 'steel') casing.union(new Box3().setFromObject(node))
+    })
+    expect(casing.max.y).toBeLessThan(body.max.y - .001)
+    expect(casing.min.y).toBeGreaterThan(body.min.y + .001)
+})

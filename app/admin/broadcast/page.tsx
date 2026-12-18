@@ -1,6 +1,7 @@
 // PATH: app/admin/broadcast/page.tsx
 "use client";
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { useEffect, useState } from "react";
 
 type Person = { id: string; email: string; created_at: string };
@@ -101,11 +102,10 @@ export default function BroadcastPage() {
                     </Card>
                 )}
 
-                {loading ? (
-                    <Card>
-                        <p className="text-[13px]" style={{ color: "#999" }}>Loading recipients…</p>
-                    </Card>
-                ) : (
+                <SkeletonHandoff loading={loading} label="Loading recipients" className="space-y-3">
+                    <Card><div className="space-y-3"><div className="ra-skeleton h-10" /><div className="ra-skeleton h-10" /><div className="ra-skeleton h-10" /></div></Card>
+                </SkeletonHandoff>
+                {!loading && (
                     <>
                         <RecipientList
                             title={`App users (${users.length})`}
@@ -167,7 +167,7 @@ export default function BroadcastPage() {
                 <div className="flex items-center gap-3">
                     <button
                         onClick={handleSend}
-                        disabled={!canSend}
+                        disabled={!canSend} aria-busy={sending}
                         className="px-6 py-[12px] rounded-[16px] text-[13.5px] transition-shadow"
                         style={{
                             fontWeight: 500,

@@ -348,7 +348,7 @@ function PriceCard({
 
             <button
                 onClick={onSelect}
-                disabled={loading || isCurrentPlan}
+                disabled={loading || isCurrentPlan} aria-busy={loading}
                 className="w-full py-[12px] rounded-[16px] text-[13.5px] flex items-center justify-center gap-2 transition-shadow"
                 style={{
                     fontWeight: 500,

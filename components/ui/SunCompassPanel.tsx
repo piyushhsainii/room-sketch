@@ -1,3 +1,4 @@
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import {useState,useRef,useEffect,useLayoutEffect} from 'react'
 import type { THEME } from '../workspace/FloorPlanEditor'
 import type { SceneConfig } from '../workspace/lib/scene-config'
@@ -64,20 +65,30 @@ function CompassDial({
 
     const onPointer = (e: React.PointerEvent<SVGSVGElement>) => {
         const svg = e.currentTarget
+        let previous: { angle: number; time: number } | undefined
         const move = (ev: PointerEvent) => {
             const rect = svg.getBoundingClientRect()
             const px = ev.clientX - rect.left - rect.width / 2
             const py = ev.clientY - rect.top - rect.height / 2
             let deg = (Math.atan2(px, -py) * 180) / Math.PI
             if (deg < 0) deg += 360
+            if (previous) {
+                const delta = ((deg - previous.angle + 540) % 360) - 180
+                const velocity = delta / Math.max(8, ev.timeStamp - previous.time)
+                svg.style.setProperty('--compass-tilt', `${Math.max(-14, Math.min(14, velocity * 10))}deg`)
+            }
+            previous = { angle: deg, time: ev.timeStamp }
             onChange(Math.round(deg))
         }
         const up = () => {
             window.removeEventListener('pointermove', move)
             window.removeEventListener('pointerup', up)
+            window.removeEventListener('pointercancel', up)
+            svg.style.setProperty('--compass-tilt', '0deg')
         }
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
         move(e.nativeEvent)
     }
 
@@ -157,8 +168,8 @@ function CompassDial({
                 )
             })}
             {/* Needle — south tail (faint) + north-pointing head (accent) */}
-            <line x1={cx} y1={cy} x2={needleTailX} y2={needleTailY} stroke={PANEL.textFaint} strokeWidth={2} strokeLinecap="round" />
-            <line x1={cx} y1={cy} x2={needleTipX} y2={needleTipY} stroke={PANEL.accent} strokeWidth={2.5} strokeLinecap="round" />
+            <g className="velocity-compass-needle"><line x1={cx} y1={cy} x2={needleTailX} y2={needleTailY} stroke={PANEL.textFaint} strokeWidth={2} strokeLinecap="round" />
+            <line x1={cx} y1={cy} x2={needleTipX} y2={needleTipY} stroke={PANEL.accent} strokeWidth={2.5} strokeLinecap="round" /></g>
             <circle cx={cx} cy={cy} r={4} fill={PANEL.accent} />
         </svg>
     )
@@ -251,7 +262,7 @@ export function SunScenePanel({
                         <span style={{ flex: 1, fontSize: 13.5, color: PANEL.text }}>Time of day</span>
                         <span style={{ fontSize: 12.5, fontWeight: 600, color: PANEL.accent }}>{formatTime(timeOfDay)}</span>
                     </div>
-                    <input
+                    <VelocityRange
                         type="range" min={0} max={24} step={0.25} value={timeOfDay}
                         onChange={e => onChange({ sunTimeOfDay: parseFloat(e.target.value) })}
                         style={{ width: '100%', accentColor: PANEL.accent }}

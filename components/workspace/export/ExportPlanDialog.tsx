@@ -614,7 +614,7 @@ export function ExportPlanDialog({
 
                                 {error && <ErrorText>{error}</ErrorText>}
 
-                                <CTAButton onClick={handleExport2D} disabled={busy}>
+                                <CTAButton onClick={handleExport2D} disabled={busy} pending={busy && busyKey === "export2d"}>
                                     {busy && busyKey === 'export2d' ? (busyLabel || 'Exporting…') : `Download ${format.toUpperCase()}${selectedFloors.length > 1 ? ` (${selectedFloors.length} floors)` : ''}`}
                                 </CTAButton>
                             </>
@@ -683,12 +683,12 @@ export function ExportPlanDialog({
 
                                 {error && <ErrorText>{error}</ErrorText>}
 
-                                <SecondaryButton onClick={captureAllIncluded} disabled={busy || authorizing3D}>
+                                <SecondaryButton onClick={captureAllIncluded} disabled={busy || authorizing3D} pending={busy && busyKey === "captureAll"}>
                                     {busy && busyKey === 'captureAll'
                                         ? (captureProgress ? `Capturing… (${captureProgress.done}/${captureProgress.total})` : busyLabel)
                                         : 'Capture All Checked Views'}
                                 </SecondaryButton>
-                                <CTAButton onClick={downloadAllAsZip} disabled={busy || authorizing3D}>
+                                <CTAButton onClick={downloadAllAsZip} disabled={busy || authorizing3D} pending={busy && busyKey === "zip"}>
                                     {busy && busyKey === 'zip' ? (busyLabel || 'Packaging…') : 'Download All as ZIP (3D + 2D)'}
                                 </CTAButton>
                             </>
@@ -853,10 +853,10 @@ function ErrorText({ children }: { children: React.ReactNode }) {
     return <div style={{ fontSize: 11.5, color: UI.dangerText, marginBottom: 12, letterSpacing: 'normal' }}>{children}</div>
 }
 
-function CTAButton({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+function CTAButton({ children, onClick, disabled, pending }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; pending?: boolean }) {
     const [hovered, setHovered] = useState(false)
     return (
-        <button onClick={onClick} disabled={disabled}
+        <button onClick={onClick} disabled={disabled} aria-busy={pending}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
@@ -874,10 +874,10 @@ function CTAButton({ children, onClick, disabled }: { children: React.ReactNode;
     )
 }
 
-function SecondaryButton({ children, onClick, disabled, muted, style }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; muted?: boolean; style?: React.CSSProperties }) {
+function SecondaryButton({ children, onClick, disabled, pending, muted, style }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; pending?: boolean; muted?: boolean; style?: React.CSSProperties }) {
     const [hovered, setHovered] = useState(false)
     return (
-        <button onClick={onClick} disabled={disabled}
+        <button onClick={onClick} disabled={disabled} aria-busy={pending}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{

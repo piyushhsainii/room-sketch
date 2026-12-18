@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { useEffect, useMemo, useState } from "react";
@@ -330,11 +331,9 @@ export default function CollectionsPanel({
             {/* Starred tab */}
             {activeTab === "starred" && (
                 <>
-                    {starredLoading && (
-                        <div style={{ textAlign: "center", padding: "48px 0", color: CLAY.textMuted, fontSize: 13.5 }}>
-                            Loading starred projects…
-                        </div>
-                    )}
+                    <SkeletonHandoff loading={starredLoading} label="Loading starred projects" className="grid gap-3 py-8 sm:grid-cols-2">
+                        <div className="ra-skeleton h-36" /><div className="ra-skeleton h-36" />
+                    </SkeletonHandoff>
 
                     {!starredLoading && starredError && (
                         <div style={{ textAlign: "center", padding: "48px 0", color: "#c2483f", fontSize: 13.5 }}>

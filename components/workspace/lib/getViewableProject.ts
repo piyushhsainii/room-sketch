@@ -22,7 +22,7 @@ export async function getViewableProject(
   const query = supabase
     .from("projects")
     .select(
-      "id, name, scene_json, floorplan_editor_state, thumbnail_url, render_url, updated_at, user:users(full_name, avatar_url)",
+      "id, name, scene_json, floorplan_editor_state, thumbnail_url, render_url, updated_at, user:user_id(full_name, avatar_url)",
     );
 
   // This client bypasses RLS, so each access path must enforce its own visibility.
@@ -31,7 +31,8 @@ export async function getViewableProject(
     : query.eq("id", access.id).eq("published", true)
   ).maybeSingle();
 
-  if (error || !project) return null;
+  if (error) throw new Error('Could not load the shared project.', { cause: error });
+  if (!project) return null;
 
   const builder = Array.isArray(project.user)
     ? (project.user[0] ?? null)

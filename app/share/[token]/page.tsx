@@ -18,5 +18,5 @@ export default async function SharePage({ params }: Props) {
 
   if (!project) notFound();
 
-  return <ShareView token={token} initialData={project} />;
+  return <ShareView key={project.id} token={token} initialData={project} />;
 }

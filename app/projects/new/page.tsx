@@ -10,6 +10,8 @@ import { SavePromptError } from "@/lib/workspace/save-auth-error";
 import { planFor } from "@/lib/plan";
 import { invalidateCache } from "@/lib/projectCache";
 import { invalidatePlan } from '@/lib/plan-resource';
+import ImportProjectDraft from "./ImportProjectDraft";
+import { draftStorageKey, importedDraftId } from "@/lib/workspace/draft-transfer";
 
 const FloorPlanEditor = dynamic(() => import("@/components/workspace/FloorPlanEditor"), { ssr: false });
 
@@ -33,17 +35,20 @@ function readDraft(key: string): Draft | null {
 
 export default function NewProjectPage() {
     const searchParams = useSearchParams();
+    if (searchParams.get("import") === "1") return <ImportProjectDraft source={searchParams.get("source")} />;
+    const importId = importedDraftId(searchParams.get("draft"));
+    const importName = importId ? searchParams.get("name")?.trim().slice(0, 80) : undefined;
     const templateId = searchParams.get("template");
     const template = findWorkspaceTemplate(templateId);
     const query = new URLSearchParams(searchParams.toString());
     query.set("save", "1");
     const returnTo = `/projects/new?${query}`;
-    return <DraftEditor key={template?.id ?? "blank"} template={template} resumeSave={searchParams.get("save") === "1"} loginHref={`/login?${new URLSearchParams({ redirectTo: returnTo })}`} />;
+    return <DraftEditor key={importId ?? template?.id ?? "blank"} template={template} importId={importId} importName={importName} resumeSave={searchParams.get("save") === "1"} loginHref={`/login?${new URLSearchParams({ redirectTo: returnTo })}`} />;
 }
 
-function DraftEditor({ template, loginHref, resumeSave }: { template?: WorkspaceTemplate; loginHref: string; resumeSave: boolean }) {
+function DraftEditor({ template, loginHref, resumeSave, importId, importName }: { template?: WorkspaceTemplate; loginHref: string; resumeSave: boolean; importId: string | null; importName?: string }) {
     const router = useRouter();
-    const key = `roomsketch:new-project:v1:${template?.id ?? "blank"}`;
+    const key = importId ? draftStorageKey(importId) : `roomsketch:new-project:v1:${template?.id ?? "blank"}`;
     const [templateLayout] = useState(() => template?.create());
     const [initialDraft, setInitialDraft] = useState<Draft | null | undefined>();
     const [storageStatus, setStorageStatus] = useState<"saved" | "unavailable" | null>(null);
@@ -80,6 +85,9 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
     function signInToSave() {
         // Persist even an unchanged template before leaving for authentication.
         if (latest.current && writeDraft(latest.current)) {
+            if (importId) {
+                try { sessionStorage.setItem(key + ":save-intent", "1"); } catch { /* Sign-in still works without auto-save. */ }
+            }
             window.location.assign(loginHref);
         } else {
             setStorageStatus("unavailable");
@@ -175,7 +183,7 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: template?.label ?? "New Project", state: snapshot }),
+                body: JSON.stringify({ name: importName || template?.label || "New Project", state: snapshot }),
             });
             if (response.status === 401) {
                 setSaveAccess("guest");
@@ -206,6 +214,12 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
 
     useEffect(() => {
         if (!resumeSave || resumedSave.current || !initialDraft || saveAccess !== "signed-in") return;
+        if (importId) {
+            try {
+                if (sessionStorage.getItem(key + ":save-intent") !== "1") return;
+                sessionStorage.removeItem(key + ":save-intent");
+            } catch { return; }
+        }
         resumedSave.current = true;
         // Consume the save intent before the request so refreshing cannot repeat it.
         const url = new URL(window.location.href);
@@ -221,6 +235,7 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
     }, [resumeSave, initialDraft, saveAccess]);
 
     if (initialDraft === undefined) return null;
+    if (importId && !initialDraft) return <main className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Imported draft not found</h1><p className="my-3">Your draft stays in the browser where you imported it.</p><a className="underline" href="/projects/new?import=1">Open another draft</a></main>;
     const limitPlan = prompt?.kind === "limit" ? planFor(prompt.plan) : null;
 
     return (

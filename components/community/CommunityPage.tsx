@@ -128,7 +128,6 @@ export default function CommunityPageClient() {
                     </div>
                 )}
 
-                {loading && <p role="status" className="py-10 text-sm text-[var(--community-muted)]">Loading community projects…</p>}
 
                 {!loading && !error && projects.length === 0 && (
                     <div className="rounded-2xl border border-[var(--community-border)] bg-[var(--community-surface)] px-6 py-12 text-center">
@@ -138,8 +137,8 @@ export default function CommunityPageClient() {
                     </div>
                 )}
 
-                {projects.length > 0 && (
-                    <ProjectGallery projects={projects.map(project => ({ ...project, published: true }))} cardProps={project => ({ readOnly: true, href: `/community/${project.id}` })} />
+                {(loading || projects.length > 0) && (
+                    <ProjectGallery loading={loading} projects={projects.map(project => ({ ...project, published: true }))} cardProps={project => ({ readOnly: true, href: `/community/${project.id}` })} />
                 )}
 
                 {cursor && (
@@ -147,7 +146,7 @@ export default function CommunityPageClient() {
                         <button
                             type="button"
                             onClick={loadMore}
-                            disabled={loadingMore}
+                            disabled={loadingMore} aria-busy={loadingMore}
                             className={`${secondaryButton} disabled:cursor-wait disabled:opacity-60`}
                         >
                             {loadingMore ? "Loading…" : "Load more"}

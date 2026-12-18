@@ -1,7 +1,7 @@
 'use client'
 import { RoomSketchLogo } from "@/components/ui/RoomSketchLogo";
 import { PublicFloorPlan2D } from "@/components/dashboard/PublicFloorPlan2d";
-import { DEFAULT_SCENE_CONFIG } from "@/components/workspace/lib/constants";
+import { DEFAULT_FP, DEFAULT_SCENE_CONFIG } from "@/components/workspace/lib/constants";
 import type { ShareProject } from "@/components/workspace/lib/getShareProject";
 import SceneErrorBoundary from "@/components/workspace/objects/error-boundary";
 import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
@@ -10,15 +10,19 @@ import { SceneJSON } from "@/types/workspace";
 import dynamic from 'next/dynamic';
 import {WorkspaceLoading} from '@/components/workspace/WorkspaceLoading';
 import Link from "next/link";
-import { ArrowLeft, Footprints, Layers, MessageSquare, Settings2 } from "lucide-react";
+import { ArrowLeft, Layers, MessageSquare } from "lucide-react";
 import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
 import { menuButton } from "@/components/ui/editor-menu-theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three"
 import type { Scene3DHandle } from '@/components/workspace/3DScene'
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
-import { QualityControl } from '@/components/workspace/QualityControl'
-import { projectPreviewUrl } from '@/lib/workspace/project-preview'
+import { FloatingMenu } from '@/components/ui/FloatingMenu'
+import { WeatherControl } from '@/components/ui/WeatherControl'
+import { CompactInspectionModes } from '@/components/workspace/CompactInspectionModes'
+import type { InspectionMode } from '@/components/workspace/mesh/inspection-wall'
+import type { SceneConfig } from '@/components/workspace/lib/scene-config'
+import { hasFloorContent, projectPreviewUrl } from '@/lib/workspace/project-preview'
 import { migrateToMultiFloor } from '@/components/workspace/lib/migrateToMultiFloor'
 import type { FloorPlanState } from '@/components/workspace/lib/constants'
 
@@ -53,6 +57,21 @@ function ViewToggle<T extends string>({
     );
 }
 
+function BuilderBadge({ builder }: { builder: NonNullable<ShareProject['builder']> }) {
+    const [avatarFailed, setAvatarFailed] = useState(false)
+    return <div className="flex min-w-0 items-center gap-2 text-neutral-700">
+        {builder.avatar_url && !avatarFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={builder.avatar_url} alt="" onError={() => setAvatarFailed(true)} className="size-7 shrink-0 rounded-full object-cover" />
+        ) : (
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold">
+                {(builder.full_name ?? '?').charAt(0).toUpperCase()}
+            </span>
+        )}
+        <span className="truncate text-xs"><span className="text-neutral-500">Built by </span>{builder.full_name ?? 'RoomSketch user'}</span>
+    </div>
+}
+
 export default function ShareView({ token, initialData }: { token?: string; initialData: ShareProject }) {
 
     const data = initialData
@@ -67,50 +86,70 @@ export default function ShareView({ token, initialData }: { token?: string; init
     // for old rows saved before floorplan_editor_state existed.
     const converted = useMemo(() => {
         const editorState = data.floorplan_editor_state as
-            | { projectFloorPlan?: ProjectFloorPlan; floorPlanState?: FloorPlanState; sceneConfig?: unknown }
+            | { projectFloorPlan?: ProjectFloorPlan; floorPlanState?: FloorPlanState; sceneConfig?: Partial<SceneConfig> }
             | null
             | undefined
 
-        if (editorState?.projectFloorPlan || editorState?.floorPlanState) {
-            return {
-                projectFloorPlan: editorState.projectFloorPlan ?? migrateToMultiFloor(editorState.floorPlanState!),
-                sceneConfig: editorState.sceneConfig ?? DEFAULT_SCENE_CONFIG,
+        try {
+            if (editorState?.projectFloorPlan || editorState?.floorPlanState) {
+                return {
+                    projectFloorPlan: migrateToMultiFloor(editorState.projectFloorPlan ?? editorState.floorPlanState!),
+                    sceneConfig: editorState.sceneConfig ?? DEFAULT_SCENE_CONFIG,
+                }
             }
+        } catch {
+            // Older or incomplete editor saves can still have a valid derived scene.
         }
 
         // Legacy row — no floorplan_editor_state yet.
-        return data.scene_json ? sceneJSONToFloorPlanState(data.scene_json as SceneJSON) : null
+        try {
+            return data.scene_json ? sceneJSONToFloorPlanState(data.scene_json as SceneJSON) : null
+        } catch {
+            return null
+        }
     }, [data.floorplan_editor_state, data.scene_json])
 
     const projectFloorPlan: ProjectFloorPlan | null = converted?.projectFloorPlan ?? null
-    const sceneConfig = useMemo(()=>({...DEFAULT_SCENE_CONFIG,...converted?.sceneConfig}),[converted])
+    const [sceneConfig, setSceneConfig] = useState<SceneConfig>(() => ({ ...DEFAULT_SCENE_CONFIG, ...converted?.sceneConfig }))
+    const changeScene = useCallback((patch: Partial<SceneConfig>) => setSceneConfig(current => ({ ...current, ...patch })), [])
+    const [showTextures, setShowTextures] = useState(true)
+    const [inspection, setInspection] = useState<InspectionMode>(projectFloorPlan?.roof?.visible ? 'cutaway' : 'solid')
 
-    const [view, setView] = useState<'2d' | '3d'>('3d')
+    const [view, setView] = useState<'2d' | 'split' | '3d'>('split')
     const [walkMode, setWalkMode] = useState(false)
 
-    const [activeFloorId, setActiveFloorId] = useState<string>(
-        projectFloorPlan?.activeFloorId ?? projectFloorPlan?.floors[0]?.id ?? ''
-    )
-    const [viewMode, setViewMode] = useState<ProjectFloorPlan['viewMode']>(
-        projectFloorPlan?.viewMode ?? 'single'
-    )
-    const [showUnderlay, setShowUnderlay] = useState(projectFloorPlan?.showUnderlay ?? false)
+    const [floors, setFloors] = useState<Floor[]>(() => [...(projectFloorPlan?.floors ?? [])]
+        .sort((a, b) => a.order - b.order)
+        .map(floor => ({ ...floor, visible: floor.visible !== false, state: { ...DEFAULT_FP, ...floor.state } })))
+    const [activeFloorId, setActiveFloorId] = useState<string>(() => {
+        const selected = floors.find(floor => floor.id === projectFloorPlan?.activeFloorId && floor.visible && hasFloorContent(floor.state))
+        return (selected ?? floors.find(floor => floor.visible && hasFloorContent(floor.state)) ?? floors.find(floor => floor.visible) ?? floors[0])?.id ?? ''
+    })
+    const [viewMode, setViewMode] = useState<ProjectFloorPlan['viewMode']>('single')
+    const [showUnderlay, setShowUnderlay] = useState(false)
 
     const scene3DRef = useRef<Scene3DHandle>(null)
     const exportRootRef = useRef<THREE.Group>(null)
 
-    const floors: Floor[] = projectFloorPlan?.floors ?? []
     const activeFloor = floors.find(f => f.id === activeFloorId) ?? floors[0] ?? null
     const fp = activeFloor?.state ?? null
+    const show3D = view !== '2d'
+    const show2D = view !== '3d'
+
+    // Fixture power changes are local to this viewer session. No project save
+    // or geometry-selection handlers are exposed to the shared scene.
+    const changeFloorLighting = useCallback((floorId: string, update: (current: FloorPlanState) => FloorPlanState) => {
+        setFloors(current => current.map(floor => floor.id === floorId ? { ...floor, state: update(floor.state) } : floor))
+    }, [])
 
     const [panelOpen, setPanelOpen] = useState(false);
-    const walkButton = useRef<HTMLButtonElement>(null);
+    const dockRef = useRef<HTMLDivElement>(null);
     const panelButton = useRef<HTMLButtonElement>(null);
-    const panelTitle = token ? "Client reviews" : "View settings";
+    const panelTitle = "Client reviews";
 
     const exitWalk = useCallback(() => {
         setWalkMode(false);
-        walkButton.current?.focus({ preventScroll: true });
+        dockRef.current?.querySelector('button')?.focus({ preventScroll: true });
     }, []);
 
     useEffect(() => {
@@ -170,15 +209,16 @@ export default function ShareView({ token, initialData }: { token?: string; init
                             </div>
                         )}
                     </div>
-                    <button type="button" ref={panelButton} onClick={() => setPanelOpen(open => !open)}
+                    {data.builder && (data.builder.full_name || data.builder.avatar_url) && <BuilderBadge builder={data.builder} />}
+                    {token && <button type="button" ref={panelButton} onClick={() => setPanelOpen(open => !open)}
                         aria-expanded={panelOpen} aria-controls="viewer-panel"
                         className={controlButton + " aria-expanded:bg-neutral-100"}>
-                        {token ? <MessageSquare size={16} aria-hidden="true" /> : <Settings2 size={16} aria-hidden="true" />}
+                        <MessageSquare size={16} aria-hidden="true" />
                         {panelTitle}
-                    </button>
+                    </button>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-neutral-100 px-3 py-2 sm:px-5">
-                    <ViewToggle
+                    {fp && <ViewToggle
                         label="Project view"
                         value={view}
                         onChange={next => {
@@ -186,12 +226,13 @@ export default function ShareView({ token, initialData }: { token?: string; init
                             setView(next);
                         }}
                         options={[
-                            { value: "3d", label: "3D View" },
                             { value: "2d", label: "2D Plan" },
+                            { value: "split", label: "Split" },
+                            { value: "3d", label: "3D View" },
                         ]}
-                    />
+                    />}
 
-                    {view === "3d" && floors.length > 1 && (
+                    {show3D && floors.length > 1 && (
                         <ViewToggle
                             label="Floor display"
                             value={viewMode}
@@ -204,7 +245,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         />
                     )}
 
-                    {view === "3d" && viewMode === "single" && (
+                    {show3D && floors.length > 1 && viewMode === "single" && (
                         <button type="button" className={controlButton + " aria-pressed:bg-neutral-100"}
                             aria-pressed={showUnderlay} onClick={() => setShowUnderlay(enabled => !enabled)}
                             title="Show the floor directly below, faded">
@@ -212,66 +253,61 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         </button>
                     )}
 
-                    {view === "3d" && fp && (
-                        <button type="button" ref={walkButton} aria-pressed={walkMode}
-                            onClick={() => walkMode ? exitWalk() : setWalkMode(true)}
-                            className={menuButton + " border border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700 sm:ml-auto"}>
-                            <Footprints size={15} aria-hidden="true" />
-                            {walkMode ? "Exit Walk Mode" : "Walk Mode"}
-                            {walkMode && <kbd aria-hidden="true" className="rounded border border-white/30 px-1 text-[10px] text-neutral-200">Esc</kbd>}
-                        </button>
-                    )}
+                    {fp && <div ref={dockRef} className="sm:ml-auto">
+                        <FloatingMenu walkMode={walkMode} interactiveMode={false}
+                            onToggleWalkMode={() => {
+                                if (walkMode) exitWalk();
+                                else { if (!show3D) setView('3d'); setWalkMode(true); }
+                            }}
+                            showFurniture={sceneConfig.showFurniture} onToggleShowFurniture={() => setSceneConfig(current => ({ ...current, showFurniture: !current.showFurniture }))}
+                            showLabels={sceneConfig.showLabels} onToggleShowLabels={() => setSceneConfig(current => ({ ...current, showLabels: !current.showLabels }))}
+                            showTextures={showTextures} onToggleShowTextures={() => setShowTextures(current => !current)}
+                            lightsEnabled={sceneConfig.lightsEnabled !== false} onToggleLights={() => setSceneConfig(current => ({ ...current, lightsEnabled: current.lightsEnabled === false }))} />
+                    </div>}
                 </div>
             </header>
 
             <main className="relative min-h-0 flex-1">
-                {panelOpen && (
+                {panelOpen && token && (
                     <aside id="viewer-panel" aria-label={panelTitle}
                         className="absolute top-3 right-3 bottom-3 z-20 h-fit max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] space-y-4 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 shadow-lg sm:top-4 sm:right-4">
-                        <QualityControl />
-                        {token && <ProjectReviews token={token} floors={floors} activeFloorId={activeFloorId} />}
+                        <ProjectReviews token={token} floors={floors} activeFloorId={activeFloorId} />
                     </aside>
                 )}
                 {!fp ? (
-                    <div className="absolute inset-0 bg-[#f7f6f2]">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-50 p-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={preview.src} alt={preview.alt} className="size-full object-contain" />
+                        <img src={preview.src} alt={preview.alt} className="min-h-0 max-h-full max-w-full flex-1 object-contain" />
+                        <p className="text-sm text-neutral-600">An interactive 3D model is unavailable for this project.</p>
                     </div>
-                ) : view === "3d" ? (
-                    <SceneErrorBoundary fallback={<p role="status" className="p-6">The 3D view is unavailable. You can still open the 2D floor plan.</p>}>
-                        <EditorPreview sceneRef={scene3DRef} exportRootRef={exportRootRef} activeFp={fp}
-                            loadingPreview={preview}
-                            activeFloorId={activeFloor?.id??''} floors={floors} showUnderlay={showUnderlay}
-                            viewMode={viewMode} selectedId={null} sceneConfig={sceneConfig} walkMode={walkMode}
-                            onExitWalk={exitWalk} interactiveMode={false} cutoutDrawInProgress={false}
-                            roof={projectFloorPlan?.roof} designed={!!projectFloorPlan?.styleProfile}/>
-                    </SceneErrorBoundary>
                 ) : (
-                    <PublicFloorPlan2D fp={fp} />
+                    <div className={`grid size-full min-h-0 min-w-0 gap-px bg-neutral-200 ${view === 'split' ? 'grid-rows-2 md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1 grid-rows-1'}`}>
+                        {show2D && <section aria-label="2D floor plan" className="relative isolate min-h-0 min-w-0 overflow-hidden bg-neutral-50">
+                            <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-600 shadow-sm">2D Plan</span>
+                            <PublicFloorPlan2D key={activeFloorId} fp={fp} showFurniture={sceneConfig.showFurniture} showLabels={sceneConfig.showLabels} />
+                        </section>}
+                        <section aria-label="3D preview" hidden={!show3D} className="relative isolate min-h-0 min-w-0 bg-[#EFEFEC]">
+                            <SceneErrorBoundary fallback={<p role="status" className="p-6 text-sm text-neutral-600">The 3D view is unavailable. You can still open the 2D floor plan.</p>}>
+                                <EditorPreview sceneRef={scene3DRef} exportRootRef={exportRootRef} activeFp={fp}
+                                    suspended={!show3D} activeFloorId={activeFloor?.id??''} floors={floors} showUnderlay={showUnderlay}
+                                    viewMode={viewMode} selectedId={null} sceneConfig={sceneConfig} walkMode={walkMode}
+                                    onExitWalk={exitWalk} interactiveMode={false} cutoutDrawInProgress={false}
+                                    prewarmShaders={false}
+                                    showTextures={showTextures} inspection={inspection} onChangeFloor={changeFloorLighting}
+                                    roof={projectFloorPlan?.roof} designed={!!projectFloorPlan?.styleProfile}/>
+                            </SceneErrorBoundary>
+                            {show3D && !walkMode && <div className="absolute left-3 top-3 z-20"><CompactInspectionModes mode={inspection} onMode={setInspection} shortcutsEnabled={false} /></div>}
+                            {show3D && <div className="absolute bottom-3 left-3 z-20"><WeatherControl config={sceneConfig} onChange={changeScene} shortcutsEnabled={!walkMode} /></div>}
+                        </section>
+                    </div>
                 )}
 
                 {walkMode && (
-                    <p role="status" className="pointer-events-none absolute bottom-4 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center text-xs text-neutral-700 shadow-sm">
+                    <p role="status" className="pointer-events-none absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center text-xs text-neutral-700 shadow-sm">
                         WASD or arrows to move · Click the scene to look around · Scroll to zoom · Esc to exit
                     </p>
                 )}
 
-                {!walkMode && data.builder && (data.builder.full_name || data.builder.avatar_url) && (
-                    <div className="pointer-events-none absolute bottom-4 right-4 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-sm">
-                        {data.builder.avatar_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={data.builder.avatar_url} alt="" className="size-7 shrink-0 rounded-full object-cover" />
-                        ) : (
-                            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold">
-                                {(data.builder.full_name ?? "?").charAt(0).toUpperCase()}
-                            </span>
-                        )}
-                        <div className="min-w-0">
-                            <p className="text-[10px] text-neutral-600">Built by</p>
-                            <p className="truncate text-xs font-semibold">{data.builder.full_name ?? "roomsketch user"}</p>
-                        </div>
-                    </div>
-                )}
             </main>
         </div>
     )

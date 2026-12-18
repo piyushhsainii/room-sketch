@@ -12,7 +12,7 @@ function escape(text: string) { return text.replace(/[&<>"']/g, c => ({ '&': '&a
 const safeColor = (color: unknown, fallback: string) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
 
 /** Portable SVG only: no scripts, external URLs, HTML, or untrusted markup. */
-export function renderPreview(document: DesignDocument, floorId: string, styled = false) {
+export function renderPreview(document: DesignDocument, floorId: string, styled = false, size = { width: 960, height: 720 }) {
   const floor = document.projectFloorPlan.floors.find(floor => floor.id === floorId);
   if (!floor) throw new McpToolError('not_found', 'Floor not found.');
   const fp = floor.state;
@@ -22,7 +22,7 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
   });
   const pieces = styled ? fp.furniture.map(item => positionedFurniture(item, fp)) : fp.furniture;
   const points = [...fp.rooms.flatMap(room => [{ x: room.x, z: room.z }, { x: room.x + room.width, z: room.z + room.depth }]),
-    ...fp.lineNodes, ...pieces.flatMap(item => {
+    ...fp.lineNodes, ...(styled ? fp.stairs.flatMap(stairCutoutFootprint) : []), ...pieces.flatMap(item => {
       if (!styled) return [{ x: item.x, z: item.z }];
       const size = getFurnitureFootprintFor(item);
       const radius = Math.hypot(size.w, size.d) / 2;
@@ -116,5 +116,5 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
         : `M ${cx} ${stair.z + .25} V ${stair.z + stair.depth - .25} m -.12 -.17 l .12 .17 l .12 -.17`;
     return `<polygon points="${footprint.map(p => p.x + ',' + p.z).join(' ')}" fill="#d7d2c7" stroke="#646862" stroke-width=".035"/><g transform="rotate(${-stair.rotation * 180 / Math.PI} ${cx} ${cz})">${treads}<path d="${arrow}" fill="none" stroke="#464d44" stroke-width=".035"/></g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minZ} ${width} ${height}" width="960" height="720" role="img" aria-label="${escape(floor.label)}"><rect x="${minX}" y="${minZ}" width="${width}" height="${height}" fill="white"/>${outdoor}${rooms}${polygons}${walls}${stairs}${furniture}${openings}${segmentOpenings}${signs}${lights}${nameTags.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minZ} ${width} ${height}" width="${size.width}" height="${size.height}" role="img" aria-label="${escape(floor.label)}"><rect x="${minX}" y="${minZ}" width="${width}" height="${height}" fill="white"/>${outdoor}${rooms}${polygons}${walls}${stairs}${furniture}${openings}${segmentOpenings}${signs}${lights}${nameTags.join('')}</svg>`;
 }

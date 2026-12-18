@@ -1,5 +1,6 @@
 'use client'
 
+import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu'
 import { WorkspaceViewTabs, type WorkspaceView } from './WorkspaceViewTabs'
@@ -3734,8 +3735,10 @@ export default function FloorPlanEditor({
 
                     />
                 </div>
-                {floorTransition.loading && <WorkspaceLoading label={floorTransition.label} />}
-                {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
+                <AnimatePresence>
+                    {floorTransition.loading && <WorkspaceLoading key="floor" label={floorTransition.label} />}
+                    {workspaceTransition.loading && <WorkspaceLoading key="workspace" label={workspaceTransition.label} />}
+                </AnimatePresence>
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
                 <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0, position: 'relative' }}>
 
@@ -4019,8 +4022,6 @@ export default function FloorPlanEditor({
                             onToggleShowTextures={() => setShowTextures(value => !value)}
                             lightsEnabled={sceneConfig.lightsEnabled !== false}
                             onToggleLights={() => setSceneConfig(current => ({ ...current, lightsEnabled: current.lightsEnabled === false }))}
-                            previewOpen={previewOpen}
-                            onTogglePreview={() => { if (previewOpen) setPhotorealistic(false); setPreviewOpen(o => !o) }}
                             cameraViewPickerSlot={
                                 scene3DRef && onSave !== undefined ? (
                                     <CameraViewPickerV2

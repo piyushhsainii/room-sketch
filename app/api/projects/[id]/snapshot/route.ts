@@ -4,7 +4,7 @@ import { createServerSupabaseClient, getSupabaseServerClient } from "@/lib/supab
 import { migrateToMultiFloor } from "@/components/workspace/lib/migrateToMultiFloor";
 import { sceneJSONToFloorPlanState } from "@/lib/workspace/floorPlanConvertor";
 import { parseDocument } from "@/mcp/document-schema";
-import { renderSchematic } from "@/mcp/preview-geometry";
+import { renderPreview } from "@/mcp/preview";
 import { hasFloorContent } from "@/lib/workspace/project-preview";
 import { DEFAULT_SCENE_CONFIG } from '@/components/workspace/lib/constants';
 
@@ -59,10 +59,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const floors = [...document.projectFloorPlan.floors].sort((a, b) => a.order - b.order);
     const floor = floors.find(f => hasFloorContent(f.state));
     if (!floor) return originalPreview();
-    const { svg } = renderSchematic(document, floor, "cutaway");
+    const svg = renderPreview(document, floor.id, true, { width: 1200, height: 630 });
     const png = await sharp(Buffer.from(svg), { limitInputPixels: 1024 ** 2 })
-      .flatten({ background: "#f7f6f2" })
-      .resize(1200, 630, { fit: "contain", background: "#f7f6f2" }).png().toBuffer();
+      .flatten({ background: "#ffffff" })
+      .resize(1200, 630, { fit: "contain", background: "#ffffff" }).png().toBuffer();
     return new Response(new Uint8Array(png), {
       headers: { "Content-Type": "image/png", "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" },
     });

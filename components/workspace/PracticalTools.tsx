@@ -1,3 +1,4 @@
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
 import type { FloorPlanState } from './lib/constants'
@@ -193,7 +194,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
                     {(['x', 'z'] as const).map(axis => <label key={axis}>Image {axis.toUpperCase()} (m)<input type="number" step="0.1" value={fp.tracingImage![axis]}
                         onChange={event => { const value = Number(event.target.value); if (Number.isFinite(value)) onChangeFloor({ ...fp, tracingImage: { ...fp.tracingImage!, [axis]: value } }) }}
                         className="mt-1 w-full rounded-lg border border-neutral-200 p-2" /></label>)}
-                    <label className="col-span-2">Opacity<input type="range" min="0.05" max="1" step="0.05" value={fp.tracingImage.opacity}
+                    <label className="col-span-2">Opacity<VelocityRange type="range" min="0.05" max="1" step="0.05" value={fp.tracingImage.opacity}
                         onChange={event => onChangeFloor({ ...fp, tracingImage: { ...fp.tracingImage!, opacity: Number(event.target.value) } })} className="block w-full" /></label>
                     <button type="button" onClick={() => onChangeFloor({ ...fp, tracingImage: undefined })} className={menuButton + ' border border-neutral-200'}>Remove tracing image</button>
                 </div>}

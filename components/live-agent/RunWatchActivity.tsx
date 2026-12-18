@@ -1,4 +1,5 @@
 'use client';
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import Link from 'next/link';
 import {useAgentActivity} from '@/lib/live-agent/client';
 import {useRunFeed} from '@/lib/live-agent/useRunEvents';
@@ -18,7 +19,7 @@ export function RunWatchActivityContent({runId,timeline=false,run,events,loaded,
  return <section className="mx-auto max-w-4xl p-6 text-slate-900" aria-label="Build activity">
   <Link href="/dashboard" className="underline">Back to dashboard</Link>
   <h1 className="mt-4 text-2xl font-semibold">Watch build</h1>
-  {!loaded&&!error&&<p role="status" className="my-4">Loading build activity…</p>}
+  <SkeletonHandoff loading={!loaded && !error} label="Loading build activity" className="my-4 space-y-3"><div className="ra-skeleton h-5 w-1/2" /><div className="ra-skeleton h-14" /><div className="ra-skeleton h-14" /></SkeletonHandoff>
   {error&&<div role="alert" className="my-4"><p>{error}</p>{status===401?<Link href="/login" className="underline">Sign in</Link>:<button type="button" onClick={retry} className="underline">Retry activity</button>}
    {run&&<p>Showing the last confirmed activity.</p>}</div>}
   {run&&<>

@@ -2,12 +2,19 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { FloorPlanState, LineNode } from '../workspace/lib/constants'
 import { draw2D } from '../workspace/2dDraw'
+import { getFurnitureFootprintFor } from '../workspace/lib/furniture-constants'
+import { positionedFurniture } from '../workspace/lib/indoor-anchors'
+import { positionedOutdoorObjects } from '../workspace/lib/outdoor-anchors'
+import { outdoorBounds } from '../workspace/lib/outdoor-constants'
+import { stairCutoutFootprint } from '../workspace/lib/stairs-constants'
 
 // TODO: import the real constant instead of hardcoding — flagged in the
 // original file too. Check lib/constants.ts for PX_PER_M or similar.
 const PX_PER_M = 50
 
-export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
+export function PublicFloorPlan2D({ fp, showFurniture = true, showLabels = true }: {
+    fp: FloorPlanState; showFurniture?: boolean; showLabels?: boolean;
+}) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const containerRef = useRef<HTMLDivElement>(null)
 
@@ -24,6 +31,7 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
     useEffect(() => { userZoomRef.current = userZoom }, [userZoom])
     useEffect(() => { userPanRef.current = userPan }, [userPan])
     const dragRef = useRef<{ sx: number; sy: number; px: number; py: number } | null>(null)
+    const [dragging, setDragging] = useState(false)
 
     // Fit baseline — computed once per fp/resize, NOT per interaction.
     // Stored in a ref (not state) since it's an input to drawing, not
@@ -119,8 +127,10 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
             null,                 // marqueeRect
             nodesById,
             roomsById,
+            showFurniture,
+            showLabels,
         )
-    }, [fp, userZoom, userPan, closedPolygons, openingsByRoom, openingsBySegment, shapesIndex, nodesById, roomsById])
+    }, [fp, userZoom, userPan, closedPolygons, openingsByRoom, openingsBySegment, shapesIndex, nodesById, roomsById, showFurniture, showLabels])
 
     // ── Zoom toward the cursor, native wheel listener ───────────────────────
     // IMPORTANT: this is intentionally a native addEventListener with
@@ -182,13 +192,14 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
     // exists that performs hit-testing against fp's entities.
     const handleMouseDown = (e: React.MouseEvent) => {
         dragRef.current = { sx: e.clientX, sy: e.clientY, px: userPan.x, py: userPan.y }
+        setDragging(true)
     }
     const handleMouseMove = (e: React.MouseEvent) => {
         if (!dragRef.current) return
         const d = dragRef.current
         setUserPan({ x: d.px + e.clientX - d.sx, y: d.py + e.clientY - d.sy })
     }
-    const handleMouseUp = () => { dragRef.current = null }
+    const handleMouseUp = () => { dragRef.current = null; setDragging(false) }
 
     // Recompute fit baseline + resize canvas — on mount, on fp change,
     // and on container resize. Does NOT depend on userZoom/userPan, so
@@ -202,14 +213,23 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
             canvas.width = container.offsetWidth
             canvas.height = container.offsetHeight
 
-            const allX = [
-                ...fp.rooms.flatMap(r => [r.x, r.x + r.width]),
-                ...fp.lineNodes.map(n => n.x),
+            const points = [
+                ...fp.rooms.flatMap(room => [{ x: room.x, z: room.z }, { x: room.x + room.width, z: room.z + room.depth }]),
+                ...fp.lineNodes,
+                ...fp.stairs.flatMap(stairCutoutFootprint),
+                ...fp.furniture.flatMap(item => {
+                    const placed = positionedFurniture(item, fp)
+                    const { w, d } = getFurnitureFootprintFor(placed)
+                    const radius = Math.hypot(w, d) / 2
+                    return [{ x: placed.x - radius, z: placed.z - radius }, { x: placed.x + radius, z: placed.z + radius }]
+                }),
+                ...positionedOutdoorObjects(fp).flatMap(item => {
+                    const { minX, minZ, maxX, maxZ } = outdoorBounds(item)
+                    return [{ x: minX, z: minZ }, { x: maxX, z: maxZ }]
+                }),
             ]
-            const allZ = [
-                ...fp.rooms.flatMap(r => [r.z, r.z + r.depth]),
-                ...fp.lineNodes.map(n => n.z),
-            ]
+            const allX = points.map(point => point.x)
+            const allZ = points.map(point => point.z)
             if (allX.length === 0) {
                 redraw()
                 return
@@ -220,8 +240,8 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
             const spanX = maxX - minX || 1
             const spanZ = maxZ - minZ || 1
             const padding = 40
-            const scaleX = (canvas.width - padding * 2) / spanX
-            const scaleZ = (canvas.height - padding * 2) / spanZ
+            const scaleX = Math.max(1, canvas.width - padding * 2) / spanX
+            const scaleZ = Math.max(1, canvas.height - padding * 2) / spanZ
             const fitZoom = Math.min(scaleX, scaleZ) / PX_PER_M
 
             // Actual rendered size of the content at fitZoom, in px.
@@ -265,7 +285,7 @@ export function PublicFloorPlan2D({ fp }: { fp: FloorPlanState }) {
                 onMouseMove={handleMouseMove}
                 style={{
                     width: '100%', height: '100%', display: 'block',
-                    cursor: dragRef.current ? 'grabbing' : 'grab',
+                    cursor: dragging ? 'grabbing' : 'grab',
                     touchAction: 'none', overscrollBehavior: 'contain',
                 }} />
         </div>

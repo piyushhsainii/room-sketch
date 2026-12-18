@@ -1,4 +1,5 @@
 'use client';
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import Link from 'next/link';
 import {createPortal} from 'react-dom';
 import {useEffect,useId,useRef,useState,type ReactNode,type RefObject} from 'react';
@@ -85,7 +86,8 @@ export function ArchitectSession({run,connected}:{run:AgentRun;connected:boolean
   {error&&<p role="status" className={styles.error}>{error}</p>}
   <div className={styles.scroll} onScroll={event=>{const node=event.currentTarget;following.current=node.scrollHeight-node.scrollTop-node.clientHeight<60;}}>
    {loaded&&events.length>0&&!summary.hasDetails&&<p className={styles.notice}>Only stage updates were recorded for this session. Detailed operation results are unavailable.</p>}
-   {!rows.length&&<div className={styles.empty}><strong>{!loaded?'Loading activity…':tab==='decisions'?'No agent summaries attached':tab==='checks'?'No check results recorded':'Waiting for activity'}</strong>
+   <SkeletonHandoff loading={!rows.length && !loaded} label="Loading activity" className="space-y-2 p-3"><div className="ra-skeleton h-12" /><div className="ra-skeleton h-12" /><div className="ra-skeleton h-12" /></SkeletonHandoff>
+   {!rows.length&&loaded&&<div className={styles.empty}><strong>{tab==='decisions'?'No agent summaries attached':tab==='checks'?'No check results recorded':'Waiting for activity'}</strong>
     {tab==='decisions'?'Public summaries provided by the agent appear here. Operation results are recorded in Activity.':tab==='checks'?'Checks appear after the server completes a review.':`Last confirmed status: ${phaseLabel(run.phase)}.`}</div>}
    <ol className={styles.log} ref={list} aria-label="Confirmed build events">{rows.map((entry,index)=>{
     const current=tab==='activity'&&index===rows.length-1&&pending;

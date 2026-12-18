@@ -19,12 +19,12 @@ export default async function McpPage() {
     <main className="mcp-connect-wrap">
       <section className="mcp-connect-hero">
         <h1>Connect RoomSketch to your assistant</h1>
-        <p className="mcp-lead">Start in Codex or Claude Code. Sign in to RoomSketch in your browser, approve access, and return to your assistant.</p>
+        <p className="mcp-lead">Choose your assistant below, then sign in to RoomSketch and approve access.</p>
       </section>
       {enabled ? <>
         <ConnectionGuide />
         <details className="mcp-connect-card mcp-cli-card">
-          <summary>Connect with a terminal command</summary>
+          <summary>Connect Codex from your terminal</summary>
           <CliConnectionGuide />
         </details>
         <section className="mcp-connect-card" aria-label="Manage connections">

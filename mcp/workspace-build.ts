@@ -1,4 +1,5 @@
 import { designOptions } from './design-options';
+import { catalogSearchEnabled } from './catalog-search';
 import { stylingReview } from './styling-review';
 import { STYLING_DEFAULT } from './design-guidance';
 import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
@@ -10,7 +11,7 @@ import { designBriefSchema, completeBatchDesign } from './design-completion';
 import { requestedRequirementsSchema, inspectRequirements } from './design-requirements';
 import { McpToolError } from './errors';
 import { checkLayout } from './scene-inspection';
-import { describeOperationShape, operationNames, operationsSchema } from './schemas';
+import { describeOperationShape, operationNames, operationSchema, operationsSchema } from './schemas';
 import { reviewWorkspace, autoRepairWorkspace } from './workspace-review';
 import { parseDocument } from './document-schema';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -44,7 +45,7 @@ export const buildSchema = z.object({
   handoff: z.enum(['draft', 'reference_verified']).default('draft'),
 }).strict();
 
-const requiresNativeReview = (build: z.infer<typeof buildSchema>) => build.handoff === 'reference_verified' || !!build.design_plan;
+const requiresNativeReview = (build: z.infer<typeof buildSchema>) => build.handoff === 'reference_verified';
 
 export function parseWorkspaceBuild(json: string) {
   let input: unknown;
@@ -157,8 +158,14 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
   }, async ({ source, decided, style, variation_seed }) => {
     try {
       authorize(principal, 'projects:read');
+      const plan = await service.plan();
       return toolResult({
-        design_options: designOptions(variation_seed ?? randomUUID(), style ?? '', (await service.plan()).features.has('fullMaterials')),
+        design_options: designOptions(variation_seed ?? randomUUID(), style ?? '', plan.features.has('fullMaterials')),
+        access: { plan: plan.id, project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
+          can_write: principal.scopes.includes('projects:write'), scope_allows_create: principal.scopes.includes('projects:write') && !principal.projectIds },
+        discovery: { catalog_tool: catalogSearchEnabled() ? 'search_catalog_batch' : 'search_catalog', schema_tool: 'get_build_schema',
+          guidance_topics: source === 'floor_plan' || source === 'mixed' ? ['workflow', 'furniture_models'] : ['furniture_models'],
+          native_review_available: !!editorReviewConfig() },
         styling_guidance: STYLING_DEFAULT,
         questions: Object.entries(designPreferences).filter(([key]) => !decided.some(value => value === key))
           .map(([key, choices]) => ({ key, choices: [...choices, 'Use your judgment'] })),
@@ -169,7 +176,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           'Ask only consequential unanswered questions in one turn. Proceed if the user already answered or delegated the choice.',
           'Plan distinct room functions and dimensions by floor, entry, direct doorway connections, and stair approach and arrival spaces.',
           'Plan furniture groupings, clearances, material transitions and daylight before generating operations. Use requested_requirements for room-scoped furniture and design_brief for style and lighting.',
-          'Include design_plan in build_json with room and stair refs. Preview every floor and the exterior. Show the result to the user before saving.',
+          'Include design_plan in build_json with room and stair refs. Review each populated floor and the exterior where available. Repair findings and save a ready design automatically when the user requested creation or edits.',
         ],
         design_plan_schema: z.toJSONSchema(designPlanSchema, { io: 'input' }),
       });
@@ -177,19 +184,23 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
   });
 
   server.registerTool('get_build_schema', {
-    description: 'Get the exact required and optional fields for atomic workspace build operations. Call before previewing. Request up to eight comma-separated operation names.',
-    inputSchema: { operations: z.string().trim().min(1).max(320).optional() },
+    description: 'Get build metadata and exact fields for up to eight selected operations. Use full=true only if the complete nested operation schema is needed.',
+    inputSchema: { operations: z.string().trim().min(1).max(320).optional(), full: z.boolean().default(false) },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ operations }) => {
+  }, async ({ operations, full }) => {
     try {
       authorize(principal, 'projects:read');
       const names = [...new Set((operations ?? 'add_room,add_opening,add_floor,add_stair').split(',').map(name => name.trim()).filter(Boolean))];
       if (names.length > 8) throw new McpToolError('invalid_input', 'Request up to eight operation names per call.');
+      const selected = operationSchema.options.filter(option => names.includes(option.shape.op.value) && operationNames.includes(option.shape.op.value));
+      const selectedOperation = selected.length ? z.union(selected) : z.never();
+      const selectedBuild = buildSchema.extend({ batches: z.array(z.array(selectedOperation).min(1).max(100)).min(1).max(5) });
       return toolResult({
         build: { batches: 'Array of 1–5 arrays of 1–100 operations. Each operation has op and the named fields below.',
           ground_floor_ref: 'ground', coordinates: 'Metres on X/Z. Rotation is in degrees.',
           optional_fields: ['design_plan', 'design_brief', 'requested_requirements', 'requested_routes', 'auto_repair', 'reference_plan', 'handoff'],
-          json_schema: z.toJSONSchema(buildSchema, { io: 'input' }),
+          json_schema: z.toJSONSchema(full ? buildSchema : selectedBuild, { io: 'input' }),
+          schema_scope: full ? 'complete' : 'build_metadata_and_selected_operation_fields',
           coordinate_conventions: { add_room: 'northwest corner; metres', roof_sections: 'northwest corner; metres',
             place_furniture: 'footprint centre; metres', place_outdoor: 'footprint centre; metres',
             add_stair: 'unrotated northwest footprint corner; rotates about its centre; uphill heading in degrees' },
@@ -207,10 +218,10 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
   });
 
   server.registerTool('preview_workspace_build', {
-    description: 'Stage a complete private workspace and inspect a native image of the draft before creating a project. Read get_build_schema before writing operations. Pass the same build arguments and the returned preview_token to save_workspace_build, omitting preview_view and preview_floor.',
+    description: 'Stage a complete private workspace and inspect the draft before creating a project. Native images are optional for draft handoffs; reference_verified requires native review. Read get_build_schema before writing operations. Pass the same build arguments and the returned preview_token to save_workspace_build, omitting preview_view and preview_floor.',
     inputSchema: { ...buildFields, decision_summary: z.string().trim().min(1).max(600).optional().describe('Brief public rationale for an important design decision.'), preview_floor: z.string().min(1).max(100).optional().describe('Floor ID or build ref. Defaults to the active floor.'),
       preview_view: z.enum(['none', 'plan_2d', 'cutaway', 'front', 'exterior', 'eye_level', 'review']).optional()
-        .describe('Defaults to a cutaway image. Exterior and eye_level use the editor renderer where available.') },
+        .describe('Defaults to review for planned or reference-verified builds and cutaway otherwise. Exterior and eye_level use the editor renderer where available.') },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ preview_floor, preview_view, decision_summary, ...input }) => {
     let run: BuildRunContext | undefined;
@@ -221,8 +232,9 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       const target = preview_floor ? result.refs[preview_floor] ?? preview_floor : result.document.projectFloorPlan.activeFloorId;
       if (!result.document.projectFloorPlan.floors.some(floor => floor.id === target))
         throw new McpToolError('not_found', 'Preview floor not found. Use a saved floor ID or build ref.');
-      const strict = requiresNativeReview(parseWorkspaceBuild(input.build_json));
-      const view = preview_view ?? (strict ? 'review' : 'cutaway');
+      const build = parseWorkspaceBuild(input.build_json);
+      const strict = requiresNativeReview(build);
+      const view = preview_view ?? (strict || build.design_plan ? 'review' : 'cutaway');
       if (view !== 'none') await run?.emit('validating', { key:'preview:rendering', summary:sanitizeObservedSummary({ effects:[`Preparing the ${view.replaceAll('_',' ')} preview image.`] }) });
       let nativeReviewed = false;
       const render = view === 'none' ? undefined : view === 'review' ? await (async () => {
@@ -246,7 +258,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           }
           nativeReviewed = floors.length > 0 && floors.every(f => f.views.every(v => !v.assets.pending && !v.assets.fallbacks.length));
           return { images, evidence: { kind: 'editor_webgl', floors, assets_complete: nativeReviewed } };
-        } catch { return fallback('Native review did not finish for every floor. Retry review before saving.'); }
+        } catch { return fallback('Native review did not finish for every floor. Retry native review or inspect the schematic layout.'); }
       })() : await renderDraft(result.document, target, view);
       const ready = result.ready && (!strict || nativeReviewed);
       await run?.emit(ready ? 'preview_ready' : 'needs_attention', {
@@ -260,11 +272,11 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         }, { code: 'geometry', status: result.readiness.geometry_valid ? 'passed' : 'failed', summary: result.readiness.geometry_valid ? 'No blocking geometry findings.' : 'Geometry review has blocking or incomplete findings.' },
         ...(result.routes.length ? [{ code: 'requested_routes', status: result.routes.every(route => route.connected) ? 'passed' as const : 'failed' as const,
           summary: `${result.routes.filter(route => route.connected).length} of ${result.routes.length} requested routes verified.` }] : []),
-        ...(strict ? [{ code: 'native_visual_review', status: nativeReviewed ? 'passed' as const : 'warning' as const,
+        ...(view === 'review' || strict ? [{ code: 'native_visual_review', status: nativeReviewed ? 'passed' as const : 'warning' as const,
           summary: nativeReviewed ? 'Native editor views captured for every populated floor.' : 'Native visual review is unavailable or incomplete.' }] : [])] }),
       });
-      const response = toolResult({ ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
-        readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
+      const response = toolResult({ next_action: ready ? { tool: 'save_workspace_build', instruction: 'After inspecting the available preview and findings, save automatically if creation or editing was requested. Reuse the same request_id, build arguments and preview tokens.' } : { instruction: 'Resolve blocking findings or missing required evidence and preview again.' }, ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
+        readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : view === 'review' || render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
         ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview, design_plan_review: result.designPlanReview,
         refs: result.refs, entities: result.entities.slice(0, 100), entities_next_cursor: result.entities.length > 100 ? 100 : null,
         proposal_hash: result.proposal_hash,
@@ -281,7 +293,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
   });
 
   server.registerTool('save_workspace_build', {
-    description: 'Save the entire previewed workspace as one private revision using the same arguments and preview_token. A blocked build leaves the existing project and project list unchanged. The editor URL is returned after the save commits.',
+    description: 'Save a ready preview as one private revision using identical arguments and preview_token. For a requested creation, call automatically after inspecting the preview; no separate chat approval is needed. Reference_verified requires visual_review_token. A blocked build leaves projects unchanged.',
     inputSchema: { ...buildFields, preview_token: z.string().min(1).max(2048), visual_review_token: z.string().min(1).max(2048).optional() }, outputSchema: toolOutputSchema,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async ({ preview_token, visual_review_token, ...input }) => {
@@ -300,10 +312,10 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       const result = await stage(input, run);
       verifyPreview(preview_token, result.binding);
       const strict = requiresNativeReview(parseWorkspaceBuild(input.build_json));
-      if (strict) {
-        if (!visual_review_token) throw new McpToolError('native_review_required', 'This build requires preview_view review and its visual_review_token. Schematic fallback cannot satisfy this check.');
-        verifyPreview(visual_review_token, visualBinding(result));
-      }
+      if (strict && !visual_review_token) throw new McpToolError('native_review_required', 'Reference-verified handoffs require preview_view review and its visual_review_token.', {
+        next_steps: ['Request preview_view review for the same build and inspect all native images. If the native renderer is unavailable, report that reference verification is incomplete.'],
+      });
+      if (visual_review_token) verifyPreview(visual_review_token, visualBinding(result));
       if (!result.ready) throw new McpToolError('workspace_not_ready', 'Resolve blocking findings, unverified routes and explicit requirements before saving.',
         { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected), design_plan_review: result.designPlanReview });
       await run?.emit('saving', { summary: documentActivitySummary(result.document, ['Preview verified. Saving the draft as one private revision.']) });
@@ -311,7 +323,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         name: input.name, create: !input.project_id, baseRevision: input.base_revision ?? null, document: result.document,
         result: { proposal_hash: result.proposal_hash, refs: result.refs, requirements: result.requirements,
           routes: result.routes, workspace_review: result.review, auto_repairs: result.repairs,
-          readiness: { ...result.readiness, native_visual_review: strict ? 'captured' : 'not_reviewed' }, reference_review: result.referenceReview } });
+          readiness: { ...result.readiness, native_visual_review: visual_review_token ? 'captured' : editorReviewConfig() ? 'not_reviewed' : 'unavailable' }, reference_review: result.referenceReview } });
       return toolResult(await done(saved));
     } catch (error) {
       if (error instanceof McpToolError && error.code === 'revision_conflict') {

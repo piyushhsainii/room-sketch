@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { CopyBlock } from '@/app/mcp/connection-guide';
+import { ClaudeCodeSetup, ClaudeConnectorSetup, CopyBlock } from '@/app/mcp/connection-guide';
 import { PUBLIC_MCP_ENDPOINT } from '@/mcp/public-endpoint';
 
 function GuideTabs({ label, tabs }: { label: string; tabs: { id: string; label: string; content: ReactNode }[] }) {
@@ -42,20 +42,13 @@ export function SetupTabs() {
       <CopyBlock label="Server URL" value={PUBLIC_MCP_ENDPOINT} />
       <p className="mcp-small"><a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli" target="_blank" rel="noreferrer">Codex MCP guide ↗</a></p>
     </> },
-    { id: 'claude-code', label: 'Claude Code', content: <>
-      <h3>Connect Claude Code</h3><p>Add RoomSketch from your terminal.</p>
-      <CopyBlock label="Terminal · Add RoomSketch" value={`claude mcp add --transport http --scope user roomsketch ${PUBLIC_MCP_ENDPOINT}`} />
-      <p>Open Claude Code, run <code>/mcp</code>, choose RoomSketch, and select Authenticate. Sign in to RoomSketch and approve access.</p>
-      <CopyBlock label="Open Claude Code" value="claude" /><CopyBlock label="Inside Claude Code" value="/mcp" />
-      <p className="mcp-small"><a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP guide ↗</a></p>
+    { id: 'claude-ai', label: 'Claude Connectors', content: <>
+      <h3>Connect Claude</h3>
+      <ClaudeConnectorSetup />
     </> },
-    { id: 'claude-ai', label: 'Claude.ai', content: <>
-      <h3>Connect Claude.ai</h3>
-      <ol className="mcp-setup-steps"><li>Open Customize → Connectors and choose Add custom connector.</li><li>Name it RoomSketch and paste the server URL below.</li>
-        <li>Connect, sign in to RoomSketch, and review the requested access.</li><li>Enable RoomSketch in a conversation and try the connection check below.</li></ol>
-      <CopyBlock label="Remote MCP server URL" value={PUBLIC_MCP_ENDPOINT} />
-      <p>Use automatic registration or the client’s published identity when offered. Workspace administrators may control connector availability.</p>
-      <p className="mcp-small"><a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude custom connector guide ↗</a></p>
+    { id: 'claude-code', label: 'Claude Code', content: <>
+      <h3>Connect Claude Code</h3>
+      <ClaudeCodeSetup />
     </> },
     { id: 'chatgpt', label: 'ChatGPT', content: <>
       <h3>Connect ChatGPT</h3>
@@ -80,21 +73,20 @@ export function CliUsage() {
     <CopyBlock label="Inside your assistant · Check RoomSketch" value="Use the RoomSketch MCP server. Read its capabilities and list my projects. Report whether you can create and edit projects and whether I have a free project slot. Keep this check read-only." />
     <p>Confirm the returned project list matches your RoomSketch account. If the connection needs sign-in, finish browser approval and repeat the check.</p>
     <h3>3. Describe a design and review the proposal</h3>
-    <CopyBlock label="Inside your assistant · First design" value={'Use the connected RoomSketch MCP server to create a new editable project named Warm Vintage Living Room. Design a 6 by 5 metre living room with antique-style wooden furniture, a sofa, a coffee table, a rug, and warm yellow lighting. Read capabilities and design guidance, search the catalog, and use an archetype if suitable. If my project allowance is full, let me choose an existing project before editing it. Report any unsupported items or approximations. Preview the proposed changes and show available images, layout checks, and a requirement checklist. Ask me to approve the proposal before applying it.'} />
+    <CopyBlock label="Inside your assistant · First design" value={'Use the connected RoomSketch MCP server to create a new editable project named Warm Vintage Living Room. Design a 6 by 5 metre living room with antique-style wooden furniture, a sofa, a coffee table, a rug, and warm yellow lighting. Read capabilities and design guidance, search the catalog, and use an archetype if suitable. If my project allowance is full, let me choose an existing project before editing it. Report any unsupported items or approximations. Preview the proposed changes and show available images, layout checks, and a requirement checklist. Inspect and repair the preview, then automatically save and verify the project when ready.'} />
     <p>Include room dimensions, furniture, materials, lighting, and anything you want to preserve. For an existing design, give the assistant its project link and save any browser edits before asking for changes.</p>
-    <h3>4. Approve, save, and open the project</h3>
-    <p>Once you have reviewed the proposal, send this follow-up in the same conversation.</p>
-    <CopyBlock label="Inside your assistant · Save approved design" value="Apply the RoomSketch proposal I just approved using its preview token and revision. If the saved project has changed, read the latest revision and show an updated preview for approval. Verify the saved result and give me the project name and private RoomSketch editor link." />
+    <h3>4. Open your saved project</h3>
+    <p>RoomSketch saves a validated design automatically when you ask for a project. Wait for the assistant to verify the saved revision and return its private editor link.</p>
     <p>Open the returned editor link or find the project in your RoomSketch dashboard using the same account. After an edit, save any browser draft before loading the latest revision. A preview becomes a saved design when the assistant successfully applies the changes.</p>
     <h3>Continue refining</h3>
-    <CopyBlock label="Inside your assistant · Refine the saved project" value="Read the latest saved revision of the RoomSketch project we just created. Propose a warmer lighting scheme and a wooden sideboard while keeping the room dimensions and entrance clear. Search the catalog, report approximations, and preview the changes. Wait for my approval, then apply and verify the saved result." />
+    <CopyBlock label="Inside your assistant · Refine the saved project" value="Read the latest saved revision of the RoomSketch project we just created. Propose a warmer lighting scheme and a wooden sideboard while keeping the room dimensions and entrance clear. Search the catalog, report approximations, and preview the changes. Apply the requested changes automatically once validated and verify the saved result." />
   </>;
 }
 
 const examples = [
   { id: 'gaming', label: 'Gaming room', title: 'Build a gaming room from a brief',
     description: 'Combine furniture, finishes and lighting in an editable room.',
-    prompt: 'Use RoomSketch to design an 8 × 6 metre gaming room with RGB lighting, a gaming system, a leather rug and white textured tiles. First check my projects and available tools. Search the catalog and use the gaming-room archetype if available. Include desk and lounge zones and clear door access. List every requirement with its status. Show a preview and available render before saving. Wait for my approval to apply.',
+    prompt: 'Use RoomSketch to design an 8 × 6 metre gaming room with RGB lighting, a gaming system, a leather rug and white textured tiles. First check my projects and available tools. Search the catalog and use the gaming-room archetype if available. Include desk and lounge zones and clear door access. List every requirement with its status. Inspect the preview and available render, repair findings, then save and verify automatically.',
     outcome: 'An editable proposal with a requirement checklist and layout checks.' },
   { id: 'office', label: 'Home office', title: 'Furnish a focused workspace',
     description: 'Plan around the room you already have.',
@@ -102,7 +94,7 @@ const examples = [
     outcome: 'A furnished study proposal that accounts for existing openings.' },
   { id: 'cafe', label: 'Café & terrace', title: 'Plan seating indoors and out',
     description: 'Explore service, seating and an outdoor area together.',
-    prompt: 'Help me plan a café with a terrace in RoomSketch. Let me choose a project first. Inspect the saved plan, then propose service and seating zones, warm lighting and a terrace with tables, shade and planters. Check the entrance and outdoor clearance. Show the requirement checklist and preview, and ask before saving.',
+    prompt: 'Help me plan a café with a terrace in RoomSketch. Let me choose a project first. Inspect the saved plan, then propose service and seating zones, warm lighting and a terrace with tables, shade and planters. Check the entrance and outdoor clearance. Inspect the requirement checklist and preview. Save and verify the requested edits when ready.',
     outcome: 'Indoor and outdoor zones with placement constraints called out.' },
   { id: 'review', label: 'Review a layout', title: 'Check your saved design',
     description: 'Find issues and decide which ones to address.',
@@ -110,7 +102,7 @@ const examples = [
     outcome: 'A prioritized review with suggested changes.' },
   { id: 'export', label: 'Refine & export', title: 'Make a targeted change',
     description: 'Review an edit, then download the result.',
-    prompt: 'Read the latest saved revision of my selected RoomSketch project. Help me choose a furniture item and move it 0.3 metres to the right using a relative move and position guard. Preview the change and wait for approval. After saving, verify the result. If export tools are available, ask which format I need, start the export and provide its download link when ready.',
+    prompt: 'Read the latest saved revision of my selected RoomSketch project. Help me choose a furniture item and move it 0.3 metres to the right using a relative move and position guard. Preview and validate the requested change, then save automatically. After saving, verify the result. If export tools are available, ask which format I need, start the export and provide its download link when ready.',
     outcome: 'A checked revision with an optional export download.' },
 ];
 

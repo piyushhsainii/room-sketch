@@ -31,7 +31,7 @@ Credentials belong to the client's saved MCP connection and should be reused acr
 
 ## Claude.ai
 
-1. Open **Customize → Connectors** and choose **Add custom connector**. In a managed organization, use an approved workspace connector or have the owner add it.
+1. Open [Claude Connectors](https://claude.ai/customize/connectors) and choose **Add custom connector** or **Add → Custom → Web**. In a managed organization, use an approved workspace connector or have the owner add it.
 2. Set the name to **RoomSketch** and enter the canonical MCP URL. Choose **Sign in now** and either **Use Claude’s published identity** for CIMD or **Register automatically** for dynamic registration. Leave Client ID and Client Secret empty when using either option.
 3. Select **Connect**, sign in to RoomSketch, and approve the connection. Enable it in a test chat and ask for RoomSketch capabilities. [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
@@ -74,14 +74,10 @@ Use the RoomSketch MCP server. Read its capabilities and list my projects. Repor
 Then describe the project you want to create.
 
 ```text
-Use the connected RoomSketch MCP server to create a new editable project named Warm Vintage Living Room. Design a 6 by 5 metre living room with antique-style wooden furniture, a sofa, a coffee table, a rug, and warm yellow lighting. Read capabilities and design guidance, search the catalog, and use an archetype if suitable. If my project allowance is full, let me choose an existing project before editing it. Report unsupported items or approximations. Show a preview, available images, layout checks, and a requirement checklist. Ask me to approve before applying the proposal.
+Use the connected RoomSketch MCP server to create a new editable project named Warm Vintage Living Room. Design a 6 by 5 metre living room with antique-style wooden furniture, a sofa, a coffee table, a rug, and warm yellow lighting. Read capabilities and design guidance, search the catalog, and use an archetype if suitable. If my project allowance is full, let me choose an existing project before editing it. Report unsupported items or approximations. Show a preview, available images, layout checks, and a requirement checklist. Inspect the preview, repair findings, and automatically save and verify the result.
 ```
 
-Review the proposal, then send this follow-up in the same conversation.
-
-```text
-Apply the RoomSketch proposal I just approved using its preview token and revision. If the saved project has changed, read the latest revision and show an updated preview for approval. Verify the saved result and give me the project name and private RoomSketch editor link.
-```
+The assistant saves a valid requested design automatically and returns the private editor link. To keep a design unsaved, request a preview only.
 
 Open the editor link or find the project in the dashboard with the same account. A preview becomes a saved design after a successful apply. If the project is missing, ask the assistant to confirm its saved revision and that it created the project through RoomSketch tools. For further changes, provide the project link, save browser edits, and ask the assistant to read the latest revision before previewing an edit.
 

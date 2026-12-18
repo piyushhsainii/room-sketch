@@ -59,6 +59,7 @@ test('reconstruction contracts expose nested schemas, stable draft refs and hone
     build_json: JSON.stringify({ handoff: 'reference_verified', batches: [[{ op: 'add_room', floor_id: 'ground', ref: 'room', label: 'Room', x: 0, z: 0, width: 6, depth: 6 }]] }) };
   const preview = await call('preview_workspace_build', { ...input, preview_view: 'review' });
   expect(preview.ready).toBe(false);
+  expect(preview.next_action.tool).toBeUndefined();
   expect(preview.readiness).toMatchObject({ schema_valid: true, reference_verified: false, native_visual_review: 'unavailable' });
   expect(preview.refs.room).toEqual(expect.any(String));
   const page = await call('inspect_workspace_draft', { ...input, limit: 1, proposal_hash: preview.proposal_hash });
@@ -109,6 +110,29 @@ test('HTTP initialization, tool discovery, resources and prompts work through th
   expect(prompt.body.result.messages[0].content.text).toContain('Two bedrooms');
   const workspace = await rpc('prompts/get', { name: 'design_workspace', arguments: { brief: 'Training studio' } });
   expect(workspace.body.result.messages[0].content.text).toContain('get_design_guidance');
+});
+
+test('targeted discovery reduces payloads while retaining exact operation fields and full guidance', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const operations = 'add_room,place_furniture,add_light';
+  const compact = await call('get_build_schema', { operations });
+  const full = await call('get_build_schema', { operations, full: true });
+  expect(compact.schemas).toEqual(full.schemas);
+  expect(compact.build.json_schema.properties.design_plan).toEqual(full.build.json_schema.properties.design_plan);
+  expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length * 0.6);
+  const quick = await call('get_design_guidance', {});
+  const detailed = await call('get_design_guidance', { full: true });
+  const targeted = await call('get_design_guidance', { topics: ['furniture_models', 'lighting'] });
+  expect(targeted).toMatchObject({ furniture_models: detailed.furniture_models, lighting: detailed.lighting });
+  expect(JSON.stringify(quick).length).toBeLessThan(JSON.stringify(detailed).length * 0.4);
+});
+
+test('batched catalog searches match individual searches and preserve result ordering', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const searches = [{ kind: 'furniture', query: 'sofa', limit: 3 }, { kind: 'materials', query: 'wood', domain: 'floor', limit: 3 }];
+  const individual = await Promise.all(searches.map(search => call('search_catalog', search)));
+  const batch = await call('search_catalog_batch', { searches });
+  expect(batch.results).toEqual(individual.map(({ ok, warnings, request_id, data, ...result }) => data ?? result));
 });
 
 test('workspace guidance and suitability search guide fixture and surface selection', async () => {
@@ -325,6 +349,7 @@ test('a connector can preview and save a complete two-floor build in one revisio
     value(await rpc('tools/call', { name, arguments: args }, token));
   const preview = await call('preview_workspace_build', input);
   expect(preview.ready).toBe(true);
+  expect(preview.next_action).toMatchObject({ tool: 'save_workspace_build', instruction: expect.stringContaining('save automatically') });
   expect(preview.floors).toMatchObject([{ rooms: 2, stairs: 1 }, { rooms: 1, stairs: 0 }]);
   expect(await call('get_project', { project_id })).toMatchObject({ revision: before.revision, floors: before.floors });
   const save = { ...input, preview_token: preview.preview_token };
@@ -399,6 +424,7 @@ test('planned exterior builds ask only missing preferences and flag invalid room
   const plan = await call('plan_workspace_design', { source: 'exterior_photo', decided: ['architecture'] });
   expect(plan.questions.map((question: { key: string }) => question.key)).toEqual(['setting', 'detail', 'lighting', 'mood']);
   expect(plan.source_guidance).toContain('assumptions');
+  expect(plan.discovery).toMatchObject({ schema_tool: 'get_build_schema', catalog_tool: 'search_catalog_batch' });
   const input = { name: 'Planned house', request_id: '00000000-0000-4000-8000-000000000803',
     build_json: JSON.stringify({
       design_plan: { source: 'exterior_photo', observations: ['Brick facade'], assumptions: ['Interior layout'],
@@ -411,7 +437,27 @@ test('planned exterior builds ask only missing preferences and flag invalid room
   expect(preview.ready).toBe(false);
   expect(preview.design_plan_review.findings.map((finding: { code: string }) => finding.code))
     .toEqual(['duplicate_planned_room', 'missing_planned_doorway', 'wrong_planned_stair_landings']);
-  expect((await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).error.code).toBe('native_review_required');
+  expect((await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).error.code).toBe('workspace_not_ready');
+});
+
+test('planned homes save the approved draft with honest review status when the native renderer is unavailable', async () => {
+  const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+  const input = { name: 'Planned home', request_id: '00000000-0000-4000-8000-000000000804',
+    build_json: JSON.stringify({
+      design_plan: { source: 'text', observations: [], assumptions: [],
+        rooms: [{ floor_id: 'ground', room_id: 'room', purpose: 'Living room' }], connections: [], stairs: [] },
+      batches: [[{ op: 'add_room', floor_id: 'ground', ref: 'room', label: 'Living room', x: 0, z: 0, width: 6, depth: 6 },
+        { op: 'add_opening', floor_id: 'ground', ref: 'entry', room_id: 'room', type: 'door', wall: 'south', position: 3, width: 1, height: 2.1, variant: 'door-swing-single' }]],
+      requested_routes: [{ label: 'Across room', floor_id: 'ground', from: { x: 1, z: 1 }, to: { x: 5, z: 5 } }],
+    }) };
+  const preview = await call('preview_workspace_build', input);
+  expect(preview.ready).toBe(true);
+  expect(preview.next_action.tool).toBe('save_workspace_build');
+  expect(preview.readiness).toMatchObject({ geometry_valid: true, design_plan_met: true, circulation_verified: true, native_visual_review: 'unavailable' });
+  expect(preview.visual_review_token).toBeUndefined();
+  const saved = await call('save_workspace_build', { ...input, preview_token: preview.preview_token });
+  expect(saved).toMatchObject({ ok: true, project_id: expect.any(String), revision: expect.any(String), readiness: { native_visual_review: 'unavailable' } });
+  expect(await call('save_workspace_build', { ...input, preview_token: preview.preview_token })).toMatchObject({ replayed: true, project_id: saved.project_id, revision: saved.revision });
 });
 
 test('new concepts vary and explicit seeds reproduce furniture and finishes over HTTP', async () => {

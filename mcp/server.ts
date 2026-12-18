@@ -13,7 +13,7 @@ import { catalogKinds, catalogSearchEnabled, cursorSchema, filtersSchema, getCat
 import { buildFurnitureGlb, CUSTOM_ASSETS, MAX_MODEL_PARTS, modelBounds } from '@/components/workspace/lib/custom-furniture';
 import { completeBatchDesign, designBriefSchema, requestTextSchema, validateFinishes } from './design-completion';
 import { applyOperations, summarize, validateDocument } from './document';
-import { DESIGN_GUIDANCE, GUIDANCE_TOPICS, STYLING_DEFAULT, WORKSPACE_BRIEF } from './design-guidance';
+import { DESIGN_GUIDANCE, GUIDANCE_TOPICS, QUICK_GUIDANCE, WORKSPACE_BRIEF } from './design-guidance';
 import { inspectRequirements, requestedRequirementsSchema } from './design-requirements';
 import { McpToolError } from './errors';
 import { toolFailure, toolResult, toolOutputSchema } from './tool-response';
@@ -46,15 +46,14 @@ import { contractVersion } from './contract-version';
 import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
-export const INSTRUCTIONS = `Read get_capabilities and get_project first when editing. For a complete new design from text or imagery, call plan_workspace_design before writing operations. Include design_plan and room-scoped requested_requirements in the build. Show the unsaved preview to the user and wait for approval before saving. Ask the user to save editor edits before large changes. Search the catalog and consult an archetype when available. ${STYLING_DEFAULT} For clickable 3D bulbs and saved power, read topic lighting; use update_light enabled and set_scene_lighting lights_enabled without changing intensity. Use metres, X/Z floor coordinates and degrees for rotations. Preview changes and pass the returned preview_token to apply_changes. Inspect the render when available, fix layout issues, then apply using the exact base_revision from the latest preview. Verify the saved result. Use structured room_id, floor_id, quantity and excluded fields to retain request constraints. Include the design brief and every request requirement, and report unsupported or approximate items. Ask before creating a bespoke object. Use a unique UUID request_id per revision write and reuse it only for an identical retry. On revision_conflict, call get_changes_since when available and rebuild against the latest revision. Re-read an entity before moving it and check for stale state after not_found or geometry errors. Ask the user to load the latest saved revision after applying. Warn before discarding unsaved editor edits. Never publish or share implicitly.`;
+export const INSTRUCTIONS = `For new designs, start with plan_workspace_design; use its seed, design_plan, room-scoped requested_requirements and design_brief. Use get_build_schema for only the operations needed and use search_catalog_batch when available for multiple asset needs. Read relevant guidance topics only. Preserve explicit dimensions, exclusions, quantities and reference details; default homes to fully styled with Blender assets, domain-valid materials and native powered fixtures. Consult archetypes when suitable. Inspect preview_workspace_build findings and images, fix issues, then immediately call save_workspace_build with the identical build and preview_token (plus visual_review_token if returned). A request to create a project authorizes saving it; do not ask again. For requested edits, read the current project, preview and apply with its revision and token; protect unsaved editor edits and verify the saved result. Honor preview-only requests. Ask only for consequential ambiguity, destructive or out-of-scope changes, bespoke-object approval, or feedback received through an edit-request event. Use metres, X/Z, degrees and unique UUID request IDs; reuse an ID only for an identical retry. On revision_conflict, read changes and re-preview against the latest revision. Report unsupported items and never publish implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
 export function createServer(principal: McpPrincipal, origin: string) {
   const server = new McpServer({ name: 'roomsketch', version: '0.3.0' }, {
     ...(eventsEnabled() && { capabilities: { tools: {}, ...{ events: {} } } }),
-    instructions:
-    'For a complete workspace, read get_build_schema, inspect the draft image and findings from preview_workspace_build, then use save_workspace_build and verify the saved revision before sharing an editor link. ' + INSTRUCTIONS });
+    instructions: INSTRUCTIONS });
   const service = new ProjectService(principal);
   registerWorkspaceBuildTools(server, service, principal, origin);
   registerBuildActivityTools(server, principal);
@@ -106,19 +105,19 @@ export function createServer(principal: McpPrincipal, origin: string) {
       rotation: 'degrees; matches editor furniture rotation', plan: plan.id, scopes: principal.scopes,
       access: { payment_gate_enabled: paymentGateEnabled(), project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
         features: Array.from(plan.features) },
-      features: { build_activity: liveAgentEnabled(), revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(),
+      features: { build_activity: liveAgentEnabled(), revision_history: historyEnabled(), auto_rebase: autoRebaseEnabled(), catalog_search: catalogSearchEnabled(), batch_catalog_search: catalogSearchEnabled(),
         scene_inspection: inspectionToolsEnabled(), raster_preview: rasterPreviewEnabled(), archetypes: archetypesEnabled(),
         custom_objects: customObjectsEnabled(), export_jobs: exportJobsEnabled(), project_tools: projectToolsEnabled(),
         polygon_editing: true, shared_wall_editing: true, route_analysis: true, design_comparison: true, roofs: true,
         reference_furniture: true, fixture_power_control: true, clickable_3d_light_controls: true,
         preview_receipts: true, preview_required: process.env.MCP_REQUIRE_PREVIEW !== 'false', workspace_review: true,
-        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true,
+        editor_review_render: !!editorReviewConfig(), atomic_workspace_build: true, build_operation_schema: true, automatic_save_workflow: true, scoped_build_schema: true,
         workspace_build_preview_images: rasterPreviewEnabled() || !!editorReviewConfig(), furniture_material_editing: true, furniture_material_tint: true, stair_finish_editing: true, stair_geometry_editing: true, stair_railing_editing: true },
       project_ids: principal.projectIds, operations: operationNames, max_batch_operations: 100,
       stairs: { types: stairTypes, railing_styles: railingStyles, railing_sides: ['left', 'right', 'both', 'none'], tread_modes: ['closed', 'floating'], per_flight_railing: true, operations: ['add_stair', 'update_stair'], catalog_kinds: ['stairs', 'stair_railings'] },
       roofs: { types: ['none', 'flat', 'gable', 'hip', 'shed'], pitch_unit: 'degrees', ridge_axes: ['x', 'z'], max_sections: 32,
         per_floor_visibility: true, visibility_field: 'floorVisibility', operation: 'set_roof' },
-      guidance: { tool: 'get_design_guidance', resource: 'roomsketch://guide', prompt: 'design_workspace' },
+      guidance: { tool: 'get_design_guidance', topics: GUIDANCE_TOPICS, resource: 'roomsketch://guide', prompt: 'design_workspace' },
       build_activity: { tool:'get_build_activity', run_id_source:'preview/save tool responses', pagination:'after_sequence', summaries_enabled:process.env.LIVE_AGENT_CONTINUITY==='true' },
       furniture_finishes: { operations: ['place_furniture', 'move_furniture'], material_domain: 'furniture',
         fields: ['material_id', 'material_tint', 'finish_palette'], guidance_topic: 'furniture_finishes', prompt: 'restyle_furniture' },
@@ -136,10 +135,12 @@ export function createServer(principal: McpPrincipal, origin: string) {
         'Editor tabs can review remote revisions while preserving local drafts.',
         'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes and publication are outside the MCP API.'] };
   }));
-  server.registerTool('get_design_guidance', { description: 'Get practical guidance on layout and choosing objects, surfaces, textures, and lights for any workspace. Omit topic for the complete guide.',
-    inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic }) => {
+  server.registerTool('get_design_guidance', { description: 'Get compact design guidance or choose relevant topics. Use full=true only for the complete guide.',
+    inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional(), topics: z.array(z.enum(GUIDANCE_TOPICS)).min(1).max(7).optional(), full: z.boolean().default(false) }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic, topics, full }) => {
       authorize(principal, 'projects:read');
-      return topic ? { [topic]: DESIGN_GUIDANCE[topic] } : DESIGN_GUIDANCE;
+      if (full) return DESIGN_GUIDANCE;
+      const requested = [...new Set([...(topic ? [topic] : []), ...(topics ?? [])])];
+      return requested.length ? Object.fromEntries(requested.map(key => [key, DESIGN_GUIDANCE[key]])) : QUICK_GUIDANCE;
     }));
   server.registerTool('list_projects', { description: 'List projects owned by this account and permitted by the current credential.',
     inputSchema: { offset: z.number().int().min(0).max(1_000_000).default(0),
@@ -230,6 +231,17 @@ export function createServer(principal: McpPrincipal, origin: string) {
         : legacyCatalogSearch(kind ?? 'furniture', query, domain, offset, limit, fullMaterials);
     }));
   if (enhancedCatalog) {
+    server.registerTool('search_catalog_batch', {
+      description: 'Search several furnishing, lighting or material needs in one call. Results preserve the order of the searches and use the same catalog and entitlement rules as search_catalog.',
+      inputSchema: { searches: z.array(z.object({ kind: z.enum(catalogKinds).optional(), query: catalogQuery,
+        domain: z.enum(surfaceDomains).optional(), filters: filtersSchema.optional(), cursor: cursorSchema.optional(),
+        offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(20).default(8) })).min(1).max(8) },
+      outputSchema: toolOutputSchema, annotations: read,
+    }, safe(async ({ searches }) => {
+      authorize(principal, 'projects:read');
+      const fullMaterials = (await service.plan()).features.has('fullMaterials');
+      return { results: searches.map(search => searchCatalog(search, fullMaterials)) };
+    }));
     server.registerTool('get_catalog_item', { description: 'Read dimensions, aliases, finishes and placement guidance for a known catalog ID. Use search_catalog when the ID is unknown.',
       inputSchema: { id: z.string().trim().min(1).max(100), kind: z.enum(catalogKinds).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ id, kind }) => {
       authorize(principal, 'projects:read');
@@ -346,7 +358,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
         effects: ['Preview prepared. No saved workspace changes have been made.'], checks: [{ code: 'workspace_review',
           status: result.workspace_review.blocking ? 'failed' : 'passed', summary: result.workspace_review.blocking ? 'Workspace review found blocking issues.' : 'Workspace review found no blocking issues.' }],
       }) });
-      return {...result,...(run && {run_id:run.id,watch_url:origin+'/agent/runs/'+run.id})};
+      const ready = !result.workspace_review.blocking && !result.workspace_review.analysis_truncated;
+      return {...result, next_action: ready ? {
+        tool: 'apply_changes', require_ready: true,
+        instruction: 'Inspect preview and requirement results. For a direct user-requested edit, apply automatically with the same inputs, base_revision and preview_token. Honor preview-only requests and approval rules for event feedback.',
+      } : { instruction: 'Resolve blocking or incomplete findings before applying.' }, ...(run && {run_id:run.id,watch_url:origin+'/agent/runs/'+run.id})};
     } catch(error) {await run?.emit('needs_attention',{summary:failureActivitySummary(error)});throw error;}
   });
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
@@ -559,7 +575,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       const { document } = await service.get(project_id);
       return { revision: document.revision, floor_id, mime_type: 'image/svg+xml', svg: renderPreview(document, floor_id), editor_url: link(project_id) };
     }));
-  server.registerResource('roomsketch-guide', 'roomsketch://guide', { description: 'Design workflow, coordinate conventions, and guidance on objects, surfaces, textures, and lighting.', mimeType: 'text/plain' },
+  server.registerResource('roomsketch-guide', 'roomsketch://guide', { description: 'Complete detailed design guide. For ordinary tasks use get_design_guidance with relevant topics.', mimeType: 'text/plain' },
     async () => ({ contents: [{ uri: 'roomsketch://guide', text: [INSTRUCTIONS, ...GUIDANCE_TOPICS.map(topic =>
       `${topic.toUpperCase()}\n${DESIGN_GUIDANCE[topic].map(item => `- ${item}`).join('\n')}`)].join('\n\n'), mimeType: 'text/plain' }] }));
   if (projectToolsEnabled()) {

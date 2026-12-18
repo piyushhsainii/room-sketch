@@ -1,6 +1,7 @@
 import type { FloorPlanState } from '@/components/workspace/lib/constants';
 import { furniture, pointInPolygon, zones } from './scene-inspection';
 import { solidWallSegments } from '@/components/workspace/lib/physical-walls';
+import { isWalkableTimberlineLayer } from '@/components/workspace/lib/timberline';
 import { isRug } from '@/components/workspace/lib/gaming-catalog';
 import { McpToolError } from './errors';
 
@@ -30,7 +31,8 @@ export function checkRoute(fp: FloorPlanState, from: Point, to: Point, clearance
   const step = Math.min(.2, clearance / 4), radius = clearance / 2;
   const width = Math.ceil((maxX - minX) / step) + 1, depth = Math.ceil((maxZ - minZ) / step) + 1;
   if (width * depth > 100_000) throw new McpToolError('analysis_limit', 'Route grid exceeds 100,000 cells. Analyze a smaller floor.');
-  const obstacles = furniture(fp).filter(item => !isRug(item.type) && item.bottom < 2 && item.top > .05);
+  const obstacles = furniture(fp).filter(item => !isRug(item.type) &&
+    !isWalkableTimberlineLayer(item.type, item.bottom, item.top) && item.bottom < 2 && item.top > .05);
   const stairs = fp.stairs.map(stair => ({ cx: stair.x + stair.width / 2, cz: stair.z + stair.depth / 2,
     hw: stair.width / 2, hd: stair.depth / 2, rotation: -stair.rotation }));
   const boxes = [...obstacles.map(item => item.box), ...stairs];

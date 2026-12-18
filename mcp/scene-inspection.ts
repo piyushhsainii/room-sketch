@@ -1,5 +1,5 @@
 import { seatFront } from '@/components/workspace/lib/furniture-transform';
-import { timberline } from '@/components/workspace/lib/timberline';
+import { isWalkableTimberlineLayer, timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
@@ -298,8 +298,11 @@ function onZoneEdge(frame: ReturnType<typeof openingFrames>[number], zone: Zone)
 }
 
 function estimateFreeArea(zone: Zone, contents: Item[], area: number) {
-  return round(Math.max(0, area - contents.filter(item => item.bottom < EPSILON && !isRug(item.type))
-    .reduce((sum, item) => sum + item.box.hw * item.box.hd * 4, 0)));
+  const layers = contents.filter(item => isWalkableTimberlineLayer(item.type, item.bottom, item.top));
+  const blocked = contents.filter(item => !isRug(item.type) && !layers.includes(item) &&
+    (item.bottom < EPSILON || layers.some(layer => Math.abs(item.bottom - layer.top) < EPSILON &&
+      rotRectsOverlap(item.box, layer.box))));
+  return round(Math.max(0, area - blocked.reduce((sum, item) => sum + item.box.hw * item.box.hd * 4, 0)));
 }
 
 export function getRoomSummary(document: DesignDocument, roomId: string, floorId?: string) {
@@ -409,7 +412,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     const rooms = zones(fp);
     const items = furniture(fp);
     const obstacles = items.filter(item => !isRug(item.type));
-    const ground = obstacles.filter(item => item.bottom < WALKWAY);
+    const ground = obstacles.filter(item => item.bottom < WALKWAY &&
+      !isWalkableTimberlineLayer(item.type, item.bottom, item.top));
     const frames = openingFrames(fp);
     const lineEdges = rules.has('wall_intersection') ? lineWalls(fp).filter(wall => wall.type !== 'open' && wall.type !== 'railing')
       .map(wall => ({ ...wall, inset: 0 })) : [];

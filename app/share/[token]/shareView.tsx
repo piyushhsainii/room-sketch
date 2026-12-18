@@ -13,7 +13,7 @@ import Link from "next/link";
 import { ArrowLeft, Layers, MessageSquare } from "lucide-react";
 import { dashboardTheme } from "@/components/dashboard/dashboard-theme";
 import { menuButton } from "@/components/ui/editor-menu-theme";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import * as THREE from "three"
 import type { Scene3DHandle } from '@/components/workspace/3DScene'
 import { ProjectReviews } from '@/components/workspace/ProjectReviews'
@@ -31,6 +31,68 @@ import { isFloorRoofVisible, setRoofVisibility } from '@/components/workspace/li
 const EditorPreview=dynamic(()=>import('@/components/workspace/EditorPreview'),{ssr:false,loading:()=> <WorkspaceLoading label="Loading 3D viewer…"/>});
 
 const controlButton = menuButton + " border border-neutral-200 bg-white hover:bg-neutral-100";
+
+const SPLIT_BREAKPOINT = '(min-width: 768px)';
+const MIN_SPLIT = 25;
+const MAX_SPLIT = 75;
+
+function subscribeSplitOrientation(onChange: () => void) {
+    const media = window.matchMedia(SPLIT_BREAKPOINT);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+}
+
+function SplitLayout({ split, plan, preview }: { split: boolean; plan: ReactNode; preview: ReactNode }) {
+    const [ratio, setRatio] = useState(50);
+    const container = useRef<HTMLDivElement>(null);
+    const drag = useRef<{ pointerId: number; position: number; ratio: number; available: number } | null>(null);
+    const horizontal = useSyncExternalStore(subscribeSplitOrientation, () => window.matchMedia(SPLIT_BREAKPOINT).matches, () => true);
+    const clamp = (value: number) => Math.min(MAX_SPLIT, Math.max(MIN_SPLIT, value));
+    const layoutStyle = split ? { '--plan-share': `${ratio}fr`, '--preview-share': `${100 - ratio}fr` } as CSSProperties : undefined;
+
+    return <div ref={container} style={layoutStyle} className={`grid size-full min-h-0 min-w-0 bg-neutral-200 ${split
+        ? 'grid-cols-1 grid-rows-[minmax(0,var(--plan-share))_10px_minmax(0,var(--preview-share))] md:grid-cols-[minmax(0,var(--plan-share))_10px_minmax(0,var(--preview-share))] md:grid-rows-1'
+        : 'grid-cols-1 grid-rows-1'}`}>
+        {plan}
+        {split && <div role="separator" aria-label="Resize 2D and 3D panes" aria-controls="shared-floor-plan"
+            aria-orientation={horizontal ? 'vertical' : 'horizontal'} aria-valuemin={MIN_SPLIT} aria-valuemax={MAX_SPLIT}
+            aria-valuenow={Math.round(ratio)} aria-valuetext={`${Math.round(ratio)}% 2D and ${100 - Math.round(ratio)}% 3D`}
+            tabIndex={0} title="Drag to resize · Double-click to reset"
+            className="group relative z-10 flex min-h-0 min-w-0 touch-none select-none items-center justify-center bg-neutral-200 hover:bg-neutral-300 focus-visible:bg-neutral-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-700 cursor-row-resize md:cursor-col-resize"
+            onPointerDown={event => {
+                if (event.button !== 0 || !container.current) return;
+                const bounds = container.current.getBoundingClientRect();
+                const available = horizontal ? bounds.width - event.currentTarget.offsetWidth : bounds.height - event.currentTarget.offsetHeight;
+                if (available <= 0) return;
+                drag.current = { pointerId: event.pointerId, position: horizontal ? event.clientX : event.clientY, ratio, available };
+                event.preventDefault();
+                event.currentTarget.focus({ preventScroll: true });
+                event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={event => {
+                const active = drag.current;
+                if (!active || active.pointerId !== event.pointerId) return;
+                const position = horizontal ? event.clientX : event.clientY;
+                setRatio(clamp(active.ratio + (position - active.position) / active.available * 100));
+            }}
+            onPointerUp={() => { drag.current = null; }}
+            onPointerCancel={() => { drag.current = null; }}
+            onLostPointerCapture={() => { drag.current = null; }}
+            onDoubleClick={() => setRatio(50)}
+            onKeyDown={event => {
+                const decrease = horizontal ? 'ArrowLeft' : 'ArrowUp';
+                const increase = horizontal ? 'ArrowRight' : 'ArrowDown';
+                const next = event.key === decrease ? ratio - 5 : event.key === increase ? ratio + 5
+                    : event.key === 'Home' ? MIN_SPLIT : event.key === 'End' ? MAX_SPLIT : undefined;
+                if (next === undefined) return;
+                event.preventDefault();
+                setRatio(clamp(next));
+            }}>
+            <span aria-hidden="true" className="pointer-events-none h-1 w-10 rounded-full bg-neutral-400 group-hover:bg-neutral-600 md:h-10 md:w-1" />
+        </div>}
+        {preview}
+    </div>;
+}
 
 function ViewToggle<T extends string>({
     label, value, onChange, options,
@@ -301,12 +363,12 @@ export default function ShareView({ token, initialData }: { token?: string; init
                         <p className="text-sm text-neutral-600">An interactive 3D model is unavailable for this project.</p>
                     </div>
                 ) : (
-                    <div className={`grid size-full min-h-0 min-w-0 gap-px bg-neutral-200 ${view === 'split' ? 'grid-rows-2 md:grid-cols-2 md:grid-rows-1' : 'grid-cols-1 grid-rows-1'}`}>
-                        {show2D && <section aria-label="2D floor plan" className="relative isolate min-h-0 min-w-0 overflow-hidden bg-neutral-50">
+                    <SplitLayout split={view === 'split'}
+                        plan={show2D && <section id="shared-floor-plan" aria-label="2D floor plan" className="relative isolate min-h-0 min-w-0 overflow-hidden bg-neutral-50">
                             <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-600 shadow-sm">2D Plan</span>
                             <PublicFloorPlan2D key={activeFloorId} fp={fp} showFurniture={sceneConfig.showFurniture} showLabels={sceneConfig.showLabels} />
                         </section>}
-                        <section aria-label="3D preview" hidden={!show3D} className="relative isolate min-h-0 min-w-0 bg-[#EFEFEC]">
+                        preview={<section aria-label="3D preview" hidden={!show3D} className="relative isolate min-h-0 min-w-0 bg-[#EFEFEC]">
                             <SceneErrorBoundary fallback={<p role="status" className="p-6 text-sm text-neutral-600">The 3D view is unavailable. You can still open the 2D floor plan.</p>}>
                                 <EditorPreview sceneRef={scene3DRef} exportRootRef={exportRootRef} activeFp={fp}
                                     suspended={!show3D} activeFloorId={activeFloor?.id??''} floors={floors} showUnderlay={showUnderlay}
@@ -318,8 +380,7 @@ export default function ShareView({ token, initialData }: { token?: string; init
                             </SceneErrorBoundary>
                             {show3D && !walkMode && <div className="absolute left-3 top-3 z-20"><CompactInspectionModes mode={inspection} onMode={setInspection} shortcutsEnabled={false} /></div>}
                             {show3D && <div className="absolute bottom-3 left-3 z-20"><WeatherControl config={sceneConfig} onChange={changeScene} shortcutsEnabled={!walkMode} /></div>}
-                        </section>
-                    </div>
+                        </section>}/>
                 )}
 
                 {walkMode && (

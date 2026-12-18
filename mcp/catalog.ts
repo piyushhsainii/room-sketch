@@ -2,6 +2,7 @@ import { stairTypes, railingStyles } from './stair-schema';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
 import { seatFrontAtZero } from '@/components/workspace/lib/furniture-transform';
+import { timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { FURNITURE_CATALOG, FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
@@ -72,7 +73,9 @@ export function furnitureCatalog() {
   }).map(entry => {
     const model = FURNITURE_MODELS[entry.type]!;
     const home = compactHome(entry.type);
+    const cafe = timberline(entry.type);
     return { id: entry.type, label: entry.label, category: entry.category,
+      ...(cafe && { resizable: true, default_height_offset: cafe.lift }),
       ...(home && { facing_at_zero: '-Z/north', resizable: true, default_height_offset: home.lift }),
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],

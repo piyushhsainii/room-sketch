@@ -11,7 +11,7 @@ export const SEATING_MODEL_YAW = Math.PI
  * For corner seating, this is the primary seat row (along its width).
  */
 export function seatFrontAtZero(type: string): -1 | 1 | undefined {
-    if (/^(sofa(?:_.*)?|single_sofa|lounge_recliner|chair|desk_chair|armchair_.+|studio_chair_.+|studio_dining_banquette)$/.test(type) &&
+    if (/^(sofa(?:_.*)?|single_sofa|lounge_recliner|chair|desk_chair|armchair_.+|studio_chair_.+|studio_dining_banquette|timberline_booth)$/.test(type) &&
         type !== 'sofa_daybed') return -1
     if (/^(cafe_banquette|gaming_chair|gaming_bean_bag)$/.test(type)) return 1
 }

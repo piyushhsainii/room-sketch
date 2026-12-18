@@ -12,6 +12,7 @@ import { TOOL_CURSORS, Toolbar } from './Tools/ToolBar'
 import { brandFurniturePalette, brandSignColors, DEFAULT_BRAND_THEME } from "./lib/brand-theme"
 import { isCustomAsset } from "./lib/custom-furniture"
 import { Annotation, ClosedShape, DEFAULT_FP, DEFAULT_SCENE_CONFIG, EditorOpening, EditorRoom, EditorTool, FloorPlanState, KEY_TO_DEFAULT_TOOL, LineNode, LineSegment, MIN_ROOM, PlacedWallDecor, PX_PER_M, STAIRS_FOOTPRINTS, WALL_DECOR_DEFAULTS, WallDecorType } from './lib/constants'
+import { timberline } from './lib/timberline';
 import { compactHome } from './lib/compact-homes'
 import { curtainPlacement, isCurtain } from './lib/curtain-placement'
 import { bboxForEntity, bboxFullyInside, deriveClosedPolygons, getFloorContentBounds, getSegmentOpeningWorldPos, getWallHit, labelForHover, roomContainsPoint, snapFurniture, snapM, toCanvas, toWorld, tryConvertClosedLineShape, uid } from '@/lib/helpers'
@@ -2065,7 +2066,7 @@ export default function FloorPlanEditor({
             const newF: PlacedFurniture = {
                 id: uid(),
                 type: selectedFurnitureType as FurnitureType,
-                heightOffset: compactHome(selectedFurnitureType)?.lift,
+                heightOffset: compactHome(selectedFurnitureType)?.lift ?? timberline(selectedFurnitureType)?.lift,
                 finishPalette: theme && selectedFurnitureType && isCustomAsset(selectedFurnitureType) ? brandFurniturePalette(theme) : undefined,
                 x: snapFurniture(wx),
                 z: snapFurniture(wz),

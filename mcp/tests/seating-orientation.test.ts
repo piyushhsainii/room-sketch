@@ -8,7 +8,7 @@ import { renderPreview } from '../preview';
 test.each([
   ['sofa_dune', 90, '-Z/north'], ['sofa', 90, '-Z/north'], ['sofa_l', 90, '-Z/north'],
   ['armchair_cognac', 90, '-Z/north'], ['studio_chair_sling', 90, '-Z/north'],
-  ['studio_dining_banquette', 90, '-Z/north'], ['cafe_banquette', 270, '+Z/south'],
+  ['studio_dining_banquette', 90, '-Z/north'], ['timberline_booth', 90, '-Z/north'], ['cafe_banquette', 270, '+Z/south'],
 ])('the catalog and targeted placement agree for %s', (type, degrees, facingAtZero) => {
   const document = emptyDocument();
   const { id: floor_id } = document.projectFloorPlan.floors[0];

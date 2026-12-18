@@ -1,4 +1,5 @@
 import { CURTAIN_ASSETS } from '../lib/curtain-placement';
+import timberline from '../lib/timberline.json'
 import compact from '../lib/compact.json'
 import studio from '../lib/studio.json'
 import sofas from '../lib/sofas.json'
@@ -362,6 +363,17 @@ const studioGroups: Record<string, Pick<FurnitureCatalogEntry, 'category' | 'ico
   'floor-lamps': { category: 'lighting', icon: 'Lamp' },
 };
 
+// These models are exported by scripts/build-timberline.py with centred floor pivots.
+const timberlineEntries: FurnitureCatalogEntry[] = Object.entries(timberline).map(([type, item]) => {
+  const { width, height, depth, label, icon, category } = item;
+  FURNITURE_MODELS[type] = {
+    url: M('timberline/' + type), trueScale: true, nativeSize: [width, height, depth],
+    defaultTargetWidth: width, defaultTargetHeight: height, defaultTargetDepth: depth,
+    ...(type === 'timberline_booth' && { materialSlots: ['upholstery', 'upholstery welt'] }),
+  };
+  return { type, label, icon, category: category as FurnitureCatalogEntry['category'] };
+});
+
 const compactEntries: FurnitureCatalogEntry[] = Object.entries(compact).map(([type, item]) => {
   const { width, height, depth, label, icon, category } = item;
   FURNITURE_MODELS[type] = {
@@ -402,6 +414,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogEntry[] = [
     ...sofaEntries,
     ...studioEntries,
     ...compactEntries,
+    ...timberlineEntries,
     ...furnitureVariants,
   // Seating
   { type: "sofa", label: "Sofa", icon: "Sofa", category: "seating" },

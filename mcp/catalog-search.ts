@@ -1,3 +1,4 @@
+import { timberline, timberlinePlacement } from '@/components/workspace/lib/timberline';
 import { compactHome, furnitureAliases } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
@@ -110,6 +111,17 @@ function metadata(entry: RawEntry, kind: CatalogKind): CatalogEntry {
     if (isCurtain(item.id)) return { ...base, dimensions: { w: item.width, d: item.depth, h: item.height },
       room_types: ['bedroom', 'living room', 'dining room'], anchor_points: ['window'],
       placement_rules: ['against_wall'], tintable_parts: ['upholstery'] };
+    const cafe = timberline(item.id);
+    if (cafe) {
+      const rule = timberlinePlacement(item.id);
+      return { ...base, aliases: [...cafe.aliases, 'Blender', cafe.finish],
+        dimensions: { w: cafe.width, d: cafe.depth, h: cafe.height }, room_types: cafe.rooms,
+        styles: ['contemporary', 'warm timber'], placement_rules: [rule],
+        ...(rule === 'on_surface' && { anchor_points: ['surface'] }),
+        ...(rule === 'against_wall' && { anchor_points: ['room_edge'] }),
+        ...(item.id === 'timberline_booth' && { tintable_parts: ['upholstery'] }),
+      };
+    }
     const home = compactHome(item.id);
     if (home) return { ...base, aliases: [...home.aliases, 'Blender', home.finish],
       dimensions: { w: home.width, d: home.depth, h: home.height },

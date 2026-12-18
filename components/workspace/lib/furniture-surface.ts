@@ -19,7 +19,7 @@ export function furnitureSurface(name: string): FurnitureSurface | undefined {
 }
 
 export function furnitureBodySurface(type: string): FurnitureSurface {
-    return /sofa|chair|recliner|bench|^bed(?:_|$)|stool/.test(type) ? 'upholstery' : 'wood'
+    return /sofa|chair|recliner|bench|^timberline_booth$|^bed(?:_|$)|stool/.test(type) ? 'upholstery' : 'wood'
 }
 
 export function furnitureOverrideAllowed(name: string, slots?: readonly string[], category?: string) {

@@ -1,3 +1,4 @@
+import { timberline, timberlinePlacement, timberlinePlacementLabels } from '@/components/workspace/lib/timberline';
 import { compactHome, furnitureAliases } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import studio from '@/components/workspace/lib/studio.json';
@@ -54,6 +55,20 @@ export function getAssetCatalog(): Asset[] {
         image: localImage(getPreviewUrl(item.type)),
         description: label + ' in ' + finish + '. Find it under ' + categoryLabels[item.category] + ' in the editor.',
         properties: [['Finish', finish], ['Estimated width × depth × height', [width, depth, height].map(v => Math.round(v * 100)).join(' × ') + ' cm']],
+      });
+      continue;
+    }
+    const cafe = timberline(item.type);
+    if (cafe && model) {
+      const { width, depth, height, finish } = cafe;
+      add('Furniture', item.category, categoryLabels[item.category], {
+        id: 'furniture:' + item.type, sourceId: item.type, name: item.label, modelUrl: model.url,
+        image: getPreviewUrl(item.type), aliases: cafe.aliases,
+        // Set the public release date in ASSET_RELEASE_DATES when actually deployed.
+        addedOn: process.env.VERCEL_ENV === 'production' ? undefined : '2026-12-18',
+        description: item.label + ' in ' + finish + '. Original Blender asset for a working café.',
+        properties: [['Finish', finish], ['Width × depth × height', [width, depth, height].map(v => Number((v*100).toFixed(1))).join(' × ')+' cm'],
+          ['Placement', timberlinePlacementLabels[timberlinePlacement(item.type)]]],
       });
       continue;
     }

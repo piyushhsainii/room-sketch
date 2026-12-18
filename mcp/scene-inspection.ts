@@ -1,4 +1,5 @@
 import { seatFront } from '@/components/workspace/lib/furniture-transform';
+import { timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
@@ -34,8 +35,9 @@ const WALKWAY = .8;
 const SEAT_CLEARANCE = .9;
 const RESPONSE_BYTES = 24000;
 const MAX_ISSUES = 100;
-const seats = /chair|sofa|bench|stool|recliner|bean_bag|banquette/;
-const diningSeats = /^(chair|studio_chair_.+|cafe_banquette|studio_dining_banquette)$/;
+const seats = /chair|sofa|bench|stool|recliner|bean_bag|banquette|timberline_booth/;
+const boothSeats = /^(cafe_banquette|studio_dining_banquette|timberline_booth)$/;
+const diningSeats = /^(chair|studio_chair_.+)$/;
 const diningTables = /^(dining_table|studio_dining_(?!banquette$).+)$/;
 const loungeSeats = /^(sofa(?:_.*)?|single_sofa|lounge_recliner|armchair_.+)$/;
 
@@ -423,7 +425,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       if (rules.has('out_of_bounds') && rooms.length && !boxCorners(item.box).every(corner => rooms.some(zone => pointInPolygon(corner, zone.polygon)))) {
         add('out_of_bounds', 'warning', [item.id], 'Move the entire footprint within the intended room or use an outdoor object.');
       }
-      if (rules.has('floating') && item.bottom > .08 && !item.anchor && !compactHome(item.type)?.lift &&
+      if (rules.has('floating') && item.bottom > .08 && !item.anchor && !compactHome(item.type)?.lift && !timberline(item.type)?.lift &&
         !/wall|ceiling|painting|mirror|chimney|led_strip|blind|poster|neon|ledge|panel/.test(item.type) &&
         !obstacles.some(host => host.id !== item.id && Math.abs(host.top - item.bottom) < .12 && rotRectsOverlap(item.box, host.box))) {
         add('floating', 'warning', [item.id], 'Lower the item or place it on a supported surface with a valid anchor.');
@@ -442,7 +444,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         const tables = ground.filter(other => diningTables.test(other.type) || /^(desk|work_surface|cafe_counter|gaming_desk)$/.test(other.type));
         const movableChair = /^(studio_chair_.+|chair|desk_chair|gaming_chair)$/.test(item.type);
         const pullback = movableChair && tables.some(other => rotRectsOverlap(front, other.box));
-        const isBooth = item.type.endsWith('banquette');
+        const isBooth = boothSeats.test(item.type);
         const lowTable = (other: Item) => (loungeSeats.test(item.type) && other.top - item.bottom <= .55 &&
           other.type === 'coffee_table') || (isBooth && diningTables.test(other.type));
         // A nearby coffee/booth table is intentional. Still require space to
@@ -467,7 +469,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
 
     if (rules.has('dining_seating')) {
       const tables = ground.filter(item => diningTables.test(item.type));
-      const chairs = ground.filter(item => diningSeats.test(item.type) && item.front);
+      const chairs = ground.filter(item => (diningSeats.test(item.type) || boothSeats.test(item.type)) && item.front);
       const groups = new Map<string, { id: string; side: string }[]>();
       for (const chair of chairs) {
         const table = tables.map(item => {
@@ -481,7 +483,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         const dx = table.item.box.cx - chair.box.cx, dz = table.item.box.cz - chair.box.cz;
         const alignment = (chair.front!.x * dx + chair.front!.z * dz) / Math.hypot(dx, dz);
         if (alignment < .55) add('dining_seating', 'warning', [table.item.id, chair.id],
-          chair.type.endsWith('banquette') ? 'Turn the banquette toward its table with the backrest toward the wall.' :
+          boothSeats.test(chair.type) ? 'Turn the banquette toward its table with the backrest toward the wall.' :
             'Turn the chair toward the dining table and leave space to pull it back.');
         const side = Math.abs(table.x / table.item.box.hw) > Math.abs(table.z / table.item.box.hd)
           ? (table.x > 0 ? 'east' : 'west') : (table.z > 0 ? 'south' : 'north');

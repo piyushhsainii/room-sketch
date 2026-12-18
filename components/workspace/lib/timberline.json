@@ -1,0 +1,259 @@
+{
+  "timberline_booth": {
+    "label": "Timberline | Channel-back Banquette",
+    "category": "seating",
+    "icon": "Armchair",
+    "finish": "oxblood leather, smoked oak and antique brass",
+    "aliases": [
+      "red leather booth",
+      "banquette",
+      "restaurant booth",
+      "cafe bench"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 2.3,
+    "depth": 0.7017,
+    "height": 1.0825
+  },
+  "timberline_bar": {
+    "label": "Timberline | Order Counter",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "oiled oak, fluted timber and antique brass",
+    "aliases": [
+      "service counter",
+      "coffee bar",
+      "fluted timber counter"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 3.5,
+    "depth": 0.821,
+    "height": 1.06
+  },
+  "timberline_pickup_bar": {
+    "label": "Timberline | Pickup Counter",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "oiled oak, fluted timber and antique brass",
+    "aliases": [
+      "service counter",
+      "coffee bar",
+      "fluted timber counter"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 2.7,
+    "depth": 0.821,
+    "height": 1.06
+  },
+  "timberline_prep": {
+    "label": "Timberline | Barista Workbench",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "oiled oak, fluted timber and antique brass",
+    "aliases": [
+      "service counter",
+      "coffee bar",
+      "fluted timber counter"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 3.85,
+    "depth": 0.661,
+    "height": 0.94
+  },
+  "timberline_pastry": {
+    "label": "Timberline | Glass Pastry Case",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "clear glass, brass, oak and ceramic",
+    "aliases": [
+      "pastry display",
+      "bakery case",
+      "pastry vitrine"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 1.05,
+    "depth": 0.57,
+    "height": 0.5735
+  },
+  "timberline_espresso": {
+    "label": "Timberline | Two-group Espresso Machine",
+    "category": "kitchen",
+    "icon": "Archive",
+    "finish": "cream enamel, stainless steel and turned walnut",
+    "aliases": [
+      "espresso maker",
+      "barista machine",
+      "coffee machine"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 0.82,
+    "depth": 0.58,
+    "height": 0.508
+  },
+  "timberline_terrace_set": {
+    "label": "Timberline | Terrace Two-top",
+    "category": "tables",
+    "icon": "Table",
+    "finish": "teak and dark powder-coated steel",
+    "aliases": [
+      "outdoor table with chairs",
+      "patio seating",
+      "terrace bistro set"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 1.7957,
+    "depth": 0.716,
+    "height": 0.8537
+  },
+  "timberline_parasol": {
+    "label": "Timberline | Octagonal Canvas Parasol",
+    "category": "decor",
+    "icon": "Flower2",
+    "finish": "oatmeal canvas and teak",
+    "aliases": [
+      "cafe umbrella",
+      "shaded terrace",
+      "garden parasol"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 2.28,
+    "depth": 2.28,
+    "height": 2.58
+  },
+  "timberline_deck": {
+    "label": "Timberline | Slatted Terrace Deck",
+    "category": "decor",
+    "icon": "Flower2",
+    "finish": "weathered teak boards",
+    "aliases": [
+      "wooden terrace",
+      "timber platform",
+      "plank deck"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 6.3,
+    "depth": 3.5,
+    "height": 0.08
+  },
+  "timberline_pendant": {
+    "label": "Timberline | Brass Caf\u00e9 Pendant",
+    "category": "lighting",
+    "icon": "Lamp",
+    "finish": "antique brass and opal glass",
+    "aliases": [
+      "pendant fixture",
+      "hanging cafe light"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 2.12,
+    "width": 0.41,
+    "depth": 0.41,
+    "height": 0.646
+  },
+  "timberline_order": {
+    "label": "Timberline | Order Plaque",
+    "category": "decor",
+    "icon": "Flower2",
+    "finish": "smoked oak, brass and enamel lettering",
+    "aliases": [
+      "cafe order sign",
+      "service wayfinding"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 1.92,
+    "width": 0.54,
+    "depth": 0.0435,
+    "height": 0.212
+  },
+  "timberline_pickup": {
+    "label": "Timberline | Pickup Plaque",
+    "category": "decor",
+    "icon": "Flower2",
+    "finish": "smoked oak, brass and enamel lettering",
+    "aliases": [
+      "cafe pickup sign",
+      "service wayfinding"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 1.92,
+    "width": 0.54,
+    "depth": 0.0435,
+    "height": 0.212
+  },
+  "timberline_planter": {
+    "label": "Timberline | Terrace Herb Planter",
+    "category": "decor",
+    "icon": "Flower2",
+    "finish": "terracotta and herb foliage",
+    "aliases": [
+      "cafe planter",
+      "outdoor herbs"
+    ],
+    "rooms": [
+      "cafe",
+      "coffee shop",
+      "restaurant"
+    ],
+    "lift": 0,
+    "width": 0.462,
+    "depth": 0.462,
+    "height": 0.6366
+  }
+}

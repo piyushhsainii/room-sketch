@@ -994,7 +994,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 1.1, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1026,7 +1026,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 1.1, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1058,7 +1058,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 5.9, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1090,7 +1090,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 5.9, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1139,7 +1139,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 1.1, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1171,7 +1171,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 1.1, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1203,7 +1203,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 5.9, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1235,7 +1235,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 5.9, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1284,7 +1284,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 12.1, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1316,7 +1316,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": 90,
+        "face_toward": {"x": 12.1, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1348,7 +1348,7 @@
         "z": 1.8,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 16.9, "z": 1.8},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1380,7 +1380,7 @@
         "z": 4.4,
         "width": 0.5,
         "depth": 0.5,
-        "rotation": -90,
+        "face_toward": {"x": 16.9, "z": 4.4},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1429,7 +1429,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1445,7 +1445,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1461,7 +1461,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1477,7 +1477,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1509,7 +1509,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 3.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1525,7 +1525,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 3.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1541,7 +1541,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 3.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1557,7 +1557,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 3.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1591,7 +1591,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1607,7 +1607,7 @@
         "z": 1.4,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 0,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1623,7 +1623,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1639,7 +1639,7 @@
         "z": 4.6,
         "width": 0.48,
         "depth": 0.48,
-        "rotation": 180,
+        "face_toward": {"x": 14.5, "z": 3},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1655,7 +1655,7 @@
         "z": 14.9,
         "width": 2.3,
         "depth": 0.9,
-        "rotation": 180,
+        "face_toward": {"x": 14.4, "z": 13.1},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1687,7 +1687,7 @@
         "z": 13.2,
         "width": 0.8,
         "depth": 0.8,
-        "rotation": 90,
+        "face_toward": {"x": 14.4, "z": 13.1},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1703,7 +1703,7 @@
         "z": 8.9,
         "width": 2.3,
         "depth": 0.9,
-        "rotation": 180,
+        "face_toward": {"x": 3.4, "z": 7.1},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1735,7 +1735,7 @@
         "z": 7.2,
         "width": 0.8,
         "depth": 0.8,
-        "rotation": 90,
+        "face_toward": {"x": 3.4, "z": 7.1},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1815,7 +1815,7 @@
         "z": 8.65,
         "width": 0.45,
         "depth": 0.45,
-        "rotation": -90,
+        "face_toward": {"x": 14, "z": 8.65},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1831,7 +1831,7 @@
         "z": 8.65,
         "width": 0.45,
         "depth": 0.45,
-        "rotation": 90,
+        "face_toward": {"x": 14, "z": 8.65},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1911,7 +1911,7 @@
         "z": 14.65,
         "width": 0.45,
         "depth": 0.45,
-        "rotation": -90,
+        "face_toward": {"x": 14, "z": 14.65},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",
@@ -1927,7 +1927,7 @@
         "z": 14.65,
         "width": 0.45,
         "depth": 0.45,
-        "rotation": 90,
+        "face_toward": {"x": 14, "z": 14.65},
         "finish_palette": {
           "wood": "#A88C67",
           "upholstery": "#CAD3CC",

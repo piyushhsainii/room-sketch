@@ -1,3 +1,4 @@
+import { seatFront } from '@/components/workspace/lib/furniture-transform';
 import { positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anchors';
 import type { DesignDocument } from './document';
 import { McpToolError } from './errors';
@@ -71,7 +72,12 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
   const furniture = pieces.map(item => {
     const { w, d } = getFurnitureFootprintFor(item);
     const color = styled ? safeColor(FURNITURE_COLORS[item.type], '#756c8f') : '#cbd5e1';
-    return `<rect x="${item.x - w / 2}" y="${item.z - d / 2}" width="${w}" height="${d}" transform="rotate(${item.rotation * 180 / Math.PI} ${item.x} ${item.z})" fill="${color}" stroke="#64748b" stroke-width="0.03"/>`;
+    const outline = `<rect x="${item.x - w / 2}" y="${item.z - d / 2}" width="${w}" height="${d}" transform="rotate(${item.rotation * 180 / Math.PI} ${item.x} ${item.z})" fill="${color}" stroke="#64748b" stroke-width="0.03"/>`;
+    const front = seatFront(item);
+    if (!front) return outline;
+    const scale = Math.min(w, d, .7);
+    const degrees = Math.round(Math.atan2(front.z, front.x) * 1800 / Math.PI) / 10;
+    return outline + `<path data-seat-front="" d="M-.21 0H.21M.09 -.12L.21 0 .09 .12" transform="translate(${item.x} ${item.z}) rotate(${degrees}) scale(${scale})" fill="none" stroke="${styled ? '#fff' : '#334155'}" stroke-width=".065"><title>Seat faces this way</title></path>`;
   }).join('');
   const openings = fp.openings.filter(item => !item.segmentNodeIds).map(item => {
     const room = fp.rooms.find(room => room.id === item.roomId); if (!room) return '';

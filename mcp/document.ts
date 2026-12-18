@@ -18,6 +18,7 @@ import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-con
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { curtainPlacement, isCurtain } from '@/components/workspace/lib/curtain-placement';
+import { seatFrontAtZero, seatRotationToward } from '@/components/workspace/lib/furniture-transform';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
 import { lightControlPosition } from '@/components/workspace/lib/light-controls';
 import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
@@ -36,6 +37,15 @@ function guardEntity(entity: { id: string }, expected?: string) {
     throw new McpToolError('entity_changed', 'The saved entity no longer matches the expected value.',
       { id: entity.id, current: entity, entity_hash: payloadHash(entity), retryable: true });
   }
+}
+
+function seatRotation(item: Pick<PlacedFurniture, 'type' | 'x' | 'z' | 'rotationOffset'>, target: { x: number; z: number }) {
+  if (seatFrontAtZero(item.type) === undefined)
+    throw new McpToolError('unsupported_asset', 'face_toward requires directional seating with facing_at_zero in the furniture catalog.');
+  const angle = seatRotationToward(item, target);
+  if (angle === undefined)
+    throw new McpToolError('invalid_geometry', 'face_toward must differ from the center of the seat.');
+  return angle;
 }
 
 export function emptyDocument(): DesignDocument {
@@ -364,13 +374,14 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const depth = operation.depth ?? (asset.id === 'custom_model' ? undefined : asset.depth);
         const factor = isGamingAsset(asset.id) || FURNITURE_MODELS[asset.id]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         const item: PlacedFurniture = { id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
-          rotation: operation.rotation * Math.PI / 180, scale: 1,
+          rotation: (operation.rotation ?? 0) * Math.PI / 180, scale: 1,
           targetWidth: width === undefined ? undefined : width / factor,
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
           heightOffset: operation.height_offset ?? compactHome(asset.id)?.lift, workstation: operation.workstation,
           finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
+        if (operation.face_toward) item.rotation = seatRotation(item, operation.face_toward);
         if (mount) Object.assign(item, mount);
         applyFurnitureMaterial(item, operation, fullMaterials);
         fp.furniture.push(item);
@@ -399,6 +410,11 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (operation.x !== undefined || operation.delta_x !== undefined) item.x = nextX;
         if (operation.z !== undefined || operation.delta_z !== undefined) item.z = nextZ;
         if (operation.rotation !== undefined) item.rotation = operation.rotation * Math.PI / 180;
+        if (operation.face_toward) {
+          const anchor = item.indoorAnchor && resolveIndoorAnchor(item.indoorAnchor, fp, new Set([item.id]));
+          const center = anchor ? { ...item, x: anchor.x, z: anchor.z } : item;
+          item.rotation = seatRotation(center, operation.face_toward) - (anchor?.rotation ?? 0);
+        }
         const factor = isGamingAsset(item.type) || FURNITURE_MODELS[item.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         if (operation.width !== undefined) item.targetWidth = operation.width / (item.scale * factor);
         if (operation.depth !== undefined) item.targetDepth = operation.depth / (item.scale * factor);

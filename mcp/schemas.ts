@@ -15,6 +15,10 @@ const label = z.string().trim().min(1).max(120);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('A six-digit hex color, including #.');
 const wall = z.enum(['north', 'south', 'east', 'west']);
 const rotation = z.number().finite().min(-360).max(360);
+const faceToward = z.object({ x: coordinate, z: coordinate }).strict().optional()
+  .describe('Directional catalog seats only. A same-floor target point in metres (such as a table center); mutually exclusive with rotation.');
+const furnitureRotation = rotation.optional()
+  .describe('Clockwise plan degrees: at 0, use the asset facing_at_zero. A north-facing seat turns east at +90. Use face_toward instead to aim without calculating degrees.');
 const entityHash = z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Hash of the current saved entity from get_project.');
 const elevation = z.number().finite().min(0).max(20);
 const openingOptions = { variant: z.enum([...DOOR_VARIANTS, ...WINDOW_VARIANTS, 'opening-passage', 'opening-archway']).optional(),
@@ -98,19 +102,20 @@ const operations = [
     is_open: z.boolean().optional(), open_amount: z.number().finite().min(0).max(1).optional(),
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
-    x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),
+    x: coordinate, z: coordinate, rotation: furnitureRotation, face_toward: faceToward, height_offset: elevation.optional(),
     window_id: id.optional().describe('Curtains only. Same-floor window ID or earlier batch ref. x and z choose the side for a segment window. The mount determines rotation, dimensions and height offset.'),
-    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
+    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict()
+    .refine(input => input.face_toward === undefined || input.rotation === undefined, 'Choose face_toward or rotation, not both.'),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
     delta_x: coordinate.optional(), delta_z: coordinate.optional(),
     expected_position: z.object({ x: coordinate, z: coordinate }).strict().optional(),
     if_unmoved: z.boolean().optional().describe('Require expected_position to match before editing.'),
     expected_hash: entityHash,
-    rotation: rotation.optional(), height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
+    rotation: furnitureRotation, face_toward: faceToward, height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
     height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict().refine(
     input => (input.x === undefined && input.z === undefined || input.delta_x === undefined && input.delta_z === undefined) &&
-      (!input.if_unmoved || input.expected_position !== undefined),
-    'Use absolute or relative coordinates. if_unmoved requires expected_position.'),
+      (!input.if_unmoved || input.expected_position !== undefined) && (input.face_toward === undefined || input.rotation === undefined),
+    'Use absolute or relative coordinates. if_unmoved requires expected_position. Choose face_toward or rotation, not both.'),
   z.object({ op: z.literal('set_room_material'), floor_id: id, room_id: id,
     domain: z.enum(['floor', 'wall', 'exterior']), wall: wall.optional(), material_id: id }).strict().refine(
       value => value.wall === undefined || value.domain === 'wall', { path: ['wall'], message: 'A side is supported only with domain wall. Omit wall for exterior or floor finishes.' }),

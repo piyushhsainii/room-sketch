@@ -49,7 +49,8 @@
           {
             "asset_id": "gaming_chair",
             "x": 0.25,
-            "z": 0.3
+            "z": 0.3,
+            "face_asset": "gaming_desk"
           }
         ],
         "optional": []
@@ -66,7 +67,8 @@
           {
             "asset_id": "gaming_bean_bag",
             "x": 0.72,
-            "z": 0.62
+            "z": 0.62,
+            "face_asset": "gaming_media_wall"
           },
           {
             "asset_id": "gaming_rug_rect",
@@ -171,13 +173,14 @@
           {
             "asset_id": "studio_chair_woven",
             "x": 0.7,
-            "z": 0.27
+            "z": 0.27,
+            "face_asset": "studio_dining_petite"
           },
           {
             "asset_id": "studio_chair_woven",
             "x": 0.7,
             "z": 0.58,
-            "rotation": 180
+            "face_asset": "studio_dining_petite"
           }
         ],
         "optional": []
@@ -319,7 +322,8 @@
           {
             "asset_id": "sofa_dune",
             "x": 0.54,
-            "z": 0.68
+            "z": 0.68,
+            "face_asset": "gaming_media_wall"
           },
           {
             "asset_id": "gaming_media_wall",
@@ -399,7 +403,8 @@
           {
             "asset_id": "desk_chair",
             "x": 0.52,
-            "z": 0.39
+            "z": 0.39,
+            "face_asset": "desk"
           },
           {
             "asset_id": "studio_bookcase_ladder",
@@ -492,7 +497,7 @@
             "asset_id": "studio_chair_woven",
             "x": 0.66,
             "z": 0.83,
-            "rotation": 180
+            "face_asset": "studio_dining_petite"
           }
         ],
         "optional": []
@@ -556,7 +561,7 @@
         "required": [
           {
             "asset_id": "bathtub",
-            "x": 0.30,
+            "x": 0.3,
             "z": 0.18
           },
           {
@@ -743,7 +748,8 @@
           {
             "asset_id": "desk_chair",
             "x": 0.19,
-            "z": 0.35
+            "z": 0.35,
+            "face_asset": "desk"
           }
         ],
         "optional": []

@@ -25,13 +25,13 @@ export function createOfficeDemo(): { plan: ProjectFloorPlan; sceneConfig: typeo
                 for (let column = 0; column < columns; column++) {
                     const dx = x + column * 3.1, dz = z + row * 2.7
                     place('desk', dx, dz)
-                    place('desk_chair', dx, dz + 0.85, Math.PI)
+                    place('desk_chair', dx, dz + 0.85)
                 }
             }
         }
         if (index === 0) {
             place('desk', 3.8, 1.4, Math.PI)
-            place('desk_chair', 3.8, 0.7)
+            place('desk_chair', 3.8, 0.7, Math.PI)
             place('sofa', 2.3, 3.8)
             place('coffee_table', 2.3, 2.9)
             desks(2.1, 6.8, 2, 3)
@@ -60,9 +60,9 @@ export function createOfficeDemo(): { plan: ProjectFloorPlan; sceneConfig: typeo
             place('lounge_recliner', 3, 11)
             place('lounge_recliner', 5, 11)
             place('desk', 16, 2)
-            place('desk_chair', 16, 2.9, Math.PI)
+            place('desk_chair', 16, 2.9)
             place('sofa', 16, 4.6)
-            place('sofa_l', 15.5, 9)
+            place('sofa_l', 15.5, 9, Math.PI)
             place('coffee_table', 16, 10.3)
             place('dining_table', 16.5, 12.4)
             place('chair', 15, 12.4, Math.PI / 2)

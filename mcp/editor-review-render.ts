@@ -136,8 +136,10 @@ export async function renderEditorReview(document: DesignDocument, floor: string
         const current = await evaluate<AssetEvidence>('window.roomSketchReview.assets()');
         return current && current.pending === 0 ? current : undefined;
       }) : assets;
-      const image = await evaluate<string>('window.roomSketchReview.capture()');
       phase = 'capture:' + view;
+      // A change in light topology can defer the first draw even after assets
+      // settle. Poll using the same deadline as the rest of this review.
+      const image = await until(() => evaluate<string>('window.roomSketchReview.capture()'));
       const header = 'data:image/jpeg;base64,';
       const data = image?.startsWith(header) ? image.slice(header.length) : '';
       if (!data || Buffer.byteLength(data, 'base64') > MAX_JPEG_BYTES)

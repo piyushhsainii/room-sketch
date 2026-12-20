@@ -112,11 +112,29 @@ test('HTTP initialization, tool discovery, resources and prompts work through th
   expect(workspace.body.result.messages[0].content.text).toContain('get_design_guidance');
 });
 
+test('design review is opt-in on the existing read-only layout tool', async () => {
+  const args = { project_id:'00000000-0000-4000-8000-000000000002' };
+  const call = async (options: object) => value(await rpc('tools/call', { name:'check_layout', arguments:{ ...args, ...options } }, 'test-read'));
+  expect((await call({})).design_review).toBeUndefined();
+  const reviewed = await call({ design_review:{ width:.9, targets:{ storage:1.2 } } });
+  expect(reviewed.design_review).toMatchObject({ width_m:.9, targets_m:{ storage:1.2 }, routes:[], suggested_move:null });
+  expect(reviewed.revision).toBeDefined();
+});
+
 test('targeted discovery reduces payloads while retaining exact operation fields and full guidance', async () => {
   const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
   const operations = 'add_room,place_furniture,add_light';
   const compact = await call('get_build_schema', { operations });
   const full = await call('get_build_schema', { operations, full: true });
+  const summary = await call('get_build_schema', { operations, summary: true });
+  expect(summary.schemas).toEqual(compact.schemas);
+  expect(summary.build.json_schema).toBeUndefined();
+  expect(JSON.stringify(summary).length).toBeLessThan(JSON.stringify(compact).length * 0.5);
+  const repeat = await call('get_build_schema', { operations: 'add_light,place_furniture,add_room' });
+  expect(repeat.build.json_schema).toEqual(compact.build.json_schema);
+  expect(repeat.schemas[0].op).toBe('add_light');
+  const other = await call('get_build_schema', { operations: 'add_light' });
+  expect(other.build.json_schema).not.toEqual(compact.build.json_schema);
   expect(compact.schemas).toEqual(full.schemas);
   expect(compact.build.json_schema.properties.design_plan).toEqual(full.build.json_schema.properties.design_plan);
   expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length * 0.6);
@@ -424,6 +442,7 @@ test('planned exterior builds ask only missing preferences and flag invalid room
   const plan = await call('plan_workspace_design', { source: 'exterior_photo', decided: ['architecture'] });
   expect(plan.questions.map((question: { key: string }) => question.key)).toEqual(['setting', 'detail', 'lighting', 'mood']);
   expect(plan.source_guidance).toContain('assumptions');
+  expect(plan.discovery.catalog_batch).toMatchObject({ max_searches: 8 });
   expect(plan.discovery).toMatchObject({ schema_tool: 'get_build_schema', catalog_tool: 'search_catalog_batch' });
   const input = { name: 'Planned house', request_id: '00000000-0000-4000-8000-000000000803',
     build_json: JSON.stringify({

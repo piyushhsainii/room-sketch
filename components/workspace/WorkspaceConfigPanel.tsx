@@ -1,5 +1,6 @@
 'use client'
 
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { useCallback, useRef, useState } from 'react'
 
 import type { RoomConfig, SceneRoom, WorkspaceConfig } from '@/types/workspace'
@@ -718,7 +719,7 @@ export default function WorkspaceConfigPanel({ projectId, rooms, config, onConfi
                                     </code>
                                 </div>
                                 <div style={{ position: 'relative' }}>
-                                    <input
+                                    <VelocityRange
                                         type="range"
                                         min={0.5} max={4.0} step={0.1}
                                         value={config.ambientIntensity}
@@ -761,7 +762,7 @@ export default function WorkspaceConfigPanel({ projectId, rooms, config, onConfi
                                         {config.wallRoughness.toFixed(2)}
                                     </code>
                                 </div>
-                                <input
+                                <VelocityRange
                                     type="range"
                                     min={0.1} max={1.0} step={0.05}
                                     value={config.wallRoughness}
@@ -856,7 +857,7 @@ export default function WorkspaceConfigPanel({ projectId, rooms, config, onConfi
                     <button
                         type="button"
                         onClick={() => void handleSave()}
-                        disabled={savedState === 'saving'}
+                        disabled={savedState === 'saving'} aria-busy={savedState === 'saving'}
                         style={{
                             width: '100%',
                             height: 36,

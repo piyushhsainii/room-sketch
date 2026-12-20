@@ -1,3 +1,4 @@
+import { measurementUnits, type Unit } from '@/lib/account-preferences'
 import type { FloorPlanState } from './constants'
 import type { ProjectFloorPlan } from './floor-data'
 import { deriveClosedPolygons } from '@/lib/helpers'
@@ -63,10 +64,11 @@ export function measureProject(plan: ProjectFloorPlan) {
     })
 }
 
-export function measurementsCSV(plan: ProjectFloorPlan): string {
-    const rows: (string | number)[][] = [['Floor', 'Item', 'Area (m2)', 'Perimeter (m)', 'Count']]
+export function measurementsCSV(plan: ProjectFloorPlan, unit: Unit = 'metric'): string {
+    const units = measurementUnits(unit)
+    const rows: (string | number)[][] = [['Floor', 'Item', 'Area (' + units.lengthLabel + '2)', 'Perimeter (' + units.lengthLabel + ')', 'Count']]
     for (const floor of measureProject(plan)) {
-        floor.spaces.forEach(space => rows.push([floor.label, space.label, space.area.toFixed(2), space.perimeter.toFixed(2), '']))
+        floor.spaces.forEach(space => rows.push([floor.label, space.label, units.area(space.area).toFixed(2), units.length(space.perimeter).toFixed(2), '']))
         floor.counts.forEach(([type, count]) => rows.push([floor.label, type, '', '', count]))
     }
     return rows.map(row => row.map(value => {

@@ -2429,3 +2429,45 @@ button:hover .ra-sparkIcon {
 /* .hide-native-scrollbar::-webkit-scrollbar {
   display: none;
 } */
+
+@keyframes menuOriginEnter {
+  from { opacity: 0; scale: .94; }
+  to { opacity: 1; scale: 1; }
+}
+.menu-origin-enter { animation: menuOriginEnter 180ms cubic-bezier(.2,.8,.2,1) both; }
+/* Keep the native range keyboard and pointer behavior, with a styled thumb. */
+.velocity-range {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  min-height: 18px;
+  cursor: pointer;
+  --range-track: linear-gradient(to right, var(--range-accent, var(--fp-accent, #6366f1)) var(--range-fill, 0%), #d4d4d4 var(--range-fill, 0%));
+}
+.velocity-range::-webkit-slider-runnable-track { height: 4px; background: var(--range-track); border-radius: 999px; }
+.velocity-range::-moz-range-track { height: 4px; background: var(--range-track); border-radius: 999px; }
+.velocity-range::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5.5px; border: 0; border-radius: 5px;
+  background: var(--range-accent, var(--fp-accent, #6366f1)); box-shadow: 0 1px 3px #0002;
+  rotate: var(--range-tilt, 0deg); scale: var(--range-stretch, 1) 1; transition: rotate 160ms ease-out, scale 160ms ease-out;
+}
+.velocity-range::-moz-range-thumb {
+  width: 15px; height: 15px; border: 0; border-radius: 5px;
+  background: var(--range-accent, var(--fp-accent, #6366f1)); box-shadow: 0 1px 3px #0002;
+  rotate: var(--range-tilt, 0deg); scale: var(--range-stretch, 1) 1; transition: rotate 160ms ease-out, scale 160ms ease-out;
+}
+.velocity-range:disabled { opacity: .5; cursor: not-allowed; }
+.velocity-range:focus-visible { outline: 2px solid var(--range-accent, var(--fp-accent, #6366f1)); outline-offset: 3px; }
+@keyframes actionProgress { from { translate: -100% 0; } to { translate: 250% 0; } }
+.button-progress, button[aria-busy="true"] { position: relative; overflow: hidden; }
+.button-progress::after, button[aria-busy="true"]::after { content: ''; position: absolute; inset: auto 0 0; width: 40%; height: 3px; background: currentColor; opacity: .65; animation: actionProgress 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .menu-origin-enter, .button-progress::after, button[aria-busy="true"]::after { animation: none; }
+  .velocity-range::-webkit-slider-thumb { rotate: none; scale: none; transition: none; }
+  .velocity-range::-moz-range-thumb { rotate: none; scale: none; transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) { .ra-skeleton { animation: none; } }
+
+.velocity-compass-needle { transform-origin: center; transform-box: view-box; rotate: var(--compass-tilt, 0deg); transition: rotate 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .velocity-compass-needle { rotate: none; transition: none; } }

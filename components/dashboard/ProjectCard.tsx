@@ -23,7 +23,7 @@ export type ProjectCardProps = {
 
 export function ProjectCard({ project, onOpen, href, readOnly = false, onRename, onArchive, onDelete, onUpdate }: ProjectCardProps) {
   const reduced = useReducedMotion();
-  const { notify, preview } = useGalleryFeedback();
+  const { notify } = useGalleryFeedback();
   const [published, setPublished] = useState(!!project.published);
   const [starred, setStarred] = useState(!!project.starred);
   const [count, setCount] = useState(project.star_count ?? 0);
@@ -160,7 +160,7 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
       {(!thumbnail || imageFailed) && <div className={styles.placeholder} aria-label={imageFailed ? 'Preview unavailable' : 'No layout saved yet'}><LayoutTemplate aria-hidden="true" /></div>}
       {thumbnail && !loaded && !imageFailed && <div className={`${styles.placeholder} ${styles.skeleton}`} aria-hidden="true" />}
       {thumbnail && !imageFailed && <motion.img ref={receiveImage} key={thumbnail} className={styles.thumbnailImage}
-        layoutId={reduced ? undefined : `project-thumbnail-${project.id}`} src={thumbnail} alt="" loading="lazy"
+        src={thumbnail} alt="" loading="lazy"
         initial={{ opacity: 0 }} animate={{ opacity: loaded ? 1 : 0, scale: hovered && !reduced ? timing.zoom : 1 }}
         transition={{ duration: timing.standard, ease: timing.entrance }} onLoad={() => setLoaded(true)} onError={() => setImageFailed(true)} />}
 
@@ -177,10 +177,9 @@ export function ProjectCard({ project, onOpen, href, readOnly = false, onRename,
         <button type="button" className={styles.button} title="Cancel rename" aria-label="Cancel rename" onClick={() => { setEditing(false); more.current?.focus(); }}><X aria-hidden="true" /></button>
       </div> : <h3 className={styles.title}>{project.name || 'Untitled'}</h3>}
     </div>
-    {!editing && <Link href={href ?? `/projects/${project.id}`} prefetch={false} className={styles.open}
+    {!editing && <Link href={href ?? `/projects/${project.id}`} className={styles.open}
         aria-label={`Open ${project.name || 'Untitled'}`} onClick={event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-          if (thumbnail && loaded && !imageFailed) preview(project.id, thumbnail);
           if (onOpen) { event.preventDefault(); onOpen(); }
         }} />}
 

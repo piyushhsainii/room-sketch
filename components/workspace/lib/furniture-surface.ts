@@ -25,8 +25,18 @@ export function furnitureBodySurface(type: string): FurnitureSurface {
 export function furnitureOverrideAllowed(name: string, slots?: readonly string[], category?: string) {
     const surface = furnitureSurface(name)
     if ((category === 'leather' || category === 'fabric') && surface && surface !== 'upholstery') return false
-    if (slots?.length) return slots.includes(name)
+    if (slots?.length) return slots.includes(name) || slots.includes(name.replace(/\.\d{3}$/, ''))
     return !/glass|mirror|plant|leaf|lamp|bulb|emissi/i.test(name)
+}
+
+/** A wood-only table or metal-only chair still needs a target for a fabric finish.
+ * Prefer the body over hardware and never expand an explicit slot list. */
+export function furnitureFinishSlots(names: string[], slots?: readonly string[], category?: string) {
+    const targets = names.filter(name => furnitureOverrideAllowed(name, slots, category))
+    if (targets.length || slots?.length) return new Set(targets)
+    const allowed = names.filter(name => furnitureOverrideAllowed(name))
+    const wood = allowed.filter(name => furnitureSurface(name) === 'wood')
+    return new Set(wood.length ? wood : allowed)
 }
 
 /** A color replacement keeps physical grain without multiplying by a brown albedo. */

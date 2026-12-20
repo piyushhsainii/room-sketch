@@ -15,9 +15,17 @@ const label = z.string().trim().min(1).max(120);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('A six-digit hex color, including #.');
 const wall = z.enum(['north', 'south', 'east', 'west']);
 const rotation = z.number().finite().min(-360).max(360);
+const furnitureDirection = {
+  rotation: rotation.optional().describe('Clockwise degrees. Use only one direction field.'),
+  headboard_wall: wall.optional().describe('Beds only. Turn pillows toward this wall without moving the centre.'),
+  face_toward: z.object({ x: coordinate, z: coordinate }).strict().optional()
+    .describe('Aim a sofa or directional chair at a floor point such as the dining table centre.'),
+};
 const entityHash = z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Hash of the current saved entity from get_project.');
 const elevation = z.number().finite().min(0).max(20);
 const openingOptions = { variant: z.enum([...DOOR_VARIANTS, ...WINDOW_VARIANTS, 'opening-passage', 'opening-archway']).optional(),
+  swing_direction: z.enum(['inward', 'outward']).optional().describe('Swing, pivot and folding doors only. Defaults to inward.'),
+  flipped: z.boolean().optional().describe('Single swing or pivot door. Hinge at the higher wall offset when true.'),
   glazing: z.enum(GLAZING_OPTIONS).optional(), material_id: id.optional(),
   arch_rise: z.number().min(.1).max(5).optional().describe('Arched passage rise in metres. Height is measured to the crown.') };
 export const furniturePaletteSchema = z.object({ wood: color, upholstery: color, metal: color }).strict();
@@ -98,7 +106,7 @@ const operations = [
     is_open: z.boolean().optional(), open_amount: z.number().finite().min(0).max(1).optional(),
     width: length.optional(), height: length.optional(), sill_height: elevation.optional(), position: coordinate.optional() }).strict(),
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
-    x: coordinate, z: coordinate, rotation: rotation.default(0), height_offset: elevation.optional(),
+    x: coordinate, z: coordinate, ...furnitureDirection, height_offset: elevation.optional(),
     window_id: id.optional().describe('Curtains only. Same-floor window ID or earlier batch ref. x and z choose the side for a segment window. The mount determines rotation, dimensions and height offset.'),
     width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
@@ -106,7 +114,7 @@ const operations = [
     expected_position: z.object({ x: coordinate, z: coordinate }).strict().optional(),
     if_unmoved: z.boolean().optional().describe('Require expected_position to match before editing.'),
     expected_hash: entityHash,
-    rotation: rotation.optional(), height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
+    ...furnitureDirection, height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
     height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict().refine(
     input => (input.x === undefined && input.z === undefined || input.delta_x === undefined && input.delta_z === undefined) &&
       (!input.if_unmoved || input.expected_position !== undefined),

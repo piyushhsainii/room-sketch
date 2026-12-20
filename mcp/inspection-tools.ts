@@ -5,7 +5,18 @@ import { toolFailure, toolResult } from './tool-response';
 import { checkLayout, getRoomSummary, getScene, LAYOUT_RULES, SCENE_FIELDS } from './scene-inspection';
 import { projectIdSchema } from './schemas';
 import { planError } from './service';
+import { defaults } from '@/components/workspace/lib/design-geometry';
+import { proposeMove, reviewFloor } from '@/components/workspace/lib/design-review';
+import { McpToolError } from './errors';
 import { reviewWorkspace } from './workspace-review';
+
+const point = z.object({ x: z.number().finite(), z: z.number().finite() });
+const gap = z.number().min(.1).max(3);
+const designReview = z.object({
+  width: z.number().min(.4).max(2).default(.8), from: point.optional(), to: point.optional(),
+  targets: z.object({ storage: gap, kitchen: gap, bed: gap, chair: gap, sofa: gap }).partial().optional(),
+  suggest_issue: z.number().int().min(0).optional(), offset: z.number().int().min(0).default(0),
+}).optional();
 
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const floor = z.string().min(1).max(200).optional().describe('Floor ID from get_project. Omit to inspect every floor.');
@@ -38,9 +49,33 @@ export function registerInspectionTools(server: McpServer, service: {
     annotations,
   }, safe(async ({ project_id, room_id, floor }) => getRoomSummary((await service.get(project_id)).document, room_id, floor)));
   server.registerTool('check_layout', {
-    description: 'Check saved geometry and finishes with heuristic layout rules. Use after applying a change to review clearances, overlapping furniture, missing lights and other design issues.',
+    description: 'Check saved geometry and finishes. Pass design_review with floor for sampled circulation, bottlenecks and furniture access in metres. Optional from/to points and zero-based suggest_issue return advisory results for preview.',
     inputSchema: { project_id: projectIdSchema, floor,
+      design_review: designReview,
       rules: z.array(z.enum(LAYOUT_RULES)).min(1).max(LAYOUT_RULES.length).optional() },
     annotations,
-  }, safe(async ({ project_id, ...options }) => checkLayout((await service.get(project_id)).document, options)));
+  }, safe(async ({ project_id, design_review, ...options }) => {
+    const { document } = await service.get(project_id);
+    const layout = checkLayout(document, options);
+    if (!design_review) return layout;
+    const floors = document.projectFloorPlan.floors;
+    const floor = floors.find(f => f.id === (options.floor ?? document.projectFloorPlan.activeFloorId));
+    if (!floor) throw new McpToolError('not_found', 'Floor not found.');
+    const request = { ...design_review, floorId: floor.id,
+      incoming: floors.flatMap(f => f.state.stairs.filter(s => s.toLevel === floor.id)) };
+    const review = reviewFloor(floor.state, request);
+    const { offset, suggest_issue } = design_review;
+    const proposal = suggest_issue === undefined ? undefined : proposeMove(floor.state, request, review, suggest_issue);
+    return { ...layout, design_review: {
+      floor_id: floor.id, width_m: request.width, targets_m: { ...defaults, ...request.targets },
+      method: 'sampled_widest_path', resolution_m: review.field?.step, width_cap_m: 2,
+      start: review.start, note: review.note, total_issues: review.issues.length,
+      issues: review.issues.slice(offset, offset + 50).map((issue, i) => ({ ...issue, index: offset + i })),
+      next_offset: offset + 50 < review.issues.length ? offset + 50 : null,
+      routes: review.routes.slice(0, 100).map(({ path, ...route }) => ({ ...route,
+        ...(route.id === 'custom' && path.length <= 500 ? { path } : {}) })),
+      routes_truncated: review.routes.length > 100,
+      suggested_move: proposal ? { op: 'move_furniture', floor_id: floor.id, id: proposal.move.id, x: proposal.move.x, z: proposal.move.z } : null,
+    } };
+  }));
 }

@@ -24,6 +24,7 @@ export interface FurnitureModelDef {
   available?: boolean;
   previewUrl?: string;
   textureRepeatOverride?: number;
+  projectTexture?: boolean;
   defaultTargetWidth?: number;
   defaultTargetDepth?: number;
   defaultTargetHeight?: number;
@@ -385,7 +386,7 @@ const sofaEntries = Object.entries(sofas).map(([type, sofa]) => {
   FURNITURE_MODELS[type] = {
     url, hasLevels: true, trueScale: true, nativeSize: [width, height, depth],
     defaultTargetWidth: width, defaultTargetHeight: height, defaultTargetDepth: depth,
-    materialSlots: ['upholstery'],
+    materialSlots: ['upholstery'], projectTexture: true,
   };
   return { type, label, icon: type.startsWith('armchair_') ? 'Armchair' : 'Sofa', category: 'seating' as const };
 });

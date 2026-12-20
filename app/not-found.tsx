@@ -33,9 +33,9 @@ export default function NotFound() {
                     <RoomSketchLogo width={136} />
                 </Link>
                 <div className="hidden md:flex items-center gap-8">
-                    <a href="/#how-it-works" className="text-[13.5px] text-graphite hover:text-ink transition-colors">How it works</a>
-                    <a href="/#capabilities" className="text-[13.5px] text-graphite hover:text-ink transition-colors">Capabilities</a>
-                    <a href="/#pricing" className="text-[13.5px] text-graphite hover:text-ink transition-colors">Pricing</a>
+                    <Link href="/#how-it-works" className="text-[13.5px] text-graphite hover:text-ink transition-colors">How it works</Link>
+                    <Link href="/#capabilities" className="text-[13.5px] text-graphite hover:text-ink transition-colors">Capabilities</Link>
+                    <Link href="/#pricing" className="text-[13.5px] text-graphite hover:text-ink transition-colors">Pricing</Link>
                 </div>
                 <div />
             </nav>
@@ -90,14 +90,14 @@ export default function NotFound() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-3 justify-center items-center mb-9">
-                        <a
+                        <Link
                             href="/"
                             className="group inline-flex items-center gap-2 bg-ink text-white text-[14px] font-medium px-7 py-3 rounded-[7px] hover:bg-[#0E0E10] transition-colors"
                             style={{ backgroundColor: "#12213E" }}
                         >
                             Return home
                             <span className="transition-transform group-hover:translate-x-0.5">→</span>
-                        </a>
+                        </Link>
                         <button
                             type="button"
                             onClick={() => window.history.back()}
@@ -129,10 +129,15 @@ export default function NotFound() {
                         </span>
                     </div>
                     <nav className="flex flex-wrap justify-center gap-x-8 gap-y-4">
-                        {["Privacy Policy", "Terms of Service", "Help Center", "Contact"].map((label) => (
-                            <a key={label} href="#" className="font-mono text-[11px] text-muted tracking-[0.01em] hover:text-ink transition-colors">
+                        {[
+                            ["Privacy Policy", "/privacy"],
+                            ["Terms of Service", "/terms"],
+                            ["Help Center", "/#faq"],
+                            ["Contact", "/contact"],
+                        ].map(([label, href]) => (
+                            <Link key={label} href={href} className="font-mono text-[11px] text-muted tracking-[0.01em] hover:text-ink transition-colors">
                                 {label}
-                            </a>
+                            </Link>
                         ))}
                     </nav>
                 </div>

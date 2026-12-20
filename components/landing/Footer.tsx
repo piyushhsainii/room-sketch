@@ -18,8 +18,8 @@ const FOOTER_LINKS = [
   { label: "Product", href: "/#capabilities" },
   { label: "Pricing", href: "/#pricing" },
   { label: "MCP docs", href: "/docs/mcp" },
-  { label: "Privacy", href: "#" },
-  { label: "Terms", href: "#" },
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
   { label: "Contact", href: "/contact" },
 ];
 

@@ -1,4 +1,5 @@
 import { emptyDocument, applyOperations } from '../document';
+import { stairPreview } from '../stair-preview';
 import { operationsSchema } from '../schemas';
 import { stairTypes, railingStyles } from '../stair-schema';
 import { searchCatalog } from '../catalog-search';
@@ -25,6 +26,18 @@ test.each(stairTypes)('creates, validates and round-trips %s with explicit raili
   const saved = applyOperations(document, operationsSchema.parse([operation])).document;
   const stair = parseDocument(saved).projectFloorPlan.floors[0].state.stairs[0];
   expect(stair).toMatchObject({ type, railing: operation.railing, tread: operation.tread, toLevel: refs.upper, rise: 2.7 });
+  const { treads, route } = stairPreview(stair, 2.7);
+  expect(treads.at(-1)?.top).toBeCloseTo(2.7);
+  if (type === 'stairs-u' || type === 'stairs-l') {
+    expect(treads.length).toBeGreaterThan(10);
+    expect(route[1].x).toBeGreaterThan(route[0].x);
+    expect(route[2].z).toBeLessThan(route[1].z);
+    if (type === 'stairs-u') expect(route[3].x).toBeCloseTo(route[0].x);
+  }
+  if (type === 'stairs-spiral') {
+    expect(treads[0].outline).toHaveLength(5);
+    expect(route.length).toBeGreaterThan(8);
+  }
 });
 test.each(railingStyles)('updates %s railings and geometry in place', style => {
   const { document, ground, refs } = fixture();

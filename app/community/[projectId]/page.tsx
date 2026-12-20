@@ -19,5 +19,5 @@ export default async function PublishedProjectPage({
   const project = await getViewableProject({ id: projectId });
   if (!project) notFound();
 
-  return <ShareView initialData={project} />;
+  return <ShareView key={project.id} initialData={project} />;
 }

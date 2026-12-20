@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 import "./globals.css"
 import { APP } from "@/constants/content";
 import { Analytics } from "@vercel/analytics/next";
+import ProductAnalytics from "@/components/ProductAnalytics";
+import { posthogConfig } from "@/lib/posthog-config";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://roomsketch.vercel.app";
 
@@ -96,6 +98,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <GalleryProvider>{children}</GalleryProvider>
+        {posthogConfig() && <ProductAnalytics />}
       </body>
       <Analytics />
     </html>

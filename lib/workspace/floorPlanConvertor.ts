@@ -179,6 +179,7 @@ function floorStateToSceneFields(
         height: o.height,
         sillHeight: o.sillHeight,
         swingDirection: o.swingDirection,
+        flipped: o.flipped,
       }));
     const windows: RoomWindow[] = roomOpenings
       .filter((o) => o.type === "window")
@@ -244,6 +245,8 @@ function floorStateToSceneFields(
       type: o.type,
       segment_node_ids: o.segmentNodeIds!,
       segment_t: o.segmentT ?? 0,
+      swing_direction: o.swingDirection,
+      flipped: o.flipped,
       width: o.width,
       height: o.height,
       sill_height: o.sillHeight,
@@ -575,6 +578,7 @@ function convertSingleFloorJSON(
         height: d.height ?? 2.1,
         sillHeight: d.sillHeight ?? 0,
         swingDirection: d.swingDirection ?? "inward",
+        flipped: d.flipped,
         material: normalizeDoorMaterialOverride(d.material),
       });
     }
@@ -632,7 +636,8 @@ function convertSingleFloorJSON(
       width: so.width,
       height: so.height,
       sillHeight: so.sill_height ?? 0,
-      swingDirection: "inward",
+      swingDirection: so.swing_direction ?? "inward",
+      flipped: so.flipped,
       segmentNodeIds: so.segment_node_ids,
       segmentT: so.segment_t,
       material: normalizeDoorMaterialOverride(so.material),

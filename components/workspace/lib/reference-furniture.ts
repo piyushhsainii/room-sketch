@@ -227,8 +227,10 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
         disc(0,1,-.4,.084,.045,'metal')
     } else if (type === 'kitchen_fridge' || type === 'kitchen_dishwasher') {
         const fridge = type === 'kitchen_fridge', w = fridge ? .91 : .6, h = fridge ? 1.9 : .86
+        // Keep the casing clear of the body's top, bottom and back planes.
+        // Coincident surfaces caused depth fighting when viewed from above.
         box(0,h/2,0,w,h,.59,'metal')
-        box(0,h/2,-.025,w+.005,h,.54,'steel')
+        box(0,h/2,-.022,w+.005,h-.008,.54,'steel')
         if (fridge) for (const side of sides) {
             box(side*.227,1.22,.30,.447,1.34,.07,'steel')
             box(side*.051,1.19,.361,.023,.65,.065,'metal')

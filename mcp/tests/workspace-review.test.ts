@@ -1,5 +1,6 @@
 import { applyOperations, emptyDocument } from '../document';
 import { payloadHash } from '../payload-hash';
+import { renderPreview } from '../preview';
 import { stageDesignPreview } from '../stage-preview';
 import { reviewWorkspace, autoRepairWorkspace } from '../workspace-review';
 import { getStairConnections, withStairOpenings } from '@/components/workspace/lib/stair-connections';
@@ -53,6 +54,19 @@ test('review identifies unconnected floors and measures a repairable lawn overla
   expect(objects.reduce((area, item) => area + item.width! * item.depth!, 0)).toBe(12);
   expect(project.document.projectFloorPlan.floors[0].state.outdoorObjects).toHaveLength(1);
   expect(repaired.sceneConfig).toEqual(project.document.sceneConfig);
+});
+
+test('diagonal landscaping uses the same yaw in preview and room overlap checks', () => {
+  const { project, floor_id } = estate(45);
+  const fp = project.document.projectFloorPlan.floors[0].state;
+  Object.assign(fp.rooms[0], { x: 5, z: 1, width: 1, depth: 1 });
+  Object.assign(fp.outdoorObjects[0], { x: 4, z: 3, width: 6, depth: 1 });
+  const overlap = () => reviewWorkspace(project.document, { floor: floor_id }).findings
+    .find(item => item.code === 'outdoor_surface_in_room');
+  expect(overlap()?.overlap_m2).toBeCloseTo(.91);
+  expect(renderPreview(project.document, floor_id)).toContain('translate(4 3) rotate(-45)');
+  fp.outdoorObjects[0].rotation *= -1;
+  expect(overlap()).toBeUndefined();
 });
 
 test('review measures rotated overlaps and leaves unsupported repairs for manual review', () => {

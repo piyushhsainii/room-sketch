@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -11,6 +11,8 @@ import { furnitureYaw } from '../lib/furniture-transform'
 import { sharedFurnitureTexture, retainFurnitureTextures } from '../lib/furniture-texture-library'
 import { applyFurnitureSurface, furnitureBodySurface, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
+import { furnitureRepeat, mapFurnitureUV } from '../lib/furniture-uv'
+
 const MAP_KEYS = ['map', 'normalMap', 'roughnessMap', 'aoMap'] as const
 
 function normalizeMaterialProps(obj: Record<string, THREE.Texture | undefined>) {
@@ -18,6 +20,7 @@ function normalizeMaterialProps(obj: Record<string, THREE.Texture | undefined>) 
     for (const k of MAP_KEYS) out[k] = obj[k]
     return out
 }
+const EMPTY_MAPS: Record<string, THREE.Texture> = {}
 const _texCache = new Map<string, THREE.Texture>()   // only ever holds a REAL loaded texture now
 const _pending = new Set<string>()                    // tracks in-flight loads
 const _failed = new Set<string>()
@@ -37,10 +40,12 @@ function loadTextureSafe(url: string): THREE.Texture | null {
     if (_pending.has(url)) return null
 
     _pending.add(url)
-    // Failsafe: if this never resolves within 8s (aborted mid-flight on
-    // unmount, network stall, etc.), clear the pending flag so a future
-    // mount can retry instead of being stuck waiting forever.
-    const timeout = setTimeout(() => { _pending.delete(url) }, 8000)
+    // Allow partial results after a stall, keeping subscriptions for a late image.
+    const timeout = setTimeout(() => {
+        _pending.delete(url)
+        _failed.add(url)
+        _subscribers.get(url)?.forEach(callback => callback())
+    }, 8000)
 
     try {
         _loader.load(
@@ -48,6 +53,7 @@ function loadTextureSafe(url: string): THREE.Texture | null {
             (tex) => {
                 clearTimeout(timeout)
                 _pending.delete(url)
+                _failed.delete(url)
 
                 tex.needsUpdate = true
 
@@ -78,6 +84,7 @@ export function useTextureMaterialProps(
 ) {
     const texturesEnabled = React.useContext(SceneTextures)
     const invalidate = useThree(state => state.invalidate)
+    const gl = useThree(state => state.gl)
     const [tick, forceTick] = React.useState(0)
 
     const key = texturesEnabled && requestedUrls
@@ -126,7 +133,8 @@ export function useTextureMaterialProps(
             status = 'loaded'
         }
 
-        return { textures: out, status }
+        // Commit the color, roughness and normal maps together.
+        return { textures: pending ? EMPTY_MAPS : out, status }
         // Texture loads update the module cache; tick is its subscription revision.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urls, tick])
@@ -140,8 +148,6 @@ export function useTextureMaterialProps(
         for (const url of Object.values(urls)) {
             if (_failed.has(url) || _texCache.get(url)) continue
 
-            loadTextureSafe(url)
-
             unsubs.push(
                 subscribe(url, () => {
                     if (!cancelled) {
@@ -149,7 +155,10 @@ export function useTextureMaterialProps(
                     }
                 })
             )
+            loadTextureSafe(url)
         }
+        // A sibling may have finished loading between render and subscription.
+        if (status === "loading" && !unsubs.length) forceTick(n => n + 1)
 
         return () => {
             cancelled = true
@@ -159,7 +168,11 @@ export function useTextureMaterialProps(
 
     const views = React.useMemo(() => Object.fromEntries(Object.entries(textures).map(([role, source]) =>
         [role, sharedFurnitureTexture(source, role, repeatX, repeatY, flipY)])), [textures, repeatX, repeatY, flipY])
-    React.useEffect(() => retainFurnitureTextures(Object.values(views)), [views])
+    useLayoutEffect(() => {
+        const maps = Object.values(views)
+        for (const map of maps) map.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+        return retainFurnitureTextures(maps)
+    }, [views, gl])
     React.useEffect(() => { invalidate() }, [views, invalidate])
 
     return { textures: views, status }
@@ -226,11 +239,12 @@ export function FurnitureMesh({
         ? _furnitureMatById.get(f.materialId)
         : undefined
 
+    const repeat = furnitureRepeat(overrideMat, f.textureSize)
     const { textures: overrideTex, status: overrideStatus } =
         useTextureMaterialProps(
             furnitureMaterialUrls(overrideMat, f.materialTint),
-            2.4,
-            2.4
+            repeat,
+            repeat
         );
     const overrideReady = overrideStatus === 'loaded' || overrideStatus === 'failed' || overrideStatus === 'none'
     const useOverride = overrideMat && overrideReady
@@ -250,8 +264,9 @@ export function FurnitureMesh({
             ? furnitureMaterialColor(overrideMat, !!overrideTex.map, f.materialTint)
             : defaultCushionColor
 
-    const bodyMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: bodySurface } }
-    const cushionMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { furnitureSurface: 'upholstery' } }
+    const metricFinish = !!useOverride && Object.keys(overrideTex).length > 0
+    const bodyMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { metricFinish, woodGrain: overrideMat?.category === "wood", furnitureSurface: bodySurface } }
+    const cushionMaterialProps = { ...normalizeMaterialProps(useOverride ? overrideTex : {}), userData: { metricFinish, woodGrain: overrideMat?.category === "wood", furnitureSurface: 'upholstery' } }
     const showTextures = React.useContext(SceneTextures)
 
     const handleClick = (e: any) => {
@@ -291,7 +306,7 @@ export function FurnitureMesh({
         )
     }, [f.type, f.variant, f.orientation, f.targetWidth, f.targetHeight, f.targetDepth, s])
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const root = groupRef.current
         if (!root) return
         root.traverse((obj) => {
@@ -317,7 +332,8 @@ export function FurnitureMesh({
                 }
             }
         })
-    }, [opacity, itemTransparent, f.type, f.variant, f.materialId, f.materialTint, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
+        if (metricFinish) return mapFurnitureUV(root, root.scale.toArray(), true)
+    }, [metricFinish, s, f.targetWidth, f.targetHeight, f.targetDepth, f.orientation, opacity, itemTransparent, f.type, f.variant, f.materialId, f.materialTint, f.finishPalette, useOverride, overrideTex, overrideMat, showTextures])
 
     return (
         <group
@@ -502,10 +518,10 @@ export function FurnitureMesh({
             {f.type === 'wardrobe' && (
                 <group>
                     <RoundedBox args={[1.9 * s, 1.9 * s, 0.62 * s]} radius={0.03 * s} smoothness={6} position={[0, 0.95 * s, 0]} castShadow receiveShadow>
-                        <meshStandardMaterial color="#3A2E22" roughness={0.6} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#3A2E22"} roughness={0.6} />
                     </RoundedBox>
-                    <mesh position={[-0.48 * s, 0.95 * s, 0.32 * s]}><boxGeometry args={[0.88 * s, 1.82 * s, 0.02 * s]} /><meshStandardMaterial color="#4E3C28" roughness={0.4} /></mesh>
-                    <mesh position={[0.48 * s, 0.95 * s, 0.32 * s]}><boxGeometry args={[0.88 * s, 1.82 * s, 0.02 * s]} /><meshStandardMaterial color="#4E3C28" roughness={0.4} /></mesh>
+                    <mesh position={[-0.48 * s, 0.95 * s, 0.32 * s]}><boxGeometry args={[0.88 * s, 1.82 * s, 0.02 * s]} /><meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#4E3C28"} roughness={0.4} /></mesh>
+                    <mesh position={[0.48 * s, 0.95 * s, 0.32 * s]}><boxGeometry args={[0.88 * s, 1.82 * s, 0.02 * s]} /><meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#4E3C28"} roughness={0.4} /></mesh>
                     <mesh position={[-0.08 * s, 0.95 * s, 0.33 * s]}><cylinderGeometry args={[0.015 * s, 0.015 * s, 0.12 * s, 10]} /><meshStandardMaterial color="#C0A870" roughness={0.2} metalness={0.6} /></mesh>
                     <mesh position={[0.08 * s, 0.95 * s, 0.33 * s]}><cylinderGeometry args={[0.015 * s, 0.015 * s, 0.12 * s, 10]} /><meshStandardMaterial color="#C0A870" roughness={0.2} metalness={0.6} /></mesh>
                 </group>
@@ -700,10 +716,10 @@ export function FurnitureMesh({
             {f.type === 'chimney' && (
                 <group position={[0, 1.5 * s, 0]}>
                     <RoundedBox args={[0.45 * s, 0.55 * s, 0.25 * s]} radius={0.015 * s} smoothness={6} castShadow>
-                        <meshStandardMaterial color="#5A5D62" roughness={0.4} metalness={0.4} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#5A5D62"} roughness={0.4} metalness={0.4} />
                     </RoundedBox>
                     <RoundedBox args={[0.9 * s, 0.1 * s, 0.55 * s]} radius={0.01 * s} smoothness={6} position={[0, 0.275 * s + 0.05 * s, 0]} castShadow>
-                        <meshStandardMaterial color="#3E4044" roughness={0.35} metalness={0.5} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#3E4044"} roughness={0.35} metalness={0.5} />
                     </RoundedBox>
                 </group>
             )}
@@ -746,16 +762,16 @@ export function FurnitureMesh({
                 <group>
                     <mesh position={[-0.43 * s, 0.425 * s, 0]}>
                         <boxGeometry args={[0.04 * s, 0.85 * s, 0.32 * s]} />
-                        <meshStandardMaterial color="#6B5138" roughness={0.7} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#6B5138"} roughness={0.7} />
                     </mesh>
                     <mesh position={[0.43 * s, 0.425 * s, 0]}>
                         <boxGeometry args={[0.04 * s, 0.85 * s, 0.32 * s]} />
-                        <meshStandardMaterial color="#6B5138" roughness={0.7} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#6B5138"} roughness={0.7} />
                     </mesh>
                     {[0, 1, 2].map(i => (
                         <mesh key={i} position={[0, (0.85 / 3) * (i + 0.5) * s, 0]} castShadow>
                             <boxGeometry args={[0.86 * s, 0.03 * s, 0.32 * s]} />
-                            <meshStandardMaterial color="#7A5F42" roughness={0.7} />
+                            <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#7A5F42"} roughness={0.7} />
                         </mesh>
                     ))}
                 </group>
@@ -780,7 +796,7 @@ export function FurnitureMesh({
                 <group position={[0, 1.2 * s, 0]}>
                     <mesh castShadow receiveShadow>
                         <boxGeometry args={[1.2 * s, 2.4 * s, 0.025 * s]} />
-                        <meshStandardMaterial color="#E4DDCF" roughness={0.35} metalness={0.02} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#E4DDCF"} roughness={0.35} metalness={0.02} />
                     </mesh>
                     {Array.from({ length: 8 }, (_, i) => {
                         const gx = -0.52 * s + (1.04 * s / 7) * i
@@ -797,7 +813,7 @@ export function FurnitureMesh({
                 <group position={[0, 1.5 * s, 0]}>
                     <mesh castShadow>
                         <boxGeometry args={[0.9 * s, 0.7 * s, 0.035 * s]} />
-                        <meshStandardMaterial color="#3A2E22" roughness={0.5} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#3A2E22"} roughness={0.5} />
                     </mesh>
                     <mesh position={[0, 0, 0.019 * s]}>
                         <boxGeometry args={[0.8 * s, 0.6 * s, 0.008 * s]} />
@@ -1522,12 +1538,12 @@ export function FurnitureMesh({
             {f.type === 'kitchen_countertop_slab' && (
                 <group>
                     <RoundedBox args={[1.18 * s, 0.05 * s, 0.6 * s]} radius={0.008 * s} smoothness={8} position={[0, 0.88 * s, 0]} castShadow receiveShadow>
-                        <meshStandardMaterial color="#3A3835" roughness={0.15} metalness={0.05} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#3A3835"} roughness={0.15} metalness={0.05} />
                     </RoundedBox>
                     {/* Front lip / edge detail */}
                     <mesh position={[0, 0.855 * s, 0.29 * s]} castShadow>
                         <boxGeometry args={[1.18 * s, 0.02 * s, 0.02 * s]} />
-                        <meshStandardMaterial color="#2E2C2A" roughness={0.2} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#2E2C2A"} roughness={0.2} />
                     </mesh>
                 </group>
             )}
@@ -1611,7 +1627,7 @@ export function FurnitureMesh({
                 <group position={[0, 1.15 * s, 0]}>
                     <mesh castShadow receiveShadow>
                         <boxGeometry args={[1.0 * s, 0.55 * s, 0.02 * s]} />
-                        <meshStandardMaterial color="#EFEAE0" roughness={0.15} metalness={0.05} />
+                        <meshStandardMaterial key={materialKey} {...bodyMaterialProps} color={useOverride ? bodyColor : "#EFEAE0"} roughness={0.15} metalness={0.05} />
                     </mesh>
                     {/* Subtle grout lines, subway-tile look */}
                     {Array.from({ length: 4 }, (_, i) => (

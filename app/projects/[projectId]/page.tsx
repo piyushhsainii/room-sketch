@@ -1,9 +1,10 @@
 "use client";
 
 import { canApplyCommittedRevision } from '@/lib/live-agent/revision-refresh';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { FloorPlanState } from "@/components/workspace/lib/constants";
 import type { ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
 import type { SceneConfig } from "@/components/workspace/lib/scene-config"
@@ -26,7 +27,23 @@ const FloorPlanEditor = dynamic(
 );
 
 function ProjectLoading({ label }: { label: string }) {
-    return <div role="status" className="grid min-h-screen place-items-center">{label}</div>;
+    const reduced = useReducedMotion();
+    return <motion.div role="status" aria-live="polite" exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .22 }} className="pointer-events-none fixed inset-0 z-50 flex min-h-screen flex-col gap-3 bg-neutral-50 p-4">
+        <div aria-hidden="true" className="ra-skeleton h-12 w-full rounded-xl" />
+        <div aria-hidden="true" className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="ra-skeleton hidden rounded-xl lg:block" />
+            <div className="ra-skeleton min-h-[60vh] rounded-xl" />
+            <div className="ra-skeleton hidden rounded-xl lg:block" />
+        </div>
+        <p className="text-center text-sm text-neutral-600">{label}</p>
+    </motion.div>;
+}
+
+function ProjectLoadingHandoff({ loading = false, children }: { loading?: boolean; children?: ReactNode }) {
+    return <>
+        <AnimatePresence>{loading && <ProjectLoading key="project-loading" label="Loading floor plan..." />}</AnimatePresence>
+        {children}
+    </>;
 }
 
 export default function ProjectViewerPage() {
@@ -155,18 +172,18 @@ export default function ProjectViewerPage() {
 
     if (loading) {
         return (
-            <ProjectLoading label="Loading floor plan..." />
+            <ProjectLoadingHandoff loading />
         );
     }
 
     if (error || !project) {
         return (
-            <PageFailure
+            <ProjectLoadingHandoff><PageFailure
                 title={errorStatus === 401 ? "Sign in to open this project" : errorStatus === 404 || errorStatus === 403 ? "Project unavailable" : "Could not load this project"}
                 message={error ?? "This project could not be found."}
                 onRetry={() => setLoadAttempt(attempt => attempt + 1)}
                 signInHref={errorStatus === 401 ? loginHref : undefined}
-            />
+            /></ProjectLoadingHandoff>
         );
     }
 
@@ -254,7 +271,7 @@ export default function ProjectViewerPage() {
             (rawState?.floorPlanState && migrateToMultiFloor(rawState.floorPlanState));
 
         return (
-          <>
+          <ProjectLoadingHandoff>
             <FloorPlanEditor
                 key={`${projectId}/${editorInstance}`}
                 projectId={project.id}
@@ -282,17 +299,17 @@ export default function ProjectViewerPage() {
                     void clearEditorDraft(projectId, local.base || null, local.savedAt, local.tabId ?? 'legacy').catch(() => {});
                     setDraft(undefined);
                 }} />}
-          </>
+          </ProjectLoadingHandoff>
         );
     }
 
     // AI-extracted floor plan - original extraction flow, unchanged, out of
     // multi-floor scope per Phase 3 discussion.
     return (
-        <WorkspaceContainer
+        <ProjectLoadingHandoff><WorkspaceContainer
             projectId={project.id}
             floorplanUrl={project.floorplan_url}
             onExit={() => router.push("/dashboard")}
-        />
+        /></ProjectLoadingHandoff>
     );
 }

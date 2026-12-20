@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { paymentGateEnabled } from "@/lib/payment-gate";
+import { PLANS } from "@/lib/plan";
 import { isWaitlistMode } from "@/lib/flags";
 
 interface FaqItem {
@@ -11,7 +13,7 @@ interface FaqItem {
 const FAQS: FaqItem[] = [
     {
         q: "Can I design with Codex or Claude Code?",
-        a: "Yes. RoomSketch MCP lets your assistant inspect projects, create rectangular rooms, place built-in furniture, and preview changes before saving. MCP access is included on Free and Pro; project and material limits follow your plan. Connect directly from your CLI or use the local Claude Code plugin template in our MCP guide. Your assistant provider may charge separately.",
+        a: "Yes. RoomSketch MCP lets your assistant inspect projects, create rectangular rooms, place built-in furniture, and preview changes before saving. MCP uses the same project and material access as the editor. Connect directly from your CLI or use the local Claude Code plugin template in our MCP guide. Your assistant provider may charge separately.",
     },
     {
         q: "What is RoomSketch?",
@@ -19,19 +21,21 @@ const FAQS: FaqItem[] = [
     },
     {
         q: "Is it free to use?",
-        a: "Yes. The Free plan includes one project with the full floor plan editor, live 3D preview, and undo history — no credit card required. Walk Mode and full scene finishes are available on Pro.",
+        a: paymentGateEnabled()
+            ? `Yes. Free includes ${PLANS.free.projectLimit} project, live 3D preview, 2D exports and share links. No credit card required.`
+            : "Yes. During development all features and unlimited projects are free.",
     },
     {
         q: "Do I need to install anything?",
         a: "No. RoomSketch runs entirely in your browser — no plugins, downloads, or software installs, for you or anyone you share a plan with.",
     },
-    {
-        q: "What's the difference between Free, Pro, and Studio?",
-        a: "Free gives you one project with the core editor and 3D preview. Pro unlocks unlimited projects, Walk Mode, full scene finishes, and client share links. Studio adds a team workspace for agencies and real estate teams working across multiple projects.",
-    },
+    ...(paymentGateEnabled() ? [{
+        q: "What's the difference between Free and Pro?",
+        a: `Free includes ${PLANS.free.projectLimit} project. Pro includes ${PLANS.pro.projectLimit} projects, the full material library, 3D snapshot exports and custom GLB imports.`,
+    }] : []),
     {
         q: "Can I share a floor plan with a client?",
-        a: "On Pro and Studio, you can generate a share link so clients can open your model on any device — no account or plugin needed on their end.",
+        a: "Yes. You can generate a share link so clients can open your model on any device — no account or plugin needed on their end.",
     },
     {
         q: "Is my floor plan data private?",

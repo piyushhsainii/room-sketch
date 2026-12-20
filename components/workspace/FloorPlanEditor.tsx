@@ -1,5 +1,7 @@
 'use client'
 
+import { AnimatePresence } from 'motion/react'
+import { capture } from '@/lib/product-analytics'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu'
 import { WorkspaceViewTabs, type WorkspaceView } from './WorkspaceViewTabs'
@@ -48,6 +50,7 @@ import { normalizeWallSegments, splitWallSegment } from './lib/wall-segments'
 import { DragKindEntry, DragOrigin, pastThreshold, runActiveDrag } from '@/lib/drag-controller'
 import { FloatingMenu } from '../ui/FloatingMenu'
 import { CameraViewPickerV2 } from '../ui/CameraViewPicker'
+import { CreatorMode } from './CreatorMode'
 import { deriveFlatPlan2D } from './lib/export/flatten2d'
 import { WeatherControl } from '../ui/WeatherControl'
 import { PlacedStairs, StairsType } from './lib/stairs-constants'
@@ -72,6 +75,8 @@ import type { SceneConfig } from './lib/scene-config'
 export type { SceneConfig, RoomSceneConfig } from './lib/scene-config'
 import { useProjectDocument } from './hooks/useProjectDocument'
 import { PracticalTools } from './PracticalTools'
+import { drawReview, reviewLines } from './lib/review-lines'
+const DesignReview = dynamic(() => import('./DesignReview'), { ssr: false })
 import { ProjectReviews, type ReviewPin, type ReviewPoint } from './ProjectReviews'
 import reviewStyles from './WorkspaceReviews.module.css'
 import { TracingUnderlay } from './TracingUnderlay'
@@ -278,6 +283,9 @@ export default function FloorPlanEditor({
     }
     const [walkMode, setWalkMode] = useState(false)
     const [projectToolsOpen, setProjectToolsOpen] = useState(false)
+    const [reviewOpen, setReviewOpen] = useState(false)
+    const [overlay, setOverlay] = useState<{ floors: typeof floors; floor: string; marks: ReturnType<typeof reviewLines> }>()
+    const marks = overlay?.floors === floors && overlay.floor === activeFloorId ? overlay.marks : undefined
     const exitWalk = useCallback(() => setWalkMode(false), [])
     const walkPoseRef = useRef<WalkPose | null>(null)
     useEffect(() => {
@@ -797,6 +805,7 @@ export default function FloorPlanEditor({
                 sceneConfig.showFurniture, sceneConfig.showLabels, planClarity, displayUnit
             )
             drawAlignmentGuides(ctx, fpRef.current, selectedId, pan, zoom)
+            if (marks) drawReview(ctx, marks, pan, PX_PER_M * zoom)
             if (revisionHighlights?.length) {
                 ctx.save()
                 for (const marker of revisionMarkers(fpRef.current, activeFloorId, revisionHighlights)) {
@@ -815,7 +824,7 @@ export default function FloorPlanEditor({
             }
         })
     }, [tool, selectedId, selectedIds, zoom, pan, overlappingIds, sceneConfig.showFurniture, sceneConfig.showLabels, planClarity, displayUnit,
-        revisionHighlights, activeFloorId])
+        revisionHighlights, activeFloorId, marks])
 
     useEffect(() => {
         scheduleRedraw()
@@ -2055,6 +2064,7 @@ export default function FloorPlanEditor({
                 const curtain: PlacedFurniture = { ...mount, id: uid(), type: selectedFurnitureType, scale: 1 }
                 pushHistory()
                 setFp(prev => ({ ...prev, furniture: [...(prev.furniture ?? []), curtain] }))
+                capture('furniture_placed')
                 setSelectedId(curtain.id)
                 return
             }
@@ -2073,6 +2083,7 @@ export default function FloorPlanEditor({
             }
             pushHistory()
             setFp(prev => ({ ...prev, furniture: [...(prev.furniture ?? []), newF] }))
+            capture('furniture_placed')
             return
         }
         if (tool === 'annotate') {
@@ -3145,6 +3156,7 @@ export default function FloorPlanEditor({
                     pushHistory()
                     setFp(prev => ({ ...prev, rooms: [...prev.rooms, newRoom] }))
                     setSelectedId(newRoom.id)
+                    capture('room_drawn')
                 }
             }
             setPencilPoints([])
@@ -3174,6 +3186,7 @@ export default function FloorPlanEditor({
                 pushHistory()
                 setFp(prev => ({ ...prev, rooms: [...prev.rooms, newRoom] }))
                 setSelectedId(newRoom.id)
+                capture('room_drawn')
             }
         }
     }, [tool, pencilPoints, pushHistory])
@@ -3408,6 +3421,12 @@ export default function FloorPlanEditor({
 
     const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('split')
     const previewOpen = workspaceView !== '2d'
+    useEffect(() => {
+        if (!onSave) return
+        capture('editor_opened')
+        if (workspaceView === '3d') capture('preview_opened')
+        if (walkMode) capture('walkthrough_started')
+    }, [onSave, workspaceView, walkMode])
     const setPreviewOpen = useCallback((value: boolean | ((open: boolean) => boolean)) => {
         setWorkspaceView(current => {
             const next = typeof value === 'function' ? value(current !== '2d') : value
@@ -3494,6 +3513,7 @@ export default function FloorPlanEditor({
         // Previews are derived from this saved revision on the server, never
         // from the current camera or edits made while the save is pending.
         await onSave(plan, sceneConfig)
+        capture('project_saved')
         setLastSavedSnapshot({ plan, sceneConfig })
     }, [onSave, getProjectFloorPlanForSave])
 
@@ -3643,7 +3663,38 @@ export default function FloorPlanEditor({
 
     return (
         <>
-            <PracticalTools open={projectToolsOpen} onClose={() => setProjectToolsOpen(false)}
+            {reviewOpen && <DesignReview key={activeFloorId} plan={projectDocument} unit={displayUnit}
+                onClose={() => setReviewOpen(false)}
+                onApply={move => {
+                    if (fpRef.current !== fp) return
+                    pushHistory()
+                    setFp(prev => ({ ...prev, furniture: prev.furniture.map(item => item.id === move.id
+                        ? { ...item, x: move.x, z: move.z } : item) }))
+                    setOverlay(undefined)
+                    setSelectedId(move.id)
+                    setReviewOpen(false)
+                }}
+                onShow={(result, focus) => {
+                    setOverlay({ floors, floor: activeFloorId, marks: reviewLines(result) })
+                    setReviewOpen(false)
+                    if (!focus) return
+                    setTool('select')
+                    setSheetOpen(false)
+                    setSelectedId(focus.id)
+                    if (workspaceView === '3d') setWorkspaceView('split')
+                    requestAnimationFrame(() => {
+                        const canvas = canvasRef.current
+                        if (!canvas) return
+                        const nextZoom = Math.max(zoomRef.current, 1)
+                        const nextPan = { x: canvas.width / 2 - focus.point.x * PX_PER_M * nextZoom,
+                            y: canvas.height / 2 - focus.point.z * PX_PER_M * nextZoom }
+                        panRef.current = nextPan
+                        zoomRef.current = nextZoom
+                        setPan(nextPan)
+                        setZoom(nextZoom)
+                    })
+                }} />}
+            <PracticalTools onReview={() => { setProjectToolsOpen(false); setReviewOpen(true) }} open={projectToolsOpen} onClose={() => setProjectToolsOpen(false)}
                 projectId={projectId} plan={projectDocument} config={sceneConfig}
                 onChangeFloor={state => { pushHistory(); setFp(state) }}
                 onRestore={(plan, config) => {
@@ -3734,8 +3785,10 @@ export default function FloorPlanEditor({
 
                     />
                 </div>
-                {floorTransition.loading && <WorkspaceLoading label={floorTransition.label} />}
-                {workspaceTransition.loading && <WorkspaceLoading label={workspaceTransition.label} />}
+                <AnimatePresence>
+                    {floorTransition.loading && <WorkspaceLoading key="floor" label={floorTransition.label} />}
+                    {workspaceTransition.loading && <WorkspaceLoading key="workspace" label={workspaceTransition.label} />}
+                </AnimatePresence>
                 {/* ── Body ─────────────────────────────────────────────────────────── */}
                 <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0, position: 'relative' }}>
 
@@ -3778,6 +3831,8 @@ export default function FloorPlanEditor({
 
                     <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', position: 'relative' }}>
                     {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
+                    {!walkMode && marks && <button type="button" onClick={() => setOverlay(undefined)}
+                        className="absolute bottom-16 left-3 z-40 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-900 shadow">Hide review overlay ×</button>}
                     {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 60, zIndex: 35 }}>
                         <WorkspaceViewTabs value={workspaceView} onChange={setWorkspaceView} />
                     </div>}
@@ -3965,6 +4020,7 @@ export default function FloorPlanEditor({
                                         onChangeObject={updateFromPreview}
                                         onChangeFloor={updateFloorFromPreview}
                                         overlappingIds={overlappingIds}
+                                        reviewMarks={photorealistic ? undefined : marks}
                                         revisionHighlights={revisionHighlights}
                                         cutoutDrawInProgress={cutoutArmed}
                                     />
@@ -4003,6 +4059,7 @@ export default function FloorPlanEditor({
                             photorealisticUnavailable={!previewOpen || inspection !== 'solid' || interactiveMode || cutoutArmed}
                             onTogglePhotorealistic={() => setPhotorealistic(value => !value)}
                             onOpenProjectTools={() => setProjectToolsOpen(true)}
+                            onOpenReview={() => setReviewOpen(true)}
                             walkMode={walkMode}
                             onToggleWalkMode={() => workspaceTransition.run('Preparing walk mode…', () => setWalkMode(w => !w))}
                             interactiveMode={interactiveMode}
@@ -4019,10 +4076,15 @@ export default function FloorPlanEditor({
                             onToggleShowTextures={() => setShowTextures(value => !value)}
                             lightsEnabled={sceneConfig.lightsEnabled !== false}
                             onToggleLights={() => setSceneConfig(current => ({ ...current, lightsEnabled: current.lightsEnabled === false }))}
-                            previewOpen={previewOpen}
-                            onTogglePreview={() => { if (previewOpen) setPhotorealistic(false); setPreviewOpen(o => !o) }}
                             cameraViewPickerSlot={
-                                scene3DRef && onSave !== undefined ? (
+                                <>
+                                <CreatorMode scene={scene3DRef} views={fp.savedViews ?? []}
+                                    disabled={!previewOpen || interactiveMode || photorealistic || cutoutArmed}
+                                    onChange={savedViews => {
+                                        pushHistory()
+                                        setFp(previous => ({ ...previous, savedViews }))
+                                    }} />
+                                {onSave !== undefined ? (
                                     <CameraViewPickerV2
                                         embedded
                                         fp={fp}
@@ -4032,7 +4094,8 @@ export default function FloorPlanEditor({
                                         scene3DRef={scene3DRef}
                                         onSave={handleSave}
                                     />
-                                ) : null
+                                ) : null}
+                                </>
                             }
                         />
                     </div>,

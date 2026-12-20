@@ -1,3 +1,6 @@
+import { createClient } from '@/lib/supabase/client'
+import { readPreferences, measurementUnits, type Unit } from '@/lib/account-preferences'
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
 import type { FloorPlanState } from './lib/constants'
@@ -5,14 +8,19 @@ import type { ProjectFloorPlan } from './lib/floor-data'
 import type { SceneConfig } from './lib/scene-config'
 import { canonicalJSON, comparePlans, measureProject, measurementsCSV } from './lib/practical-features'
 import { checkpoints, saveCheckpoint, type LocalCheckpoint } from './lib/practical-storage'
+import { RoomFit } from './RoomFit'
 import { TraceImport } from './TraceImport'
 import { ProjectReviews } from './ProjectReviews'
 import { editorMenuTheme, menuButton } from '../ui/editor-menu-theme'
 import { WORKSPACE_TEMPLATES, type WorkspaceTemplate } from '../dashboard/workspaceTemplates'
 import { finishModernOffice } from '../dashboard/officeFinish'
 
-export function PracticalTools({ open, onClose, projectId, plan, config, onRestore, onChangeFloor }: {
-    open: boolean; onClose: () => void; projectId?: string
+function namedCheckpoint(projectKey: string, plan: ProjectFloorPlan, config: SceneConfig, label: string): LocalCheckpoint {
+    return { id: crypto.randomUUID(), projectKey, label, savedAt: Date.now(), plan, config }
+}
+
+export function PracticalTools({ open, onReview, onClose, projectId, plan, config, onRestore, onChangeFloor }: {
+    open: boolean; onReview?: () => void; onClose: () => void; projectId?: string
     plan: ProjectFloorPlan; config: SceneConfig
     onRestore: (plan: ProjectFloorPlan, config: SceneConfig) => void
     onChangeFloor: (state: FloorPlanState) => void
@@ -39,8 +47,17 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
     const initial = useRef({ plan, config })
     const generation = useRef(0)
     const fp = plan.floors.find(floor => floor.id === plan.activeFloorId)!.state
-    const quantities = useMemo(() => measureProject(plan), [plan])
-    const checkpoint = entries.find(entry => entry.id === selected)
+    const [unit, setUnit] = useState<Unit>('metric')
+    useEffect(() => {
+        if (!open || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return
+        const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
+            setUnit(readPreferences(session?.user.user_metadata, '').unit)
+        })
+        return () => subscription.unsubscribe()
+    }, [open])
+    const units = measurementUnits(unit)
+    const quantities = useMemo(() => open ? measureProject(plan) : [], [open, plan])
+    const checkpoint = open ? entries.find(entry => entry.id === selected) : undefined
     const diff = useMemo(() => checkpoint ? comparePlans(checkpoint.plan, plan) : null, [checkpoint, plan])
     const sceneChanged = useMemo(() => checkpoint ? canonicalJSON(checkpoint.config) !== canonicalJSON(config) : false, [checkpoint, config])
 
@@ -77,7 +94,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
         if (!name.trim()) return
         setBusy(true); setError('')
         try {
-            const entry = { id: crypto.randomUUID(), projectKey, label: name.trim().slice(0, 100), savedAt: Date.now(), plan, config }
+            const entry = namedCheckpoint(projectKey, plan, config, name.trim().slice(0, 100))
             await saveCheckpoint(entry)
             setEntries(await checkpoints(projectKey))
             setSelected(entry.id); setName(''); setStatus('Alternative saved on this device.')
@@ -88,7 +105,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
         if (!checkpoint) return
         setBusy(true); setError('')
         try {
-            await saveCheckpoint({ id: crypto.randomUUID(), projectKey, label: 'Before restoring ' + checkpoint.label, savedAt: Date.now(), plan, config })
+            await saveCheckpoint(namedCheckpoint(projectKey, plan, config, 'Before restoring ' + checkpoint.label))
             onRestore(structuredClone(checkpoint.plan), structuredClone(checkpoint.config))
             setEntries(await checkpoints(projectKey))
             setSelected(''); setStatus('Checkpoint restored. Save Floor Plan to update the cloud project.')
@@ -100,8 +117,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
         setError('')
         try {
             const layout = template.create()
-            await saveCheckpoint({ id: crypto.randomUUID(), projectKey, label: 'Before loading ' + template.label,
-                savedAt: Date.now(), plan, config })
+            await saveCheckpoint(namedCheckpoint(projectKey, plan, config, 'Before loading ' + template.label))
             setEntries(await checkpoints(projectKey))
             onRestore(layout.plan, layout.sceneConfig)
             setSelected('')
@@ -113,7 +129,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
         }
     }
     function download() {
-        const url = URL.createObjectURL(new Blob(['\uFEFF', measurementsCSV(plan)], { type: 'text/csv;charset=utf-8' }))
+        const url = URL.createObjectURL(new Blob(['\uFEFF', measurementsCSV(plan, unit)], { type: 'text/csv;charset=utf-8' }))
         const anchor = document.createElement('a')
         anchor.href = url; anchor.download = 'roomsketch-quantities.csv'; anchor.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -122,7 +138,7 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
         setBusy(true); setError('')
         try {
             const finished = finishModernOffice(plan, config)
-            await saveCheckpoint({ id: crypto.randomUUID(), projectKey, label: 'Before modern office finishes', savedAt: Date.now(), plan, config })
+            await saveCheckpoint(namedCheckpoint(projectKey, plan, config, 'Before modern office finishes'))
             onRestore(finished.plan, finished.sceneConfig)
             setEntries(await checkpoints(projectKey)); setSelected('')
             setStatus('Modern office finishes and connected stairwells applied. Save Floor Plan to update this project.')
@@ -152,6 +168,10 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
                     <button type="button" disabled={busy} onClick={applyOfficeFinish} className={menuButton + ' border border-neutral-300'}>Apply modern office finishes</button>
                 </>}
             </details>
+            {onReview && <button type="button" onClick={onReview} className={menuButton + ' w-full border border-neutral-300'}>
+                Design Intelligence · Check furniture, doors and routes
+            </button>}
+            {open && <RoomFit key={unit} plan={fp} unit={unit} />}
             <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-semibold">Measurements and quantities</h3>
@@ -159,9 +179,9 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
                 </div>
                 <p className="text-xs leading-5 text-neutral-500">Areas are gross sums of defined spaces. Overlapping spaces are counted separately. Cutout regions are excluded as spaces. Perimeters include shared boundaries.</p>
                 {quantities.map(floor => <details key={floor.id} className="rounded-xl border border-neutral-200 p-3" open={floor.id === plan.activeFloorId}>
-                    <summary className="cursor-pointer text-sm font-medium">{floor.label} · {floor.area.toFixed(2)} m² · {floor.spaces.length} spaces</summary>
+                    <summary className="cursor-pointer text-sm font-medium">{floor.label} · {units.area(floor.area).toFixed(2)} {units.areaLabel} · {floor.spaces.length} spaces</summary>
                     <table className="mt-3 w-full text-left text-sm"><thead><tr><th scope="col">Space</th><th scope="col">Area</th><th scope="col">Perimeter</th></tr></thead>
-                        <tbody>{floor.spaces.map(space => <tr key={space.id}><td className="py-1">{space.label}</td><td>{space.area.toFixed(2)} m²</td><td>{space.perimeter.toFixed(2)} m</td></tr>)}</tbody>
+                        <tbody>{floor.spaces.map(space => <tr key={space.id}><td className="py-1">{space.label}</td><td>{units.area(space.area).toFixed(2)} {units.areaLabel}</td><td>{units.length(space.perimeter).toFixed(2)} {units.lengthLabel}</td></tr>)}</tbody>
                     </table>
                     <ul className="mt-2 flex flex-wrap gap-2 text-xs text-neutral-600">{floor.counts.map(([type, count]) => <li key={type} className="rounded-lg bg-neutral-100 px-2 py-1">{type.replaceAll('_', ' ')} × {count}</li>)}</ul>
                 </details>)}
@@ -188,12 +208,12 @@ export function PracticalTools({ open, onClose, projectId, plan, config, onResto
             </section>
             <section className="space-y-3 border-t border-neutral-200 pt-5">
                 <h3 className="font-semibold">Trace a floor plan</h3>
-                <TraceImport onApply={image => { onChangeFloor({ ...fp, tracingImage: image }); setStatus('Calibrated image added to the active floor.') }} />
+                <TraceImport unit={unit} onApply={image => { onChangeFloor({ ...fp, tracingImage: image }); setStatus('Calibrated image added to the active floor.') }} />
                 {fp.tracingImage && <div className="grid grid-cols-2 gap-3 text-sm">
                     {(['x', 'z'] as const).map(axis => <label key={axis}>Image {axis.toUpperCase()} (m)<input type="number" step="0.1" value={fp.tracingImage![axis]}
                         onChange={event => { const value = Number(event.target.value); if (Number.isFinite(value)) onChangeFloor({ ...fp, tracingImage: { ...fp.tracingImage!, [axis]: value } }) }}
                         className="mt-1 w-full rounded-lg border border-neutral-200 p-2" /></label>)}
-                    <label className="col-span-2">Opacity<input type="range" min="0.05" max="1" step="0.05" value={fp.tracingImage.opacity}
+                    <label className="col-span-2">Opacity<VelocityRange type="range" min="0.05" max="1" step="0.05" value={fp.tracingImage.opacity}
                         onChange={event => onChangeFloor({ ...fp, tracingImage: { ...fp.tracingImage!, opacity: Number(event.target.value) } })} className="block w-full" /></label>
                     <button type="button" onClick={() => onChangeFloor({ ...fp, tracingImage: undefined })} className={menuButton + ' border border-neutral-200'}>Remove tracing image</button>
                 </div>}

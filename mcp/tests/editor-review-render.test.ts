@@ -50,6 +50,13 @@ chromium('captures the staged model through the actual editor Canvas', async () 
   const result = await renderEditorReview(document, floor, ['cutaway', 'exterior', 'eye_level']);
   expect(result.evidence.map(view => view.view)).toEqual(['cutaway', 'exterior', 'eye_level']);
   const buffers = result.images.map(image => Buffer.from(image.data, 'base64'));
+  if (process.env.ROOMSKETCH_CAPTURE_FIXTURE === 'true') {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    await mkdir('artifacts/review-fixture', { recursive: true });
+    for (const [index, buffer] of buffers.entries()) {
+      await writeFile('artifacts/review-fixture/' + result.evidence[index].view + '.jpg', buffer);
+    }
+  }
   expect(new Set(result.images.map(image => image.data)).size).toBe(3);
   for (const buffer of buffers) {
     expect(buffer.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));

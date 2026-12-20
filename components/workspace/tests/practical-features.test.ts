@@ -1,3 +1,4 @@
+import { preferenceMetadata, readPreferences, measurementUnits } from '@/lib/account-preferences'
 import { DEFAULT_FP } from '../lib/constants'
 import { DEFAULT_ROOF, type ProjectFloorPlan } from '../lib/floor-data'
 import { applyDimensionLocks, calibrationScale, comparePlans, measureProject, measurementsCSV } from '../lib/practical-features'
@@ -24,6 +25,27 @@ test('CSV quotes names and neutralizes spreadsheet formulas', () => {
     const csv = measurementsCSV(project)
     expect(csv).toContain('"\'=SUM(1,2)"""')
     expect(csv).toContain('"12.00","14.00"')
+})
+
+test('account preferences round trip without sending email or unrelated metadata', () => {
+    const fields = preferenceMetadata({ fullName: '  Ada  ', unit: 'imperial' })
+    expect(fields).toEqual({ full_name: 'Ada', roomsketch_unit: 'imperial' })
+    expect(readPreferences(fields, 'a@example.com')).toEqual({ fullName: 'Ada', unit: 'imperial' })
+    expect(readPreferences({ full_name: 42, roomsketch_unit: 'other' }, 'a@example.com')).toEqual({ fullName: 'a', unit: 'metric' })
+    expect(() => preferenceMetadata({ fullName: '  ', unit: 'metric' })).toThrow()
+})
+
+test('imperial calibration and CSV preserve metric geometry and CSV defaults', () => {
+    const units = measurementUnits('imperial')
+    const metres = units.toMetres(10)
+    expect(metres).toBeCloseTo(3.048)
+    expect(units.length(metres)).toBeCloseTo(10)
+    expect(calibrationScale({ x: 0, y: 0 }, { x: 100, y: 0 }, metres)).toBeCloseTo(0.03048)
+    const project = plan()
+    const csv = measurementsCSV(project, 'imperial')
+    expect(csv).toContain('"Area (ft2)","Perimeter (ft)"')
+    expect(csv).toContain('"129.17","45.93"')
+    expect(measurementsCSV(project)).toContain('"12.00","14.00"')
 })
 
 test('dimension locks preserve the opposite wall when resizing from the west', () => {

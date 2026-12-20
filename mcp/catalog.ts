@@ -1,3 +1,4 @@
+import { directionMetadata } from './furniture-direction';
 import { stairTypes, railingStyles } from './stair-schema';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
@@ -66,7 +67,7 @@ export function furnitureCatalog() {
   }).map(entry => {
     const model = FURNITURE_MODELS[entry.type]!;
     const home = compactHome(entry.type);
-    return { id: entry.type, label: entry.label, category: entry.category,
+    return { id: entry.type, label: entry.label, category: entry.category, ...directionMetadata(entry.type),
       ...(home && { facing_at_zero: '-Z/north', resizable: true, default_height_offset: home.lift }),
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
@@ -77,7 +78,7 @@ export function furnitureCatalog() {
   });
   return [...library, ...Object.entries(CUSTOM_ASSETS).map(([id, { label, size }]) => ({
     id, label, category: isGamingAsset(id) ? GAMING_ASSETS[id].category : 'custom', width: size[0], height: size[1], depth: size[2], customizable_glb: true,
-    ...(isRug(id) && { finishes: Object.keys(RUG_FINISHES), layer: 'floor' }),
+    ...directionMetadata(id), ...(isRug(id) && { finishes: Object.keys(RUG_FINISHES), layer: 'floor' }),
     suitable_for: furnitureUses[id], ...(id === 'custom_model' ? { shape_assembly: true } : {}),
   }))];
 }

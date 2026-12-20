@@ -1,3 +1,4 @@
+import { stairPreview } from './stair-preview';
 import { Vector3 } from 'three';
 import { getBuiltInViews, type CameraView } from '@/components/workspace/lib/camera';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
@@ -162,18 +163,24 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
   }
   for (const stair of fp.stairs) {
     if (!stair?.id || !Number.isFinite(stair.width) || !Number.isFinite(stair.depth)) continue;
-    const height = stair.rise ?? fp.roomHeight;
     const color = materialColor(stair.materialId, '#b9aa91');
-    const x = stair.x + stair.width / 2, z = stair.z + stair.depth / 2;
-    if (stair.type !== 'stairs-straight') {
-      box(x, 0, z, stair.width, Math.min(height, .24), stair.depth, -stair.rotation, color);
-      continue;
-    }
-    const steps = Math.min(48, Math.max(3, stair.steps ?? Math.ceil(height / .185)));
-    for (let i = 0; i < steps; i++) {
-      const offset = stair.depth * ((i + .5) / steps - .5);
-      box(x + Math.sin(stair.rotation) * offset, height * i / steps, z + Math.cos(stair.rotation) * offset,
-        stair.width, height / steps, stair.depth / steps, -stair.rotation, color);
+    for (const { outline, bottom, top } of stairPreview(stair, fp.roomHeight).treads) {
+      if (truncated) break;
+      if (stair.type === 'stairs-ramp') {
+        const surface: Point[] = outline.map((p, i) => [p.x, i < 2 ? bottom : top, p.z]);
+        add(surface, shade(color, 1.08));
+        for (let i = 0; i < surface.length; i++) {
+          const a = surface[i], b = surface[(i + 1) % surface.length];
+          add([a, b, [b[0], b[1] - .1, b[2]], [a[0], a[1] - .1, a[2]]], shade(color, .8));
+        }
+        continue;
+      }
+      for (let i = 0; i < outline.length; i++) {
+        const a = outline[i], b = outline[(i + 1) % outline.length];
+        if ((b.z - a.z) * normal.x <= (b.x - a.x) * normal.z) continue;
+        add([[a.x,bottom,a.z], [b.x,bottom,b.z], [b.x,top,b.z], [a.x,top,a.z]], shade(color, .8));
+      }
+      if (normal.y > 0) add(outline.map(p => [p.x, top, p.z]), shade(color, 1.08));
     }
   }
   for (const item of positionedOutdoorObjects(fp)) {
@@ -197,7 +204,7 @@ export function renderSchematic(document: DesignDocument, floor: Floor, view: Pr
       for (const part of gamingParts(item.type, [w, height, d])) {
         const [px, py, pz] = part.position, [pw, ph, pd] = part.size;
         const c = Math.cos(rotation), s = Math.sin(rotation);
-        box(cx + c * px - s * pz, item.bottom + py - ph / 2, cz + s * px + c * pz, pw, ph, pd, rotation + (part.yaw ?? 0),
+        box(cx + c * px - s * pz, item.bottom + py - ph / 2, cz + s * px + c * pz, pw, ph, pd, rotation - (part.yaw ?? 0),
           shade(safeColor(part.color, color), part.glow ? 1.15 : 1), part.alpha);
       }
     } else {

@@ -9,11 +9,11 @@ import { useGatedCreate } from '@/lib/hooks/useGatedCreate';
 import styles from './ProjectCard.module.css';
 
 const VISIBLE_LIMIT = 8;
-export default function RecentActivity({ projects, loading, error, onRetry, onOpenProject, onRenameProject,
+export default function RecentActivity({ projects, loading, error, onRetry, onRenameProject,
   onArchiveProject, onDeleteProject, onUpdateProject, onCreateNew, onBrowseTemplates, onNavigate,
 }: {
   projects: GalleryProject[]; loading: boolean; error: string | null; onRetry: () => void;
-  onOpenProject: (id: string) => void; onRenameProject: (id: string, name: string) => void;
+  onRenameProject: (id: string, name: string) => void;
   onArchiveProject: (id: string) => void; onDeleteProject: (id: string) => void | Promise<void>;
   onUpdateProject?: (id: string, patch: ProjectCardUpdate) => void;
   onCreateNew: () => void; onBrowseTemplates: () => void; onNavigate: (feature: ActiveFeature) => void;
@@ -30,7 +30,7 @@ export default function RecentActivity({ projects, loading, error, onRetry, onOp
         <button type="button" className={styles.button} data-variant="primary" onClick={() => guard(onCreateNew)}><Plus aria-hidden="true" />Create new project</button>
         <button type="button" className={styles.button} onClick={onBrowseTemplates}>Browse templates</button>
       </div></>}
-      cardProps={project => ({ onOpen: () => onOpenProject(project.id), onRename: name => onRenameProject(project.id, name),
+      cardProps={project => ({ onRename: name => onRenameProject(project.id, name),
         onArchive: () => onArchiveProject(project.id), onDelete: () => onDeleteProject(project.id), onUpdate: patch => onUpdateProject?.(project.id, patch),
       })}
     />

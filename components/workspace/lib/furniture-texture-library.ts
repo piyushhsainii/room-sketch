@@ -13,6 +13,10 @@ export function sharedFurnitureTexture(source: Texture, role: string, x: number,
     if (!view) {
         view = furnitureTextureView(source, role, x, y, flip)
         views.set(key, view)
+        // Resizable rugs can produce an unbounded sequence of sampler sizes.
+        view.addEventListener('dispose', () => {
+            if (views.get(key) === view) views.delete(key)
+        })
     }
     return view
 }

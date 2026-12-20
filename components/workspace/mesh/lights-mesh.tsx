@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useLayoutEffect, type ReactNode } from 'react'
+import { mapFurnitureUV } from '../lib/furniture-uv'
 import { LightFixtureType, PlacedLight } from '../lights-constant'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/Addons.js'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -12,7 +13,8 @@ import { lightFrame, roomRgbEnabled } from '../lib/rgb-lighting'
  */
 RectAreaLightUniformsLib.init()
 
-function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true }: {
+function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true, shade }: {
+    shade?: ReactNode
     type: LightFixtureType; pendantDrop?: number; glow?: string; lit?: boolean
 }) {
     switch (type) {
@@ -159,7 +161,7 @@ function FixtureBody({ type, pendantDrop = 0.4, glow = '#FFD6A0', lit = true }: 
                     </mesh>
                     <mesh position={[0, 1.42, 0]} castShadow>
                         <coneGeometry args={[0.22, 0.32, 20, 1, true]} />
-                        <meshStandardMaterial color="#F0E6D0" roughness={0.9} side={THREE.DoubleSide} />
+                        {shade ?? <meshStandardMaterial color="#F0E6D0" roughness={0.9} side={THREE.DoubleSide} />}
                     </mesh>
                 </group>
             )
@@ -189,6 +191,7 @@ const SHELF_SPOT_PENUMBRA = 0.8
 
 export const LightFixtureMesh = memo(function LightFixtureMesh({
     light,
+    furnitureFinish,
     position,
     rotation = 0,
     selected = false,
@@ -198,6 +201,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     forceCastShadow, ceilingHeight, stripRealLight = true, realLight = true,
 }: {
     light: PlacedLight
+    furnitureFinish?: ReactNode
     position: [number, number, number]
     rotation?: number
     selected?: boolean
@@ -213,6 +217,10 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
     const scale = light.scale ?? 1
     const targetRef = useRef(new THREE.Object3D())
     const groupRef = useRef<THREE.Group>(null)
+    useLayoutEffect(() => {
+        const root = groupRef.current
+        if (root && furnitureFinish) return mapFurnitureUV(root, root.scale.toArray(), true)
+    }, [furnitureFinish, scale, light.width])
     const itemTransparent = transparent || opacity < 1
 
     const effectiveCastShadow = forceCastShadow ?? false
@@ -325,6 +333,10 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
                 rotation={[0, rotation, 0]}
                 {...clickHandlers}
             >
+                {furnitureFinish && <mesh>
+                    <boxGeometry args={[w, .048, .018]} />
+                    {furnitureFinish}
+                </mesh>}
                 {/* Physical LED diffuser */}
                 <mesh position={[0, 0, 0.018]}>
                     <boxGeometry args={[w * 0.96, 0.032, 0.018]} />
@@ -474,7 +486,7 @@ export const LightFixtureMesh = memo(function LightFixtureMesh({
             scale={scale}
             {...clickHandlers}
         >
-            <FixtureBody type={light.type} glow={light.color} lit={intensity > 0}
+            <FixtureBody type={light.type} shade={furnitureFinish} glow={light.color} lit={intensity > 0}
                 pendantDrop={ceilingHeight === undefined ? undefined : Math.max(0.015, (ceilingHeight - position[1]) / scale)} />
 
             {light.type !== 'wall_tube' && light.type !== 'wall_globe' && <mesh position={bulbPos}>

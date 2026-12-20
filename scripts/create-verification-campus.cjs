@@ -29,7 +29,7 @@ function furniture(floor,ref,asset,x,z,width,depth,rotation=0,height) {
 function workroom(floor,room,x,z) {
   for(const [i,dx,dz,rotation] of [[0,1.1,1.8,90],[1,1.1,4.4,90],[2,5.9,1.8,-90],[3,5.9,4.4,-90]]) {
     furniture(floor,room+'-desk-'+i,'desk',x+dx,z+dz,1.5,.7,rotation);
-    furniture(floor,room+'-chair-'+i,'desk_chair',x+(dx<3?2.9:4.1),z+dz,.5,.5,rotation);
+    furniture(floor,room+'-chair-'+i,'desk_chair',x+(dx<3?2.9:4.1),z+dz,.5,.5,-rotation);
   }
   furniture(floor,room+'-shelf','bookcase',x+3.5,z+5.4,1.7,.35,0,1.7);
   requirements.push({id:room+'-desks',kind:'catalog',item:'desk',room_id:room,floor_id:floor,quantity:4,exact:true});
@@ -37,7 +37,7 @@ function workroom(floor,room,x,z) {
 function meeting(floor,ref,x,z) {
   furniture(floor,ref+'-table','dining_table',x+3.5,z+3,2.4,.9);
   for(const [i,dx,dz,rotation] of [[0,2.8,1.4,0],[1,4.2,1.4,0],[2,2.8,4.6,180],[3,4.2,4.6,180]])
-    furniture(floor,ref+'-chair-'+i,'chair',x+dx,z+dz,.48,.48,rotation);
+    furniture(floor,ref+'-chair-'+i,'chair',x+dx,z+dz,.48,.48,180-rotation);
 }
 ops.push({op:'add_floor',ref:'first',label:'01 Research and Collaboration',height:3.2},
   {op:'add_floor',ref:'second',label:'02 Learning and Sky Club',height:3.0});
@@ -85,25 +85,25 @@ ops.push({op:'add_stair',floor_id:'ground',destination_floor_id:'first',ref:'mai
 workroom('ground','g-studio',0,0); workroom('first','f-research',0,0); workroom('first','f-team',11,0);
 meeting('ground','g-boardroom',11,0); meeting('second','s-strategy',0,0); meeting('second','s-training',11,0);
 for(const [f,ref,x,z] of [['ground','g-lounge',11,12],['second','s-innovation',0,6]]) {
-  furniture(f,ref+'-sofa','sofa',x+3.4,z+2.9,2.3,.9,180);
+  furniture(f,ref+'-sofa','sofa',x+3.4,z+2.9,2.3,.9,0);
   furniture(f,ref+'-coffee','coffee_table',x+3.4,z+1.1,1.2,.55);
-  furniture(f,ref+'-armchair','single_sofa',x+5.5,z+1.2,.8,.8,90);
+  furniture(f,ref+'-armchair','single_sofa',x+5.5,z+1.2,.8,.8,-90);
 }
 for(const [f,ref,x,z] of [['ground','g-cafe',11,6],['second','s-kitchen',11,12]]) {
   furniture(f,ref+'-counter','kitchen_cabinet_base',x+3.5,z+.7,3,.6);
   furniture(f,ref+'-sink','kitchen_sink',x+5.6,z+.7,.8,.6);
   furniture(f,ref+'-fridge','kitchen_fridge',x+6.2,z+2.1,.7,.7);
   furniture(f,ref+'-table','dining_table',x+3,z+2.65,1.6,.75);
-  furniture(f,ref+'-seat-a','chair',x+1.3,z+2.65,.45,.45,-90);
-  furniture(f,ref+'-seat-b','chair',x+4.7,z+2.65,.45,.45,90);
+  furniture(f,ref+'-seat-a','chair',x+1.3,z+2.65,.45,.45,90);
+  furniture(f,ref+'-seat-b','chair',x+4.7,z+2.65,.45,.45,-90);
 }
 furniture('ground','g-library-bookcase','bookcase',.7,14,2.5,.35,90,1.8);
-furniture('ground','g-library-bench','bench',2.5,15.2,1.4,.45,180);
+furniture('ground','g-library-bench','bench',2.5,15.2,1.4,.45,0);
 furniture('ground','g-wc-toilet','toilet',5,12.75,.45,.6);
 furniture('ground','g-wc-basin','kitchen_sink',5.2,15.25,.7,.5,180);
 for(const [f,ref,x,z] of [['first','f-focus',0,12],['second','s-reading',0,12]]) {
   furniture(f,ref+'-shelf','bookcase',1.2,z+.7,1.6,.35,0,1.6);
-  furniture(f,ref+'-bench','bench',4.6,z+3.1,1.6,.5,180);
+  furniture(f,ref+'-bench','bench',4.6,z+3.1,1.6,.5,0);
 }
 furniture('first','f-lab-workbench','work_surface',14.5,13,2.7,.8);
 furniture('first','f-lab-shelving','open_shelving',16.9,14.4,1.4,.4,90,1.8);

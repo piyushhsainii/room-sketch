@@ -50,13 +50,15 @@ const STAGE_COLOR = '#EEEEEC'
 const FOG_COLOR = '#E2E2E0'
 
 export type Scene3DHandle = {
+    drawCreatorFrame: (shot: THREE.PerspectiveCamera, output: HTMLCanvasElement) => boolean
+    restorePreview: () => void
     pathTracingSource: () => { world: THREE.Scene; model: THREE.Group | null; stage: THREE.Mesh | null; camera: THREE.PerspectiveCamera };
     flyTo: (view: CameraView) => void
     frameInspection: (preset: 'preset-top' | 'preset-iso') => void
     getCurrentView: () => { position: [number, number, number]; target: [number, number, number] } | null
     captureSnapshot: (view?: CameraView) => Promise<Blob | null>
     reviewAssets: () => { pending: number; fallbacks: { asset: string; kind: string }[] }
-    renderReview: (view: CameraView) => string
+    renderReview: (view: CameraView) => string | null
 }
 
 type Scene3DProps = {
@@ -81,6 +83,7 @@ type Scene3DProps = {
     onChangeObject?: (update: (current: FloorPlanState) => FloorPlanState) => void
     onChangeFloor?: (floorId: string, update: (current: FloorPlanState) => FloorPlanState) => void
     overlappingIds?: Set<string>
+    reviewMarks?: { color: string; positions: Float32Array }[]
     revisionHighlights?: RevisionEntityChange[]
     cutoutDrawInProgress: boolean
     inspection?: InspectionMode
@@ -105,7 +108,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         showUnderlay,
         sceneConfig,
         showTextures = true,
-        showLightControls = true,
+        showLightControls = false,
         walkMode = false,
         walkPoseRef,
         onExitWalk,
@@ -118,7 +121,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         onChangeObject,
         onChangeFloor,
         overlappingIds,
-        revisionHighlights,
+        reviewMarks, revisionHighlights,
         activeFp: liveFp,
         cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, inspectionFloors, floorSpacing = 0, roof,
         designed = false, quality = 'balanced', onInteriorOrbit, outdoorGuide,
@@ -214,6 +217,21 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     }, [perspective, maxOrbitDistance, overview.span, invalidate])
 
     useImperativeHandle(ref, () => ({
+        restorePreview: () => invalidate(),
+        drawCreatorFrame: (shot, output) => {
+            if (isPreparing() || gl.getContext().isContextLost()) return false
+            const context = output.getContext('2d')
+            if (!context) return false
+            // The independent camera projects at the output aspect. Resampling
+            // the full buffer reverses the temporary viewport stretch.
+            shot.layers.disable(INTERACTION_GUIDE_LAYER)
+            shot.aspect = output.width / output.height
+            shot.updateProjectionMatrix()
+            gl.render(scene, shot)
+            if (isPreparing() || gl.getContext().isContextLost()) return false
+            context.drawImage(gl.domElement, 0, 0, output.width, output.height)
+            return true
+        },
         pathTracingSource: () => ({ world: scene, model: geometryRef.current, stage: stageRef.current, camera: perspective }),
         flyTo: (view: CameraView) => {
             const apply = () => {
@@ -264,11 +282,14 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             return { pending, fallbacks: [...fallbacks.values()] }
         },
         renderReview: view => {
+            if (isPreparing() || gl.getContext().isContextLost()) return null
             const shot = camera.clone()
             shot.position.set(...view.position)
             shot.lookAt(new THREE.Vector3(...view.target))
             shot.layers.disable(INTERACTION_GUIDE_LAYER)
             gl.render(scene, shot)
+            // The draw guard may have queued preparation instead of drawing.
+            if (isPreparing() || gl.getContext().isContextLost()) return null
             return gl.domElement.toDataURL('image/jpeg', .82)
         },
         captureSnapshot: async (view?: CameraView): Promise<Blob | null> => {
@@ -424,7 +445,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const shadowExtent = Math.max(sunSpan * 1.15, 4)
     useEffect(() => {
         invalidate()
-    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, revisionHighlights, roof, invalidate])
+    }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, reviewMarks, revisionHighlights, roof, invalidate])
     return (
         <SceneLightsEnabled.Provider value={cfg.lightsEnabled !== false}>
         <CheapPreviewGlass.Provider value={optimize}>
@@ -533,6 +554,15 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 ))}
             </group>
             </DesignedWindowFrames.Provider>
+            {!walkMode && reviewMarks && floorsToRender.some(f => f.id === activeFloorId) &&
+                <group userData={{ workspaceTransformGuide: true }}>
+                    {reviewMarks.map(mark => <lineSegments key={mark.color} renderOrder={101} raycast={() => {}} frustumCulled={false}>
+                        <bufferGeometry>
+                            <bufferAttribute attach="attributes-position" args={[mark.positions, 3]} />
+                        </bufferGeometry>
+                        <lineBasicMaterial color={mark.color} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+                    </lineSegments>)}
+                </group>}
             {!walkMode && revisionHighlights?.length ? floorsToRender.flatMap(floor =>
                 revisionMarkers(previewStates.get(floor.id)!, floor.id, revisionHighlights).map(marker =>
                     <mesh key={floor.id + marker.id} position={[marker.x, floorY(floor) + 0.035, marker.z]}

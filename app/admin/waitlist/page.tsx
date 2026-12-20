@@ -1,6 +1,7 @@
 // PATH: app/admin/waitlist/page.tsx
 "use client";
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { useEffect, useState } from "react";
 
 type WaitlistEntry = {
@@ -92,9 +93,10 @@ export default function WaitlistBroadcastPage() {
                 <Card>
                     <SectionLabel>Recipients</SectionLabel>
 
-                    {loadingEntries ? (
-                        <p className="text-[13px]" style={{ color: "#999" }}>Loading waitlist…</p>
-                    ) : loadError ? (
+                    <SkeletonHandoff loading={loadingEntries} label="Loading waitlist" className="space-y-3">
+                        <div className="ra-skeleton h-10" /><div className="ra-skeleton h-10" /><div className="ra-skeleton h-10" />
+                    </SkeletonHandoff>
+                    {!loadingEntries && (loadError ? (
                         <p className="text-[13px]" style={{ color: "#C0392B" }}>{loadError}</p>
                     ) : (
                         <>
@@ -133,7 +135,7 @@ export default function WaitlistBroadcastPage() {
                                 </div>
                             )}
                         </>
-                    )}
+                    ))}
                 </Card>
 
                 {/* Compose */}
@@ -165,7 +167,7 @@ export default function WaitlistBroadcastPage() {
                 <div className="flex items-center gap-3 mt-2">
                     <button
                         onClick={handleSend}
-                        disabled={!canSend}
+                        disabled={!canSend} aria-busy={sending}
                         className="px-6 py-[12px] rounded-[16px] text-[13.5px] transition-shadow"
                         style={{
                             fontWeight: 500,

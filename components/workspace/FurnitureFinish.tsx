@@ -45,7 +45,7 @@ export function FurnitureInspector({ item, patch, replace, duplicate, remove, cu
             {curtains}
             <FurnitureFlyoutContent selected={item.type} onPick={pick} />
         </> : <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain">
-            {tab === 'finish' && <>{styleOptions}{custom || <Finish item={item} patch={patch} />}</>}
+            {tab === 'finish' && <>{styleOptions}<Finish item={item} patch={patch} />{custom}</>}
             {tab === 'translate' && move}
             {tab === 'rotate' && rotate}
             {tab === 'scale' && resize}
@@ -53,12 +53,25 @@ export function FurnitureInspector({ item, patch, replace, duplicate, remove, cu
     </div>
 }
 
+export function TextureSize({ item, patch }: Pick<Props, 'item' | 'patch'>) {
+    const selected = materials.find(m => m.id === item.materialId)
+    if (!selected?.textureUrl && !selected?.normalMapUrl) return null
+    return <label className="flex items-center justify-between gap-2 text-xs">
+        Texture size
+        <select className="rounded border border-(--asset-line) p-2" value={item.textureSize ?? 1}
+            onChange={e => patch({ textureSize: Number(e.target.value) })}>
+            {[.25, .5, .75, 1, 1.25, 1.5, 2, 3, 4].map(size =>
+                <option key={size} value={size}>{size * 100}%{size === 1 ? ' (default)' : ''}</option>)}
+        </select>
+    </label>
+}
+
 function Finish({ item, patch }: Pick<Props, 'item' | 'patch'>) {
     const [category, setCategory] = useState('')
     const active = materials.find(m => m.id === item.materialId)
     const color = item.materialTint ?? active?.swatch ?? '#ffffff'
     function apply(materialId?: string, materialTint?: string) {
-        patch({ materialId, materialTint, partMaterials: undefined })
+        patch({ materialId, materialTint, textureSize: materialId ? item.textureSize : undefined, partMaterials: undefined })
     }
     return <>
         <div className="flex items-center justify-between">
@@ -77,6 +90,7 @@ function Finish({ item, patch }: Pick<Props, 'item' | 'patch'>) {
                 {categories.map(name => <option key={name} value={name}>{name.replaceAll('-', ' ')}</option>)}
             </select>
         </div>
+        <TextureSize item={item} patch={patch} />
         <div className="grid grid-cols-3 gap-2 p-1">
             {materials.filter(m => !category || m.category === category).map(m =>
                 <button key={m.id} aria-pressed={active?.id === m.id} onClick={() => apply(m.id)}

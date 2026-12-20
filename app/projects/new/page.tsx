@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { capture } from "@/lib/product-analytics";
 import dynamic from "next/dynamic";
 import { findWorkspaceTemplate, type WorkspaceTemplate } from "@/components/dashboard/workspaceTemplates";
 import type { ProjectFloorPlan } from "@/components/workspace/lib/floor-data";
@@ -45,6 +46,9 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
     const router = useRouter();
     const key = `roomsketch:new-project:v1:${template?.id ?? "blank"}`;
     const [templateLayout] = useState(() => template?.create());
+    useEffect(() => {
+        if (template) capture("template_opened");
+    }, [template]);
     const [initialDraft, setInitialDraft] = useState<Draft | null | undefined>();
     const [storageStatus, setStorageStatus] = useState<"saved" | "unavailable" | null>(null);
     const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -195,6 +199,8 @@ function DraftEditor({ template, loginHref, resumeSave }: { template?: Workspace
             if (JSON.stringify(latest.current) === JSON.stringify(snapshot)) removeWrittenDraft();
             else flush();
             finished.current = true;
+            capture("project_created");
+            capture("project_saved");
             const projectId = data.project.id as string;
             router.replace(`/projects/${projectId}`);
             return { projectId, revision: data.project.floorplan_editor_state.revision as string };

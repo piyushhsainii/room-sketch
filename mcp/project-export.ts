@@ -1,4 +1,8 @@
 import { jsPDF } from 'jspdf';
+import { furnitureHeight, positionedFurniture } from '@/components/workspace/lib/indoor-anchors';
+import { body, corners } from '@/components/workspace/lib/design-geometry';
+import { furnitureYaw } from '@/components/workspace/lib/furniture-transform';
+import { rotateOutdoorOffset } from '@/components/workspace/lib/outdoor-anchors';
 import { MATERIAL_REGISTRY } from '@/components/workspace/lib/constants';
 import { buildDxfDocument } from '@/components/workspace/lib/export/exportDxf';
 import { deriveFlatPlan2D } from '@/components/workspace/lib/export/flatten2d';
@@ -28,7 +32,15 @@ function exportFloor(document: DesignDocument, floorId?: string) {
 
 function planPdf(floor: Floor, name: string, revision: string | null) {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
-  const bounds = getFloorContentBounds(floor.state) ?? { minX: 0, minZ: 0, maxX: 5, maxZ: 5 };
+  const footprints = floor.state.furniture.map(item => corners(body(item, floor.state).box));
+  const bounds = getFloorContentBounds({ ...floor.state, furniture: floor.state.furniture.map(item => positionedFurniture(item, floor.state)) })
+    ?? { minX: 0, minZ: 0, maxX: 5, maxZ: 5 };
+  for (const points of footprints) for (const point of points) {
+    bounds.minX = Math.min(bounds.minX, point.x);
+    bounds.maxX = Math.max(bounds.maxX, point.x);
+    bounds.minZ = Math.min(bounds.minZ, point.z);
+    bounds.maxZ = Math.max(bounds.maxZ, point.z);
+  }
   const span = { x: Math.max(1, bounds.maxX - bounds.minX), z: Math.max(1, bounds.maxZ - bounds.minZ) };
   const unit = Math.min(255 / span.x, 139 / span.z);
   const x = (world: number) => 18 + (world - bounds.minX) * unit;
@@ -39,9 +51,11 @@ function planPdf(floor: Floor, name: string, revision: string | null) {
     if (wall.wallType !== 'open') pdf.line(x(wall.a.x), z(wall.a.z), x(wall.b.x), z(wall.b.z));
   }
   pdf.setDrawColor('#94a3b8').setLineWidth(0.25);
-  for (const item of floor.state.furniture) {
-    const { w, d } = getFurnitureFootprintFor(item);
-    pdf.rect(x(item.x - w / 2), z(item.z - d / 2), w * unit, d * unit);
+  for (const points of footprints) {
+    points.forEach((a, index) => {
+      const b = points[(index + 1) % points.length];
+      pdf.line(x(a.x), z(a.z), x(b.x), z(b.z));
+    });
   }
   for (const item of flat.openings) {
     const dx = Math.cos(item.angle) * item.width / 2;
@@ -81,7 +95,6 @@ function sceneGlb(document: DesignDocument, floors: Floor[]) {
   };
   for (const floor of floors) {
     const elevation = floor.elevation;
-    const flat = deriveFlatPlan2D(floor.state);
     for (const room of floor.state.rooms) {
       const style = materials.get(room.id);
       box([room.x + room.width / 2, elevation - 0.05, room.z + room.depth / 2],
@@ -95,19 +108,21 @@ function sceneGlb(document: DesignDocument, floors: Floor[]) {
         [length, wall.top - wall.bottom, wall.thickness], materials.get(wall.owners[0])?.wallMaterial ?? config.globalWallMaterial ?? 'paint',
         -Math.atan2(dz, dx));
     }
-    for (const item of floor.state.furniture) {
+    for (const raw of floor.state.furniture) {
+      const item = positionedFurniture(raw, floor.state);
+      const yaw = furnitureYaw(item.rotation, item.rotationOffset);
       if (isCustomAsset(item.type)) {
         const size = customFurnitureSize(item, item.type);
-        const sin = Math.sin(item.rotation), cos = Math.cos(item.rotation);
         for (const part of resolveFurnitureParts(item.type, size, item.finishPalette, item.modelParts)) {
           const [x, y, z] = part.position;
-          parts.push({ ...part, yaw: (part.yaw ?? 0) + item.rotation,
-            position: [item.x + x * cos + z * sin, elevation + (item.heightOffset ?? 0) + y, item.z + z * cos - x * sin] });
+          const offset = rotateOutdoorOffset(x, z, yaw);
+          parts.push({ ...part, yaw: (part.yaw ?? 0) + yaw,
+            position: [item.x + offset.x, elevation + (item.heightOffset ?? 0) + y, item.z + offset.z] });
         }
       } else {
         const { w, d } = getFurnitureFootprintFor(item);
-        const h = item.targetHeight ?? 0.75;
-        box([item.x, elevation + (item.heightOffset ?? 0) + h / 2, item.z], [w, h, d], item.materialId ?? 'wood', item.rotation);
+        const h = furnitureHeight(item);
+        box([item.x, elevation + (item.heightOffset ?? 0) + h / 2, item.z], [w, h, d], item.materialId ?? 'wood', yaw);
       }
       if (parts.length > 5000) throw new McpToolError('export_limit', 'This GLB exceeds 5,000 mesh parts. Export one floor.');
     }

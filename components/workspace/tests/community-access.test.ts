@@ -9,11 +9,12 @@ const projects = [
   { id: "shared", name: "Client draft", published: false, share_enabled: true, share_token: "active" },
   { id: "private", name: "Private draft", published: false, share_enabled: false, share_token: "disabled" },
 ];
+const select = jest.fn();
 
 beforeEach(() => {
   const filters: Record<string, unknown> = {};
   const query = {
-    select: jest.fn().mockReturnThis(),
+    select: select.mockClear().mockReturnThis(),
     eq: (column: string, value: unknown) => {
       filters[column] = value;
       return query;
@@ -30,6 +31,7 @@ beforeEach(() => {
 
 test("a published project opens with no share token", async () => {
   await expect(getViewableProject({ id: "public" })).resolves.toMatchObject({ project_name: "Office Space" });
+  expect(select).toHaveBeenCalledWith(expect.stringContaining('user:user_id(full_name, avatar_url)'));
 });
 
 test("a link-shared draft cannot be opened by ID through Community", async () => {

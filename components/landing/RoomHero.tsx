@@ -1,3 +1,5 @@
+import { paymentGateEnabled } from "@/lib/payment-gate";
+import { PLANS } from "@/lib/plan";
 import { isWaitlistMode } from "@/lib/flags";
 import StartSketchingCta from "./StartSketchingCta";
 import WaitlistForm from "./Waitlistform";
@@ -30,7 +32,7 @@ export default function RoomHero() {
               <StartSketchingCta />
               <WatchDemo />
             </div>
-            <p className={styles.note}>1 free project <span>·</span> No credit card required</p>
+            <p className={styles.note}>{paymentGateEnabled() ? `${PLANS.free.projectLimit} free project` : "Unlimited projects during development"} <span>·</span> No credit card required</p>
           </>
         )}
       </div>

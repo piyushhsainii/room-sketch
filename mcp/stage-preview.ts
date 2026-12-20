@@ -15,7 +15,7 @@ export function stageDesignPreview(project: { name: string; document: DesignDocu
         (operation.op === 'update_opening' && Object.keys(operation).every(key =>
           ['op', 'floor_id', 'id', 'expected_hash', 'is_open', 'open_amount'].includes(key))));
     const completion = repairOnly ? undefined : completeBatchDesign(preview.document, operations, fullMaterials,
-      { name: project.name, requestText: options.requestText, brief: options.designBrief });
+      { name: project.name, requestText: options.requestText, brief: options.designBrief, previous: project.document });
     return { preview, completion, repairs: options.autoRepair ? autoRepairWorkspace(preview.document) : [] };
   });
 }

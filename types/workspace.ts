@@ -27,6 +27,7 @@ export type RoomDoor = {
   height?: number;
   sillHeight?: number;
   swingDirection?: EditorOpening["swingDirection"];
+  flipped?: boolean;
 };
 
 export interface RoomWindow {
@@ -140,6 +141,8 @@ export type SceneJSON = {
 };
 
 export type SceneSegmentOpening = {
+  swing_direction?: EditorOpening["swingDirection"];
+  flipped?: boolean;
   id: string;
   type: "door" | "window" | "opening" | "railing";
   segment_node_ids: string[];

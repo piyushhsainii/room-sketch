@@ -22,6 +22,7 @@ import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
 import { lightControlPosition } from '@/components/workspace/lib/light-controls';
 import { isStripHost, roomMoodLights, roomRgbEnabled, setRoomMood } from '@/components/workspace/lib/rgb-lighting';
 import { furnitureCatalog, lightCatalog, materialCatalog } from './catalog';
+import { furnitureRotation } from './furniture-direction';
 import { McpToolError } from './errors';
 import { payloadHash } from './payload-hash';
 import { operationsSchema, type Operation } from './schemas';
@@ -58,11 +59,17 @@ function wallFits(room: EditorRoom, wall: EditorOpening['wall'], position: numbe
 }
 
 function openingOptions(type: EditorOpening['type'], input: { variant?: string; glazing?: EditorOpening['glazing']; material_id?: string;
-  arch_rise?: number; width?: number; height?: number }, fullMaterials: boolean, existing?: EditorOpening) {
+  arch_rise?: number; width?: number; height?: number; swing_direction?: EditorOpening['swingDirection']; flipped?: boolean },
+  fullMaterials: boolean, existing?: EditorOpening) {
   const variants: readonly string[] = type === 'door' ? DOOR_VARIANTS : type === 'window' ? WINDOW_VARIANTS :
     type === 'opening' ? ['opening-passage', 'opening-archway'] : [];
   if (input.variant && !variants.includes(input.variant)) throw new McpToolError('unsupported_variant', 'Opening variant must match the opening type.');
   if (input.glazing && type !== 'window') throw new McpToolError('unsupported_variant', 'Glazing finish is a window setting.');
+  const variant = input.variant ?? existing?.variant ?? defaultOpeningVariant(type);
+  if (input.swing_direction !== undefined && (type !== 'door' || !/^door-(swing-|pivot|folding-)/.test(variant ?? '')))
+    throw new McpToolError('unsupported_variant', 'Swing direction requires a swing, pivot or folding door.');
+  if (input.flipped !== undefined && (type !== 'door' || !['door-swing-single', 'door-pivot'].includes(variant ?? '')))
+    throw new McpToolError('unsupported_variant', 'Hinge reversal requires a single swing or pivot door.');
   if (input.material_id && (type !== 'door' || !materialCatalog(fullMaterials).some(entry => entry.id === input.material_id && entry.domains.includes('door'))))
     throw new McpToolError('unsupported_material', 'Material is unavailable for door openings on this account plan.');
   const arched = (input.variant ?? existing?.variant) === 'opening-archway';
@@ -73,6 +80,8 @@ function openingOptions(type: EditorOpening['type'], input: { variant?: string; 
   if (input.arch_rise !== undefined && !arched || archRise !== undefined && (archRise < .1 || archRise >= height))
     throw new McpToolError('invalid_geometry', 'Arch rise requires opening-archway and must be below the opening height.');
   return { ...(input.variant && { variant: input.variant }), ...(input.glazing && { glazing: input.glazing }),
+    ...(input.swing_direction && { swingDirection: input.swing_direction }),
+    ...(input.flipped !== undefined && { flipped: input.flipped }),
     ...(input.material_id && { material: input.material_id as DoorStyle }), archRise };
 }
 
@@ -92,6 +101,7 @@ function applyFurnitureMaterial(item: PlacedFurniture, operation: { material_id?
     } else {
       checkSurfaceFinish(operation.material_id, 'furniture', fullMaterials);
       item.materialId = operation.material_id;
+      delete item.partMaterials;
     }
   }
   if (operation.material_tint === null) delete item.materialTint;
@@ -364,13 +374,14 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         const depth = operation.depth ?? (asset.id === 'custom_model' ? undefined : asset.depth);
         const factor = isGamingAsset(asset.id) || FURNITURE_MODELS[asset.id]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         const item: PlacedFurniture = { id, type: asset.id as FurnitureType, x: operation.x, z: operation.z,
-          rotation: operation.rotation * Math.PI / 180, scale: 1,
+          rotation: 0, scale: 1,
           targetWidth: width === undefined ? undefined : width / factor,
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
           heightOffset: operation.height_offset ?? compactHome(asset.id)?.lift, workstation: operation.workstation,
           finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
+        item.rotation = furnitureRotation(operation, item, fp);
         if (mount) Object.assign(item, mount);
         applyFurnitureMaterial(item, operation, fullMaterials);
         fp.furniture.push(item);
@@ -398,13 +409,16 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (operation.model_label !== undefined) item.modelLabel = operation.model_label;
         if (operation.x !== undefined || operation.delta_x !== undefined) item.x = nextX;
         if (operation.z !== undefined || operation.delta_z !== undefined) item.z = nextZ;
-        if (operation.rotation !== undefined) item.rotation = operation.rotation * Math.PI / 180;
+        item.rotation = furnitureRotation(operation, item, fp);
         const factor = isGamingAsset(item.type) || FURNITURE_MODELS[item.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         if (operation.width !== undefined) item.targetWidth = operation.width / (item.scale * factor);
         if (operation.depth !== undefined) item.targetDepth = operation.depth / (item.scale * factor);
         if (operation.height !== undefined) item.targetHeight = operation.height / item.scale;
         if (operation.height_offset !== undefined) item.heightOffset = operation.height_offset;
-        if (operation.finish_palette !== undefined) item.finishPalette = operation.finish_palette;
+        if (operation.finish_palette !== undefined) {
+          item.finishPalette = operation.finish_palette;
+          delete item.partMaterials;
+        }
         changes.push(`Updated furniture ${item.id}`); break;
       }
       case 'set_room_material': {
@@ -416,7 +430,10 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (operation.domain === 'wall' && !operation.wall) room.wallMaterial = operation.material_id as WallMaterial;
         let config = document.sceneConfig.rooms.find(item => item.roomId === room.id);
         if (!config) { config = { roomId: room.id }; document.sceneConfig.rooms.push(config); }
-        if (operation.domain === 'floor') config.floorMaterial = operation.material_id as FloorMaterial;
+        if (operation.domain === 'floor') {
+          config.floorMaterial = operation.material_id as FloorMaterial;
+          if ('nodeIds' in room) room.floorMaterial = config.floorMaterial;
+        }
         else if (operation.domain === 'exterior') {
           room.exteriorWallMaterial = operation.material_id as WallMaterial;
           config.exteriorWallMaterial = room.exteriorWallMaterial;

@@ -95,16 +95,17 @@ const MODEL_EXPORT_FORMATS: { format: ModelExportFormat; label: string; sub: str
 // ---- Claymorphism theme tokens (shared across the app) ----
 const CLAY = editorMenuTheme
 
-function EditorButton({ onClick, children, disabled, danger, title }: {
+function EditorButton({ onClick, children, disabled, danger, title, busy }: {
     onClick?: () => void
     children: React.ReactNode
     disabled?: boolean
     danger?: boolean
     title?: string
+    busy?: boolean
 }) {
     return (
-        <button type="button" onClick={onClick} disabled={disabled} title={title}
-            className={cn(menuButton, 'border border-neutral-200 bg-white hover:bg-neutral-100', danger ? 'text-red-800' : 'text-neutral-800')}>
+        <button type="button" onClick={onClick} disabled={disabled} title={title} aria-busy={busy}
+            className={cn(menuButton, 'border border-neutral-200 bg-white hover:bg-neutral-100', danger ? 'text-red-800' : 'text-neutral-800', busy && 'button-progress')}>
             {children}
         </button>
     )
@@ -144,10 +145,9 @@ function ConfirmDialog({
             }}
             onMouseDown={e => { if (e.target === e.currentTarget && !busy) onCancel() }}
         >
-            <div className={menuSurface} role="dialog" aria-modal="true" aria-label={title}
+            <div className={cn(menuSurface, "menu-origin-enter origin-center")} role="dialog" aria-modal="true" aria-label={title}
                 style={{
                     width: 'min(420px, calc(100vw - 32px))', padding: 24, fontFamily: CLAY.font,
-                    animation: 'wsnavMenuIn 140ms ease-out',
                 }}
             >
                 <div style={{ fontSize: 16, fontWeight: 600, color: CLAY.textPrimary, marginBottom: 8 }}>
@@ -161,7 +161,7 @@ function ConfirmDialog({
                     {secondaryLabel && onSecondary && (
                         <EditorButton onClick={onSecondary} disabled={busy}>{secondaryLabel}</EditorButton>
                     )}
-                    <button type="button" onClick={onConfirm} disabled={busy}
+                    <button type="button" onClick={onConfirm} disabled={busy} aria-busy={busy}
                         className={cn(menuButton, "text-white focus-visible:outline-offset-2", danger ? "bg-red-800 hover:bg-red-900" : "bg-neutral-900 hover:bg-neutral-700")}>
                         {confirmLabel}
                     </button>
@@ -511,8 +511,8 @@ const WorkspaceNav = ({
                     <EditorButton
                         onClick={handleOpenExportMenu}
                         disabled={isBusy || modelExportBusy !== null}
+                        busy={pendingAction === "export" || modelExportBusy !== null}
                     >
-                        {(pendingAction === 'export' || modelExportBusy) && <Spinner dark />}
                         <Download size={16} aria-hidden="true" />
                         {pendingAction === 'export' ? 'Saving…' : modelExportBusy ? modelExportBusy : 'Export'}
                     </EditorButton>
@@ -521,7 +521,7 @@ const WorkspaceNav = ({
             {exportMenuOpen && exportMenuAnchorRect && typeof document !== 'undefined' && createPortal(
                 <div
                     ref={exportMenuPortalRef}
-                    className={menuSurface}
+                    className={cn(menuSurface, "menu-origin-enter origin-top-right")}
                     style={{
                         position: 'fixed',
                         top: exportMenuAnchorRect.bottom + 8,
@@ -529,7 +529,6 @@ const WorkspaceNav = ({
                         width: 260,
                         overflow: 'hidden', zIndex: 5000,
                         fontFamily: CLAY.font,
-                        animation: 'wsnavMenuIn 140ms ease-out',
                     }}
                 >
                     <ExportMenuSection label="Plan document">
@@ -576,9 +575,9 @@ const WorkspaceNav = ({
                     <button
                         onClick={handleSave}
                         disabled={isBusy || (!isDirty && isSaved)}
+                        aria-busy={isBusy}
                         title={!isDirty && isSaved ? 'No changes to save' : undefined}
-                        className={cn(menuButton, "rounded-l-xl rounded-r-none bg-neutral-900 text-white hover:bg-neutral-700 focus-visible:outline-white")}>
-                        {isBusy && <Spinner />}
+                        className={cn(menuButton, "rounded-l-xl rounded-r-none bg-neutral-900 text-white hover:bg-neutral-700 focus-visible:outline-white", isBusy && "button-progress")}>
                         {saveButtonLabel}
                     </button>
                     <button
@@ -596,7 +595,7 @@ const WorkspaceNav = ({
             {saveAccess === 'signed-in' && saveMenuOpen && saveMenuAnchorRect && typeof document !== 'undefined' && createPortal(
                 <div
                     ref={saveMenuPortalRef}
-                    className={menuSurface}
+                    className={cn(menuSurface, "menu-origin-enter origin-top-right")}
                     style={{
                         position: 'fixed',
                         top: saveMenuAnchorRect.bottom + 6,
@@ -604,7 +603,6 @@ const WorkspaceNav = ({
                         minWidth: 190,
                         overflow: 'hidden', zIndex: 5000,
                         fontFamily: CLAY.font,
-                        animation: 'wsnavMenuIn 140ms ease-out',
                     }}
                 >
                     <MenuItem label="Save" sub={!isDirty ? 'No changes' : undefined} onClick={handleSave} disabled={isBusy || !isDirty} delay={0} />

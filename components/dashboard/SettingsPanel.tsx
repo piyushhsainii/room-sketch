@@ -7,7 +7,8 @@ import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { PLAN_ORDER, PLANS } from "@/lib/plan";
 import { usePlan } from "@/lib/hooks/usePlan";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import type { Preferences } from "@/lib/account-preferences";
 
 function EditIcon() {
     return (
@@ -54,6 +55,7 @@ function SegmentedControl<T extends string>({
                     <button
                         key={opt.value}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onChange(opt.value)}
                         style={{
                             display: "flex", alignItems: "center", gap: 6,
@@ -119,25 +121,23 @@ function ClayButton({
 }
 
 export default function SettingsPanel({
-    fullName: fullNameProp,
+    preferences,
     userEmail,
     avatarUrl,
     onNavigate,
     onSave,
 }: {
-    fullName?: string;
+    preferences: Preferences;
     userEmail: string;
     avatarUrl?: string;
     onNavigate?: (feature: "3d_viewer" | "collections" | "settings") => void;
-    onSave?: (values: { fullName: string; email: string; unit: "metric" | "imperial" }) => Promise<void> | void;
+    onSave: (values: Preferences) => Promise<void>;
 }) {
     const { plan, loading: planLoading, cancelSubscription, canceling, cancelError } = usePlan();
 
-    const derivedName = fullNameProp || (userEmail ? userEmail.split("@")[0] : "");
-
-    const [fullName, setFullName] = useState(derivedName);
-    const [email, setEmail] = useState(userEmail || "");
-    const [unit, setUnit] = useState<"metric" | "imperial">("metric");
+    const [fullName, setFullName] = useState(preferences.fullName);
+    const [unit, setUnit] = useState(preferences.unit);
+    const [result, setResult] = useState<"saved" | "failed" | null>(null);
     const [saving, setSaving] = useState(false);
     const [upgradeOpen, setUpgradeOpen] = useState(false);
     const [avatarEditHovered, setAvatarEditHovered] = useState(false);
@@ -145,23 +145,21 @@ export default function SettingsPanel({
     const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
     const [cancelSuccess, setCancelSuccess] = useState(false);
 
-    useEffect(() => setFullName(derivedName), [derivedName]);
-    useEffect(() => setEmail(userEmail || ""), [userEmail]);
+    function resetPreferences() {
+        setFullName(preferences.fullName);
+        setUnit(preferences.unit);
+        setResult(null);
+    }
 
     async function handleSave() {
         setSaving(true);
+        setResult(null);
         try {
-            if (onSave) {
-                await onSave({ fullName, email, unit });
-            } else {
-                await fetch("/api/settings", {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ fullName, email, unit }),
-                });
-            }
-        } catch (err) {
-            console.error("Failed to save settings", err);
+            await onSave({ fullName: fullName.trim(), unit });
+            setFullName(fullName.trim());
+            setResult("saved");
+        } catch {
+            setResult("failed");
         } finally {
             setSaving(false);
         }
@@ -178,7 +176,7 @@ export default function SettingsPanel({
     if (planLoading || !plan) {
         return (
             <div style={{ padding: "28px 36px 60px", maxWidth: 720, marginInline: "auto", background: CLAY.canvas, fontFamily: CLAY.font }}>
-                <p style={{ fontSize: 13.5, color: CLAY.textMuted }}>Loading account…</p>
+                <div role="status" aria-label="Loading account" className="space-y-4"><div className="ra-skeleton h-7 w-1/3" /><div className="ra-skeleton h-32" /><div className="ra-skeleton h-24" /></div>
             </div>
         );
     }
@@ -240,7 +238,10 @@ export default function SettingsPanel({
                             <FieldLabel>Full name</FieldLabel>
                             <input
                                 value={fullName}
-                                onChange={(e) => setFullName(e.target.value)}
+                                aria-label="Full name"
+                                maxLength={100}
+                                disabled={saving}
+                                onChange={(e) => { setFullName(e.target.value); setResult(null); }}
                                 style={{
                                     width: "100%", height: 40, borderRadius: 12, border: `1px solid ${CLAY.border}`,
                                     padding: "0 14px", fontSize: 13.5, color: CLAY.textPrimary, outline: "none",
@@ -252,8 +253,9 @@ export default function SettingsPanel({
                         <div style={{ flex: 1, minWidth: 180 }}>
                             <FieldLabel>Email address</FieldLabel>
                             <input
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
+                                value={userEmail}
+                                aria-label="Account email"
+                                readOnly
                                 style={{
                                     width: "100%", height: 40, borderRadius: 12, border: `1px solid ${CLAY.border}`,
                                     padding: "0 14px", fontSize: 13.5, color: CLAY.accentText, outline: "none",
@@ -277,14 +279,14 @@ export default function SettingsPanel({
                 <div style={{ padding: "6px 24px 8px" }}>
                     <PreferenceRow
                         title="Unit of Measure"
-                        description="Default scaling for architectural drafting and 3D modeling."
+                        description="Used for project quantities, CSV exports and tracing. Drawing coordinates stay in metres."
                         control={
                             <SegmentedControl
                                 value={unit}
-                                onChange={setUnit}
+                                onChange={value => { if (!saving) { setUnit(value); setResult(null); } }}
                                 options={[
                                     { value: "metric", label: "Metric (m, cm)" },
-                                    { value: "imperial", label: "Imperial (ft, in)" },
+                                    { value: "imperial", label: "Imperial (ft)" },
                                 ]}
                             />
                         }
@@ -327,7 +329,7 @@ export default function SettingsPanel({
                                 </p>
                                 {plan.cancelAtPeriodEnd && (
                                     <p style={{ margin: "0 0 14px", fontSize: 12, color: CLAY.dangerText }}>
-                                        Your subscription is set to cancel. You'll keep Pro access until then.
+                                        Your subscription is set to cancel. You’ll keep Pro access until then.
                                     </p>
                                 )}
                                 {!plan.cancelAtPeriodEnd && <div style={{ marginBottom: 14 }} />}
@@ -369,7 +371,7 @@ export default function SettingsPanel({
 
                         {cancelSuccess && (
                             <p style={{ margin: "10px 0 0", fontSize: 12, color: CLAY.successText }}>
-                                Cancellation scheduled — you'll stay on Pro until {periodEndLabel}.
+                                Cancellation scheduled — you’ll stay on Pro until {periodEndLabel}.
                             </p>
                         )}
                         {cancelError && (
@@ -472,8 +474,10 @@ export default function SettingsPanel({
                 </button>
 
                 <div style={{ display: "flex", gap: 10 }}>
-                    <ClayButton>Cancel</ClayButton>
-                    <ClayButton onClick={handleSave} disabled={saving} variant="primary">
+                    {result === "failed" && <span role="alert">Couldn’t save changes. Check your connection and try again.</span>}
+                    {result === "saved" && <span role="status">Changes saved</span>}
+                    <ClayButton onClick={resetPreferences} disabled={saving}>Cancel</ClayButton>
+                    <ClayButton onClick={handleSave} disabled={saving || !fullName.trim() || fullName.trim().length > 100} variant="primary">
                         {saving ? "Saving…" : "Save Changes"}
                     </ClayButton>
                 </div>
@@ -492,7 +496,7 @@ export default function SettingsPanel({
                             Cancel your subscription?
                         </h3>
                         <p style={{ margin: "0 0 22px", fontSize: 13, lineHeight: 1.6, color: CLAY.textMuted }}>
-                            You'll keep full Pro access until {periodEndLabel}. After that, your account moves to
+                            You’ll keep full Pro access until {periodEndLabel}. After that, your account moves to
                             the Free plan and any projects beyond the Free limit become read-only until you
                             resubscribe or remove them.
                         </p>

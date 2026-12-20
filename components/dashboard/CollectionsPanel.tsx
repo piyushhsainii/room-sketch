@@ -1,8 +1,10 @@
 "use client";
 
+import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
 import { dashboardTheme as CLAY } from "@/components/dashboard/dashboard-theme";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import StarButton from "../workspace/dashboard/StarButton";
 import { projectPreviewUrl } from '@/lib/workspace/project-preview';
 
@@ -117,16 +119,10 @@ type StarredProject = {
 export default function CollectionsPanel({
     projects = [],
     onCreateCollection,
-    onOpenCollection,
-    onOpenStarredProject,
     onNavigate,
 }: {
     projects?: any[];
     onCreateCollection?: () => void;
-    onOpenCollection?: (id: string) => void;
-    // Starred items are OTHER users' published community projects, not
-    // the current user's own collections — needs its own route (/community/[id]).
-    onOpenStarredProject?: (id: string) => void;
     onNavigate?: (feature: "3d_viewer" | "collections" | "settings") => void;
 }) {
     const [activeTab, setActiveTab] = useState<(typeof TABS)[number]["id"]>("all");
@@ -330,11 +326,9 @@ export default function CollectionsPanel({
             {/* Starred tab */}
             {activeTab === "starred" && (
                 <>
-                    {starredLoading && (
-                        <div style={{ textAlign: "center", padding: "48px 0", color: CLAY.textMuted, fontSize: 13.5 }}>
-                            Loading starred projects…
-                        </div>
-                    )}
+                    <SkeletonHandoff loading={starredLoading} label="Loading starred projects" className="grid gap-3 py-8 sm:grid-cols-2">
+                        <div className="ra-skeleton h-36" /><div className="ra-skeleton h-36" />
+                    </SkeletonHandoff>
 
                     {!starredLoading && starredError && (
                         <div style={{ textAlign: "center", padding: "48px 0", color: "#c2483f", fontSize: 13.5 }}>
@@ -378,7 +372,7 @@ export default function CollectionsPanel({
                     {!starredLoading && !starredError && filteredStarred.length > 0 && (
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: 24 }}>
                             {filteredStarred.map((p) => (
-                                <StarredCard key={p.id} project={p} onOpen={() => onOpenStarredProject?.(p.id)} onUnstar={handleUnstar} />
+                                <StarredCard key={p.id} project={p} onUnstar={handleUnstar} />
                             ))}
                         </div>
                     )}
@@ -397,7 +391,6 @@ export default function CollectionsPanel({
                                 e.stopPropagation();
                                 setOpenMenuId((id) => (id === c.id ? null : c.id));
                             }}
-                            onOpen={() => onOpenCollection?.(c.id)}
                         />
                     ))}
 
@@ -418,19 +411,16 @@ export default function CollectionsPanel({
 }
 
 function StarredCard({
-    project, onOpen, onUnstar,
+    project, onUnstar,
 }: {
     project: StarredProject;
-    onOpen: () => void;
     onUnstar: (id: string) => void;
 }) {
-    const [hovered, setHovered] = useState(false);
     return (
-        <div style={{ display: "flex", flexDirection: "column" }}>
+        <div className="relative flex flex-col">
+            <Link href={`/community/${project.id}`} prefetch={false}
+                className="absolute inset-0 rounded-xl focus-visible:outline-2" aria-label={`View ${project.name}`} />
             <div
-                onClick={onOpen}
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
                 style={{
                     aspectRatio: "4/3", borderRadius: 12, overflow: "hidden", cursor: "pointer",
                     background: CLAY.surface,
@@ -458,7 +448,7 @@ function StarredCard({
                         {starredAgo(project.starred_at)}
                     </p>
                 </div>
-                <div style={{ flexShrink: 0 }}>
+                <div className="relative shrink-0">
                     <StarButton
                         projectId={project.id}
                         initialStarred={true}
@@ -472,22 +462,19 @@ function StarredCard({
 }
 
 function CollectionCard({
-    collection, menuOpen, onToggleMenu, onOpen,
+    collection, menuOpen, onToggleMenu,
 }: {
     collection: { id: string; name: string; meta: string; thumbnail: string | null };
     menuOpen: boolean;
     onToggleMenu: (e: React.MouseEvent) => void;
-    onOpen: () => void;
 }) {
-    const [hovered, setHovered] = useState(false);
     const [dotsHovered, setDotsHovered] = useState(false);
 
     return (
-        <div style={{ display: "flex", flexDirection: "column" }}>
+        <div className="relative flex flex-col">
+            <Link href={`/projects/${collection.id}`} prefetch={false}
+                className="absolute inset-0 rounded-xl focus-visible:outline-2" aria-label={`Open ${collection.name}`} />
             <div
-                onClick={onOpen}
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
                 style={{
                     aspectRatio: "4/3", borderRadius: 12, overflow: "hidden", cursor: "pointer",
                     background: CLAY.surface,
@@ -503,7 +490,7 @@ function CollectionCard({
                 )}
             </div>
 
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginTop: 12, position: "relative" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginTop: 12 }}>
                 <div>
                     <p style={{ margin: "0 0 3px", fontSize: 14.5, fontWeight: 500, color: CLAY.textPrimary }}>{collection.name}</p>
                     <p style={{ margin: 0, fontSize: 12, color: CLAY.textMuted }}>{collection.meta}</p>
@@ -511,6 +498,7 @@ function CollectionCard({
 
                 <button
                     type="button"
+                    className="relative"
                     onClick={onToggleMenu}
                     onMouseEnter={() => setDotsHovered(true)}
                     onMouseLeave={() => setDotsHovered(false)}
@@ -531,7 +519,7 @@ function CollectionCard({
                     <div
                         onClick={(e) => e.stopPropagation()}
                         style={{
-                            position: "absolute", top: 30, right: 0, background: CLAY.surface, borderRadius: 16,
+                            position: "absolute", top: "100%", right: 0, background: CLAY.surface, borderRadius: 16,
                             border: `1px solid ${CLAY.border}`,
                             padding: 6, minWidth: 150, zIndex: 20,
                         }}

@@ -1,4 +1,5 @@
-import { designOptions } from './design-options';
+import { designOptions, interiorScheme } from './design-options';
+import { dressRoom, finishPiece, inside, roomPalette } from './room-styling'
 import { entityId } from './entity-ids';
 import { z } from 'zod'
 import { BUILDING_TYPES, defaultDesignProfile } from '@/components/workspace/lib/design-profile'
@@ -14,6 +15,7 @@ import type { Operation } from './schemas'
 const hex = z.string().regex(/^#[\da-f]{6}$/i)
 
 export const designBriefSchema = z.object({
+  auto_decor: z.boolean().optional().describe('Set false for exact inventories, bare rooms or references that exclude additional rugs and wall art.'),
   variation_seed: z.string().trim().min(1).max(80).optional().describe('Reuse the seed from plan_workspace_design for this concept.'),
   brief: z.string().trim().min(1).max(4000),
   building_type: z.enum(BUILDING_TYPES).optional(),
@@ -34,7 +36,7 @@ const practicalRoom = /\b(garage|hall\w*|corridor|stairs?\w*|landing|workshop|of
 const socialRoom = /\b(lounge|living|dining|restaurant|cafe|café|reception)\b/i
 const roomConfig = (configs: RoomSceneConfig[], id: string) => configs.find(config => config.roomId === id)
 const availableSlots = ({ state }: Floor) => 2000 -
-  [state.rooms, state.furniture, state.openings, state.lights, state.outdoorObjects, state.wallDecor].reduce((total, items) => total + items.length, 0)
+  [state.rooms, state.closedShapes, state.lineSegments, state.stairs, state.furniture, state.openings, state.lights, state.outdoorObjects, state.wallDecor].reduce((total, items) => total + items.length, 0)
 
 export function validateFinishes(document: DesignDocument): Diagnostic[] {
   const diagnostics: Diagnostic[] = []
@@ -132,29 +134,35 @@ function addFrontage(floor: Floor, changes: string[], skip: (item: string, reaso
 function hasUnfinishedEntities(document: DesignDocument) {
   return validateFinishes(document).length > 0 || document.projectFloorPlan.floors.some(({ state }) =>
     state.openings.some(opening => (opening.type === 'door' && !opening.material) || (opening.type === 'window' && !opening.variant)) ||
-    state.furniture.some(item => !item.finishPalette && !item.materialId))
+    state.furniture.some(item => !item.finishPalette && !item.materialId && !item.partMaterials && !item.materialTint))
 }
 
 export function completeBatchDesign(document: DesignDocument, operations: Operation[], fullMaterials: boolean,
-  context: { name: string; requestText?: string; brief?: DesignBrief }) {
+  context: { name: string; requestText?: string; brief?: DesignBrief; previous?: DesignDocument }) {
   const hasStructure = document.projectFloorPlan.floors.some(({ state }) => state.rooms.length || state.lineSegments.length)
-  const build = hasStructure && operations.some(operation => operation.op === 'add_room' || operation.op === 'add_floor')
+  const build = hasStructure && operations.some(operation => operation.op === 'add_room' || operation.op === 'add_polygon_room' || operation.op === 'add_floor')
   if (!context.brief && !build && !hasUnfinishedEntities(document)) return
   const roomLabels = document.projectFloorPlan.floors.flatMap(({ state }) => state.rooms.map(room => room.label))
   const fallback = [context.name, ...roomLabels].join(' ').slice(0, 4000)
   return completeDesign(document, context.brief ?? { brief: context.requestText ?? fallback }, fullMaterials, {
     finishesOnly: !context.brief && !build,
+    previous: context.previous,
     preserveRoof: operations.some(operation => operation.op === 'set_roof'),
   })
 }
 
 export function completeDesign(document: DesignDocument, input: DesignBrief, fullMaterials: boolean,
-  { finishesOnly = false, preserveRoof = false }: { finishesOnly?: boolean; preserveRoof?: boolean } = {}) {
+  { finishesOnly = false, preserveRoof = false, previous }: { finishesOnly?: boolean; preserveRoof?: boolean; previous?: DesignDocument } = {}) {
   const { projectFloorPlan: plan, sceneConfig: scene } = document
   const defaults = defaultDesignProfile(input.brief, input.building_type)
+  const style = input.style ?? plan.styleProfile?.style ?? ''
+  const scheme = interiorScheme(input.variation_seed ?? '', style || input.brief)
+  const themed = input.variation_seed || scheme.theme.match.test(style || input.brief)
+  const existing = new Set(previous?.projectFloorPlan.floors.flatMap(({ state }) => state.furniture.map(item => item.id)))
+  const decor = input.auto_decor ?? !/\b(?:unfurnished|empty|bare|shell only|no (?:additional |extra )?(?:decor|décor|rugs?|artwork|art|furniture))\b/i.test(input.brief)
   const profile = { ...defaults, ...plan.styleProfile, buildingType: input.building_type ?? plan.styleProfile?.buildingType ?? defaults.buildingType,
     style: input.style ?? plan.styleProfile?.style ?? defaults.style, mood: input.mood ?? plan.styleProfile?.mood ?? defaults.mood,
-    palette: input.palette ?? plan.styleProfile?.palette ?? defaults.palette,
+    palette: input.palette ?? plan.styleProfile?.palette ?? (themed ? scheme.palette : defaults.palette),
     outdoor: input.outdoor ?? plan.styleProfile?.outdoor }
   if (!finishesOnly) plan.styleProfile = profile
   const changes = [`Design brief: ${profile.buildingType}, ${profile.style}, ${profile.mood}.`]
@@ -172,7 +180,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
   const marbleRequested = /\bmarble\b/i.test([input.brief, profile.style].join(' '))
   const marbleFloor = marbleRequested && choose('floor', 'marble')
   if (marbleRequested && !marbleFloor) skip('marble flooring', 'textured marble is unavailable in the current material catalog')
-  const options = input.variation_seed ? designOptions(input.variation_seed, input.style ?? '', fullMaterials).materials : undefined
+  const options = input.variation_seed ? designOptions(input.variation_seed, style || input.brief, fullMaterials).materials : undefined
   const facade = (!historicMasonry && options?.exterior[0] || choose('wall', ...(historicMasonry ? ['stone-weathered-masonry', 'paint'] : /timber|scandi/i.test(profile.style) ? ['wood-slat-oak', 'wood'] :
     /industrial|cafe|warm/i.test(profile.style) ? ['brick-red', 'wood'] : ['painted-bricks-001', 'paint']))) as WallMaterial
   const ground = choose('floor', 'concrete', 'solid-gray', 'plain') as FloorMaterial
@@ -187,22 +195,58 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
     skip('default flat roof', `the existing ${plan.roof.type} roof configuration was preserved`)
   }
   const sorted = [...plan.floors].sort((a, b) => a.elevation - b.elevation)
+  const counts = new Map<string, number>()
+  function surfaces(label: string) {
+    const role = wetRoom.test(label) ? 'wet' : /\bgarage\b/i.test(label) ? 'garage' : prepRoom.test(label) ? 'prep' :
+      /bed|guest|nursery|suite/i.test(label) ? 'sleep' : socialRoom.test(label) ? 'social' : 'other'
+    const ordinal = counts.get(role) ?? 0
+    counts.set(role, ordinal + 1)
+    const index = ordinal + scheme.offset
+    const dry = scheme.floors[(ordinal + (role === 'social' ? 1 : 0)) % scheme.floors.length]
+    const floor = role === 'wet' ? choose('floor', options?.wet[ordinal % 2] ?? ['tiles-007-standard', 'tiles-095-standard'][ordinal % 2], 'tiles-038-wide', 'tile-ceramic') :
+      role === 'garage' ? choose('floor', 'concrete-smooth', 'concrete') :
+      role === 'prep' ? choose('floor', ...(options?.kitchen ?? []), 'concrete-smooth', 'concrete') :
+      marbleFloor && /\b(?:great hall|entrance hall|foyer|gallery|lobby)\b/i.test(label) ? marbleFloor :
+      choose('floor', !themed && role === 'social' ? 'wood-floor-herringbone' : dry, 'wood', 'plain')
+    const wall = role === 'wet' ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') :
+      role === 'prep' ? choose('wall', 'tiles-030-wide', 'tiles-038-wide', 'paint') : 'paint'
+    return { floor: floor as FloorMaterial, wall: wall as WallMaterial, index, palette: roomPalette(profile.palette, index) }
+  }
   for (const floor of sorted) {
     const fp = floor.state
+    const styled = new Set<string>()
+    for (const shape of fp.closedShapes) {
+      if (shape.cutout?.enabled) continue
+      const finish = surfaces(shape.label ?? '')
+      const config = roomConfig(scene.rooms, shape.id)
+      shape.floorMaterial ??= config?.floorMaterial ?? finish.floor
+      shape.wallMaterial ??= config?.wallMaterial ?? finish.wall
+      shape.exteriorWallMaterial ??= config?.exteriorWallMaterial ?? facade
+    }
     for (const room of fp.rooms) {
       const wet = wetRoom.test(room.label), prep = prepRoom.test(room.label)
       const practical = practicalRoom.test(room.label)
       const social = socialRoom.test(room.label)
       let config = roomConfig(scene.rooms, room.id)
       if (!config) { config = { roomId: room.id }; scene.rooms.push(config) }
-      config.floorMaterial ??= (wet ? choose('floor', ...(options?.wet ?? []), 'tiles-007-standard', 'tile-ceramic', 'solid-gray', 'plain') :
-        prep || /\bgarage\b/i.test(room.label) ? choose('floor', ...(options?.kitchen ?? []), 'concrete-smooth', 'concrete', 'solid-gray', 'plain') :
-          (marbleFloor && /\b(?:great hall|entrance hall|foyer|gallery|lobby)\b/i.test(room.label) ? marbleFloor : choose('floor', ...(options?.dry ?? []), 'wood-floor-herringbone', 'wood', 'plain'))) as FloorMaterial
-      config.wallMaterial ??= room.wallMaterial ?? (wet ? choose('wall', 'tiles-038-standard', 'tile-ceramic', 'paint') : 'paint') as WallMaterial
+      const finish = surfaces(room.label)
+      const allowAccent = !config.wallMaterial && !room.wallMaterial && !config.wallColor
+      config.floorMaterial ??= finish.floor
+      config.wallMaterial ??= room.wallMaterial ?? finish.wall
       config.wallColor ??= wet || prep ? '#F8F5ED' : profile.palette.dominant
       config.exteriorWallMaterial ??= room.exteriorWallMaterial ?? facade
       config.baseboardColor ??= prep || wet ? '#8E918B' : profile.palette.secondary
       config.ceilingColor ??= '#F6F0E5'
+      const pieces = fp.furniture.filter(item => inside(room, item) && !styled.has(item.id))
+      for (const item of pieces) {
+        styled.add(item.id)
+        if (!existing.has(item.id)) finishPiece(item, finish.palette, fullMaterials, finish.index)
+      }
+      const furnishing = pieces.some(item => !existing.has(item.id) && /^(studio_)?bed(_|$)|sofa|desk|dining_table/.test(item.type))
+      if (!wet && (!prep || social) && furnishing) {
+        dressRoom(fp, room, config, pieces, finish.palette, finish.index, fullMaterials, allowAccent,
+          decor && (!finishesOnly || !!previous), availableSlots(floor), changes)
+      }
       if (finishesOnly) continue
       const roomLights = fp.lights.filter(light => light.roomId === room.id || (light.x !== undefined && light.z !== undefined &&
         light.x >= room.x && light.x < room.x + room.width && light.z >= room.z && light.z < room.z + room.depth))
@@ -241,7 +285,8 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
         }
         const wall = sides.find(side => {
           const span = side === 'north' || side === 'south' ? room.width : room.depth
-          return !fp.openings.some(opening => opening.roomId === room.id && opening.wall === side &&
+          return !fp.wallDecor.some(item => item.roomId === room.id && item.wall === side) &&
+            !fp.openings.some(opening => opening.roomId === room.id && opening.wall === side &&
             Math.abs(opening.position - span / 2) < opening.width / 2 + .25)
         })
         if (!wall) {
@@ -266,9 +311,7 @@ export function completeDesign(document: DesignDocument, input: DesignBrief, ful
       if (opening.type === 'window') opening.variant ??= 'window-fixed'
     }
     for (const furniture of fp.furniture) {
-      if (!furniture.materialId) {
-        furniture.finishPalette ??= { wood: profile.palette.secondary, upholstery: profile.palette.dominant, metal: '#3C3C39' }
-      }
+      if (!styled.has(furniture.id) && !existing.has(furniture.id)) finishPiece(furniture, profile.palette, fullMaterials, 0)
     }
   }
   const groundFloor = sorted[0]

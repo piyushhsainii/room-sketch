@@ -15,6 +15,7 @@ export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchma
     const [input, setInput] = useState<Input | null>(null)
     const scene = useRef<Scene3DHandle>(null)
     const root = useRef(null)
+    const viewport = useRef<HTMLElement>(null)
     const floor = input?.document.projectFloorPlan.floors.find(item => item.id === input.floor)
     const view = input?.view
     const camera = useMemo(() => floor && view ? reviewCamera(floor, view) : undefined, [floor, view])
@@ -25,7 +26,8 @@ export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchma
                 scene.current = null
                 setInput(next)
             },
-            ready: () => !!scene.current?.getCurrentView(),
+            ready: () => !!scene.current?.getCurrentView() &&
+                !!viewport.current?.querySelector('[data-scene-rendered="true"][data-scene-preparing="false"]'),
             assets: () => scene.current?.reviewAssets(),
             capture: () => camera && scene.current?.renderReview(camera),
         }
@@ -38,7 +40,7 @@ export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchma
     const plan = input.document.projectFloorPlan
     const exterior = input.view === 'exterior'
     const interior = input.view === 'eye_level'
-    return <main className="fixed inset-0 overflow-hidden bg-[#e5e5e5]">
+    return <main ref={viewport} className="fixed inset-0 overflow-hidden bg-[#e5e5e5]">
         <SceneRenderOptimizations.Provider value={!allowBenchmark || !input.benchmarkLegacy}>
         <EditorPreview key={input.floor + input.view} sceneRef={scene} exportRootRef={root} floors={plan.floors}
             activeFloorId={floor.id} activeFp={floor.state} sceneConfig={input.document.sceneConfig}

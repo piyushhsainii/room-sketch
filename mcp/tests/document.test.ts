@@ -2,7 +2,7 @@ import { getFurnitureFootprintFor } from '@/components/workspace/lib/furniture-c
 import { applyOperations, emptyDocument, validateDocument } from '../document';
 import { renderPreview } from '../preview';
 import { furnitureCatalog } from '../catalog';
-import { tokenInputSchema } from '../schemas';
+import { operationsSchema, tokenInputSchema } from '../schemas';
 import type { Operation } from '../schemas';
 import { projectFloorPlanToSceneJSON, sceneJSONToFloorPlanState } from '@/lib/workspace/floorPlanConvertor';
 import { parseDocument } from '../document-schema';
@@ -14,6 +14,19 @@ function blank() {
 function room(floor_id: string): Extract<Operation, { op: 'add_room' }> {
   return { op: 'add_room', floor_id, ref: 'bedroom', label: 'Bedroom', x: 0, z: 0, width: 4, depth: 3 };
 }
+
+test('door swing and hinge changes survive saving and reloading', () => {
+  const doc = blank(), floor_id = doc.projectFloorPlan.activeFloorId;
+  const door = { op: 'add_opening', ref: 'entry', room_id: 'bedroom', floor_id, type: 'door',
+    wall: 'north', position: 2, width: 1, height: 2.1, swing_direction: 'outward', flipped: true };
+  const result = applyOperations(doc, operationsSchema.parse([room(floor_id), door]));
+  const scene = projectFloorPlanToSceneJSON(result.document.projectFloorPlan, result.document.sceneConfig);
+  expect(sceneJSONToFloorPlanState(scene).fp.openings[0]).toMatchObject({ swingDirection: 'outward', flipped: true });
+  const edited = applyOperations(result.document, operationsSchema.parse([{ op: 'update_opening', floor_id,
+    id: result.refs.entry, swing_direction: 'inward', flipped: false }]));
+  expect(edited.document.projectFloorPlan.floors[0].state.openings[0]).toMatchObject({ swingDirection: 'inward', flipped: false });
+  expect(() => applyOperations(doc, operationsSchema.parse([room(floor_id), { ...door, type: 'window' }]))).toThrow('Swing direction');
+});
 
 test('custom workspace assemblies derive geometry from their parts and survive the scene round trip', () => {
   const doc = blank(), floor_id = doc.projectFloorPlan.activeFloorId;

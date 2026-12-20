@@ -1,4 +1,6 @@
-import { useRef, useState, useMemo, useEffect } from 'react'
+import { motion } from 'motion/react'
+import { DockViewsContext } from './FloatingMenu'
+import { useRef, useState, useMemo, useEffect, useContext, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type { SceneConfig } from '../workspace/lib/scene-config'
 import { FloorPlanState } from '../workspace/lib/constants'
@@ -103,6 +105,12 @@ export function CameraViewPickerV2({
     embedded?: boolean
 }) {
     const [open, setOpen] = useState(false)
+    const onDockOpen = useContext(DockViewsContext)
+    const updateOpen = useCallback((value: boolean) => {
+        setOpen(value)
+        onDockOpen?.(value)
+    }, [onDockOpen])
+    useEffect(() => () => onDockOpen?.(false), [onDockOpen])
     const [naming, setNaming] = useState(false)
     const [savingState, setSavingState] = useState<'idle' | 'saving' | 'error'>('idle')
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -122,12 +130,12 @@ export function CameraViewPickerV2({
                 triggerRef.current && !triggerRef.current.contains(target) &&
                 panelRef.current && !panelRef.current.contains(target)
             ) {
-                setOpen(false)
+                updateOpen(false)
             }
         }
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
-    }, [open])
+    }, [open, updateOpen])
 
     const commitSave = async (name: string) => {
         const current = scene3DRef.current?.getCurrentView()
@@ -198,12 +206,13 @@ export function CameraViewPickerV2({
                     // the bottom — the panel shot up past the visible screen
                     // into the browser chrome regardless of the offset value.
                     setAnchorRect(triggerRef.current?.getBoundingClientRect() ?? null)
-                    setOpen(o => !o); setNaming(false); setErrorMsg(null)
+                    updateOpen(!open); setNaming(false); setErrorMsg(null)
                 }}
                 aria-expanded={open}
                 aria-label="Views"
-                className={cn(menuButton, "px-2.5 sm:px-3", open ? "bg-neutral-900 text-white" : "text-neutral-700 hover:bg-neutral-100")}
+                className={cn(menuButton, "relative isolate px-2.5 sm:px-3", open ? "text-white" : "text-neutral-700 hover:bg-neutral-100")}
             >
+                {open && <motion.span layoutId="dock-pill" className="absolute inset-0 -z-10 rounded-xl bg-neutral-900" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}
                 <Camera size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">Views</span>
                 {savingState === 'saving' && <span style={{ fontSize: 10, color: CLAY.textMuted }}>saving…</span>}
@@ -218,17 +227,20 @@ export function CameraViewPickerV2({
                 // there isn't room and there IS room above — mirrors
                 // ShareDialog's same up/down decision.
                 const openDown = spaceBelow >= PANEL_EST_HEIGHT + GAP || spaceBelow >= spaceAbove
+                const panelLeft = Math.max(8, Math.min(anchorRect.right - 200, window.innerWidth - 208))
 
                 return createPortal(
                     <div
                         ref={panelRef}
+                        className="menu-origin-enter"
                         onClick={e => e.stopPropagation()}
                         style={{
                             position: 'fixed',
+                            transformOrigin: `${anchorRect.left + anchorRect.width / 2 - panelLeft}px ${openDown ? "top" : "bottom"}`,
                             ...(openDown
                                 ? { top: anchorRect.bottom + GAP }
                                 : { bottom: window.innerHeight - anchorRect.top + GAP }),
-                            left: Math.max(8, Math.min(anchorRect.right - 200, window.innerWidth - 208)),
+                            left: panelLeft,
                             background: CLAY.surface, border: `1px solid ${CLAY.border}`, borderRadius: 16, minWidth: 200, boxShadow: CLAY.shadow,
                             maxHeight: Math.min(PANEL_EST_HEIGHT, (openDown ? spaceBelow : spaceAbove) - GAP - 8),
                             overflowY: 'auto',
@@ -248,7 +260,7 @@ export function CameraViewPickerV2({
                             {builtInViews.map(v => (
                                 <button
                                     key={v.id}
-                                    onClick={() => { scene3DRef.current?.flyTo(v); setOpen(false) }}
+                                    onClick={() => { scene3DRef.current?.flyTo(v); updateOpen(false) }}
                                     style={{
                                         display: 'block', width: '100%', textAlign: 'left', padding: '6px 12px', minHeight: 40, fontSize: 14,
                                         border: 'none', background: 'transparent', cursor: 'pointer',
@@ -268,7 +280,7 @@ export function CameraViewPickerV2({
                                     {fp.savedViews!.map(v => (
                                         <div key={v.id} style={{ display: 'flex', alignItems: 'center' }}>
                                             <button
-                                                onClick={() => { scene3DRef.current?.flyTo(v); setOpen(false) }}
+                                                onClick={() => { scene3DRef.current?.flyTo(v); updateOpen(false) }}
                                                 style={{
                                                     flex: 1, textAlign: 'left', padding: '6px 12px', minHeight: 40, fontSize: 14,
                                                     border: 'none', background: 'transparent', cursor: 'pointer',

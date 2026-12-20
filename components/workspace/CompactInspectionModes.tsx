@@ -5,7 +5,7 @@ import type {InspectionMode} from './mesh/inspection-wall';
 import styles from './CompactInspectionModes.module.css';
 const choices=[{mode:'solid',label:'Solid',icon:Box},{mode:'cutaway',label:'Cutaway',icon:SquareSplitHorizontal},{mode:'xray',label:'X-Ray',icon:ScanLine}] as const;
 export const INSPECTION_COLLAPSE_DELAY=650;
-export function CompactInspectionModes({mode,onMode}:{mode:InspectionMode;onMode:(mode:InspectionMode)=>void}) {
+export function CompactInspectionModes({mode,onMode,shortcutsEnabled=true}:{mode:InspectionMode;onMode:(mode:InspectionMode)=>void;shortcutsEnabled?:boolean}) {
  const [expanded,setExpanded]=useState(false);
  const timer=useRef<ReturnType<typeof setTimeout>>(undefined);
  const keyboardFocus=useRef(false);
@@ -27,7 +27,7 @@ export function CompactInspectionModes({mode,onMode}:{mode:InspectionMode;onMode
    if(event.key==='Escape'){event.stopPropagation();cancel();trigger.current?.focus();setExpanded(false);keyboardFocus.current=false;}
   }}>
   <button ref={trigger} type="button" aria-pressed="true" aria-expanded={expanded} aria-controls={id}
-   title={`${selected.label} · Expand inspection modes · X to cycle views`} className={styles.active}
+   title={`${selected.label} · Expand inspection modes${shortcutsEnabled?' · X to cycle views':''}`} className={styles.active}
    onClick={()=>{cancel();setExpanded(value=>!value);}}><Icon size={14} aria-hidden="true"/>{selected.label}</button>
   <div id={id} className={`${styles.options} ${expanded?styles.expanded:''}`} inert={!expanded} aria-hidden={!expanded}>
    <div className={styles.clip}><div className={styles.row}>

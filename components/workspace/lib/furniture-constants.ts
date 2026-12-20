@@ -77,6 +77,7 @@ export type PlacedFurniture = {
   materialId?: string;
   /** Base-color replacement that retains the selected finish's grain/roughness maps. */
   materialTint?: string;
+  textureSize?: number; // Multiplier for the physical size of one finish tile
   partMaterials?: Partial<Record<'wood' | 'upholstery' | 'metal', { materialId?: string; tint?: string }>>;
   variant?: FurnitureVariant;
   orientation?: FurnitureOrientation;

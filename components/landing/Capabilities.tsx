@@ -28,14 +28,14 @@ const ITEMS: Item[] = [
     code: "A-401",
     title: "Materials",
     desc: "Choose from 50+ finishes for walls, floors, and furniture. Compare materials together in the live 3D view.",
-    tags: ["50+ materials", "Per-room control", "Pro"],
+    tags: ["50+ materials", "Per-room control"],
     image: "/preview-assets/workspace-materials.webp",
   },
   {
     code: "A-301",
     title: "Walkthrough",
     desc: "Step inside at eye level. Check sightlines, furniture placement, and the feel of moving from room to room.",
-    tags: ["Walk Mode", "Pro"],
+    tags: ["Walk Mode"],
     image: "/preview-assets/workspace-walkthrough.webp",
   },
   {

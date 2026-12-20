@@ -248,7 +248,9 @@ export function draw2D(
     const detailed = showLabels && detail === 'detailed'
     const ghost = detail === 'ghost'
     const visibleLabel = (id: string) => !measurements && showLabels && (selectedIds.includes(id) || hoveredId === id)
+    const focusedLabels: Array<() => void> = []
     const roomLabels: Array<() => void> = []
+    const dimensionLabels: Array<() => void> = []
     const detailLabels: Array<() => void> = []
     const drawChipLabel = (canvas: CanvasRenderingContext2D, options: ChipLabelOpts) => {
         if (ghost) return
@@ -314,13 +316,16 @@ export function draw2D(
         // (no background chip). Rooms tile the whole plan, so a boxed
         // label per room reads as visual clutter; the halo alone gives
         // enough contrast against both light and dark room fills.
-        if (showLabels || measurements) roomLabels.push(() => {
-            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 - (detailed ? 10 : 0), room.label, {
+        const showSize = detailed && (isSel || isHov || (rw >= 94 && rd >= 48))
+        if (showLabels || measurements) (isSel || isHov ? focusedLabels : roomLabels).push(() => {
+            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 - (showSize ? 10 : 0), room.label, {
                 fontSize: measurements ? 13 : Math.max(12, Math.min(18, 14 * zoom)),
                 weight: 700,
                 color: isSel ? '#4F46E5' : '#1a1a1a',
             })
-            if (detailed) drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 13, `${formatLength(room.width, displayUnit)} × ${formatLength(room.depth, displayUnit)}`, {
+        })
+        if (showSize) dimensionLabels.push(() => {
+            drawPlainLabel(ctx, rx + rw / 2, rz + rd / 2 + 13, `${formatLength(room.width, displayUnit)} × ${formatLength(room.depth, displayUnit)}`, {
                 fontSize: Math.max(9, 10.5 * zoom),
                 weight: 500,
                 color: isSel ? 'rgba(79,70,229,0.75)' : 'rgba(30,30,30,0.65)',
@@ -1075,9 +1080,12 @@ export function draw2D(
         const cz_ = nodes.reduce((s, n) => s + n.z, 0) / nodes.length
         const minX = Math.min(...nodes.map(n => n.x)), maxX = Math.max(...nodes.map(n => n.x))
         const minZ = Math.min(...nodes.map(n => n.z)), maxZ = Math.max(...nodes.map(n => n.z))
-        if (showLabels || measurements) roomLabels.push(() => {
-        drawPlainLabel(ctx, cx(cx_), cy(cz_) - (detailed ? 9 : 0), shapeMatch?.label || 'Area', { fontSize: measurements ? 13 : Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
-        if (detailed) drawPlainLabel(ctx, cx(cx_), cy(cz_) + 13, `${formatLength(maxX - minX, displayUnit)} × ${formatLength(maxZ - minZ, displayUnit)}`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? '#4F46E5' : '#454545' })
+        const showSize = detailed && (isSel || isHov || ((maxX - minX) * scale >= 94 && (maxZ - minZ) * scale >= 48))
+        if (showLabels || measurements) (isSel || isHov ? focusedLabels : roomLabels).push(() => {
+            drawPlainLabel(ctx, cx(cx_), cy(cz_) - (showSize ? 9 : 0), shapeMatch?.label || 'Area', { fontSize: measurements ? 13 : Math.max(9, 11 * zoom), weight: 700, color: isSel ? '#4F46E5' : '#1a1a1a' })
+        })
+        if (showSize) dimensionLabels.push(() => {
+            drawPlainLabel(ctx, cx(cx_), cy(cz_) + 13, `${formatLength(maxX - minX, displayUnit)} × ${formatLength(maxZ - minZ, displayUnit)}`, { fontSize: Math.max(9, 10.5 * zoom), weight: 500, color: isSel ? '#4F46E5' : '#454545' })
         })
         ctx.restore()
     }
@@ -1397,7 +1405,9 @@ export function draw2D(
             }
         }
     }
+    focusedLabels.forEach(draw => draw())
     roomLabels.forEach(draw => draw())
+    dimensionLabels.forEach(draw => draw())
     detailLabels.forEach(draw => draw())
     if (measurements) drawMeasurements(ctx, fp, displayUnit, (x, z) => ({ x: cx(x), y: cy(z) }), placedLabelRects)
 }

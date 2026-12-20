@@ -1,4 +1,5 @@
-import { FurnitureInspector } from './FurnitureFinish'
+import { VelocityRange } from "@/components/ui/VelocityRange"
+import { FurnitureInspector, TextureSize } from './FurnitureFinish'
 import { curtainIsOpen, isCurtain } from './lib/curtain-placement'
 import materialNames from './lib/furniture-authored-materials.json'
 import { furnitureSurface, FURNITURE_SURFACES } from './lib/furniture-surface'
@@ -6,7 +7,7 @@ import { toggleLightPower } from './lib/light-power'
 import { applyShapeExteriorMaterial, deriveClosedPolygons, getSegmentOpeningWorldPos, segmentsForShape, snapFurniture, snapM, uid } from "@/lib/helpers"
 import { THEME } from "./FloorPlanEditor"
 import type { RoomSceneConfig, SceneConfig } from "./lib/scene-config"
-import { ClosedShape, EditorOpening, EditorRoom, FloorMaterial, FloorPlanState, LineNode, LineSegment, MATERIAL_REGISTRY, OPENING_VARIANT_LABELS, STAIRS_LABELS, supportsFurnitureTexture, WALL_DECOR_LABELS, WallMaterial } from "./lib/constants"
+import { ClosedShape, EditorOpening, EditorRoom, FloorMaterial, FloorPlanState, LineNode, LineSegment, MATERIAL_REGISTRY, OPENING_VARIANT_LABELS, STAIRS_LABELS, WALL_DECOR_LABELS, WallMaterial } from "./lib/constants"
 import { getMaterialsFor } from "./texture/universalMaterials"
 import { MaterialTexturePicker } from "./texture/MaterialPicker"
 import { positionedOutdoorObjects } from './lib/outdoor-anchors'
@@ -1326,7 +1327,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                         })} />
                                 </PropField>
                                 <PropField label="Open amount">
-                                    <input
+                                    <VelocityRange
                                         type="range"
                                         min={0}
                                         max={1}
@@ -1493,7 +1494,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                         <span style={{ fontSize: 12.5, color: COLOR.textFaint, marginLeft: -4 }}>°</span>
                     </div>
 
-                    <input
+                    <VelocityRange
                         type="range"
                         min={0}
                         max={359}
@@ -1550,38 +1551,27 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
 
                 {customControls}
 
-                {!customAsset && (
-                    <Card>
-                        {furnitureMaterials.length > 0 ? (
-                            <MaterialTexturePicker
-                                label="Furniture Texture"
-                                items={furnitureMaterials}
-                                currentId={furniture.materialId}
-                                onSelect={(id) => {
-                                    console.log('[FurniturePicker] SELECTED ID:', id)
-                                    console.log(
-                                        '[FurniturePicker] UNIVERSAL MATERIAL:',
-                                        MATERIAL_REGISTRY[id]
-                                    )
-
-                                    patchFurniture({
-                                        materialId: id,
-                                    })
-                                }}
-                                onClear={() => patchFurniture({ materialId: undefined })}
-                                theme={pickerTheme}
-                            />
-                        ) : (
-                            <>
-                                <SectionLabel>Furniture Texture</SectionLabel>
-                                <div style={{ fontSize: 11.5, color: COLOR.textFaint }}>
-                                    No furniture materials wired into the universal catalog yet —
-                                    see the commented-out FURNITURE_MATERIALS import in universalMaterials.ts.
-                                </div>
-                            </>
-                        )}
-                    </Card>
-                )}
+                <Card>
+                    <TextureSize item={furniture} patch={patchFurniture} />
+                    {furnitureMaterials.length > 0 ? (
+                        <MaterialTexturePicker
+                            label="Furniture Texture"
+                            items={furnitureMaterials}
+                            currentId={furniture.materialId}
+                            onSelect={id => patchFurniture({ materialId: id, materialTint: undefined, partMaterials: undefined })}
+                            onClear={() => patchFurniture({ materialId: undefined, materialTint: undefined, textureSize: undefined, partMaterials: undefined })}
+                            theme={pickerTheme}
+                        />
+                    ) : (
+                        <>
+                            <SectionLabel>Furniture Texture</SectionLabel>
+                            <div style={{ fontSize: 11.5, color: COLOR.textFaint }}>
+                                No furniture materials wired into the universal catalog yet —
+                                see the commented-out FURNITURE_MATERIALS import in universalMaterials.ts.
+                            </div>
+                        </>
+                    )}
+                </Card>
             </>}
 
             {stairs && <>

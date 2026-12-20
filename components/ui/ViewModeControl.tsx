@@ -49,7 +49,7 @@ export default function ViewModeControl({
                 event.stopPropagation();
                 closeAndRestoreFocus();
             }}
-            className={cn(menuSurface, "absolute bottom-full left-1/2 z-30 mb-2 grid w-44 -translate-x-1/2 gap-1")}
+            className={cn(menuSurface, "menu-origin-enter origin-bottom absolute bottom-full left-1/2 z-30 mb-2 grid w-44 -translate-x-1/2 gap-1")}
         >
             {OPTIONS.map(option => {
                 const selected = viewMode === option.value;

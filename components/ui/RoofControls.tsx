@@ -6,9 +6,10 @@ import { X, Layers3 } from 'lucide-react'
 import { updateRoofSettings, isFloorRoofVisible, setFloorRoofVisibility, setRoofVisibility } from '../workspace/lib/roof-settings'
 import type { Floor, RoofConfig, RoofSection } from '../workspace/lib/floor-data'
 import { ROOF_TYPES } from '../workspace/lib/roof-schema'
+import { menuButton } from './editor-menu-theme'
 
-export function RoofControls({ roof, floors, activeFloorId, onChange, inspection = 'solid', onPreviewRoof }: {
-    roof: RoofConfig; floors: Floor[]; activeFloorId: string; onChange: (roof: RoofConfig) => void; inspection?: string; onPreviewRoof?: () => void
+export function RoofControls({ roof, floors, activeFloorId, onChange, inspection = 'solid', onPreviewRoof, visibilityOnly = false }: {
+    roof: RoofConfig; floors: Floor[]; activeFloorId: string; onChange: (roof: RoofConfig) => void; inspection?: string; onPreviewRoof?: () => void; visibilityOnly?: boolean
 }) {
     const [open, setOpen] = useState(false), trigger = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), heading = useId()
     const [position, setPosition] = useState({ left: 12, top: 70, width: 380, maxHeight: 550 })
@@ -64,15 +65,16 @@ export function RoofControls({ roof, floors, activeFloorId, onChange, inspection
     </label>
     return <>
         <button ref={trigger} type="button" aria-label="Roof settings" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '10px 12px', border: '1px solid #D8CEC1', borderRadius: 12, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><Layers3 size={15} /> Roof</button>
+            className={visibilityOnly ? menuButton + ' border border-neutral-200 bg-white hover:bg-neutral-100 aria-expanded:bg-neutral-100' : undefined}
+            style={visibilityOnly ? undefined : { display: 'inline-flex', alignItems: 'center', gap: 7, padding: '10px 12px', border: '1px solid #D8CEC1', borderRadius: 12, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><Layers3 size={15} /> Roof</button>
         {open && createPortal(<div ref={panel} id={panelId} role="dialog" aria-modal="false" className="ra-roof-controls" aria-labelledby={heading} style={position}>
-            <header><div><h2 id={heading}>Roof settings</h2><p>Changes update your draft immediately.</p></div><button type="button" aria-label="Close roof settings" onClick={close}><X size={18} /></button></header>
+            <header><div><h2 id={heading}>{visibilityOnly ? 'Roof visibility' : 'Roof settings'}</h2><p>{visibilityOnly ? 'Changes apply to this preview.' : 'Changes update your draft immediately.'}</p></div><button type="button" aria-label="Close roof settings" onClick={close}><X size={18} /></button></header>
             <div className="roof-body">
             <div className="roof-visibility">
-            <label><input type="checkbox" checked={roof.visible} onChange={e => onChange(setRoofVisibility(roof, e.target.checked, floorIds))} /> Show roofs in Solid view</label>
+            <label><input type="checkbox" checked={roof.visible && (!visibilityOnly || roof.type !== 'none')} disabled={visibilityOnly && roof.type === 'none'} onChange={e => onChange(setRoofVisibility(roof, e.target.checked, floorIds))} /> Show roofs in Solid view</label>
                 {onPreviewRoof && <button type="button" disabled={roof.type === 'none' || !floors.some(floor => roof.floorVisibility?.[floor.id] !== false)} onClick={() => { onPreviewRoof(); close() }}>Preview roof</button>}
             </div>
-            <p className="roof-hint" role="status">{roof.type === 'none' ? 'Choose a roof shape to enable roofs.' : inspection !== 'solid' ? 'Roofs are hidden in X-Ray and Cutaway. Preview roof switches to Solid view.' : `${visibleFloors} of ${floors.length} floor roofs enabled.`}</p>
+            <p className="roof-hint" role="status">{roof.type === 'none' ? (visibilityOnly ? 'This project has no configured roof.' : 'Choose a roof shape to enable roofs.') : inspection !== 'solid' ? 'Roofs are hidden in X-Ray and Cutaway. Preview roof switches to Solid view.' : `${visibleFloors} of ${floors.length} floor roofs enabled.`}</p>
             <fieldset className="roof-floor-visibility"><legend>Roofs by floor</legend>
                 {floors.map(floor => <label key={floor.id} className="roof-floor-row">
                     <span>{floor.label}{floor.id === activeFloorId && <small>Current floor</small>}</span>
@@ -80,6 +82,7 @@ export function RoofControls({ roof, floors, activeFloorId, onChange, inspection
                         onChange={e => onChange(setFloorRoofVisibility(roof, floor.id, e.target.checked, floorIds))} />
                 </label>)}
             </fieldset>
+            {!visibilityOnly && <>
             <label>Apply changes to <select aria-label="Roof section" value={section?.id ?? 'building'} onChange={e => setSelected(e.target.value)}>
                 <option value="building">Entire roof · all sections</option>
                 {roof.sections?.map((item, i) => <option key={item.id} value={item.id}>Section {i + 1} · {floors.find(f => f.id === item.floorId)?.label}</option>)}
@@ -116,8 +119,9 @@ export function RoofControls({ roof, floors, activeFloorId, onChange, inspection
                 {numeric('heightOffset', 'Height above walls (m)', 0, 0, 10, .1)}
                 <button onClick={() => { onChange({ ...roof, sections: roof.sections?.filter(item => item.id !== section.id) }); setSelected('building') }}>Remove section</button>
             </details>}
+            </>}
             </div>
-            <footer><div><button type="button" onClick={add} disabled={!floors.find(f => f.id === activeFloorId)?.state.rooms.length || (roof.sections?.length ?? 0) >= 32}>Add section</button></div><button type="button" className="roof-done" onClick={close}>Done</button></footer>
+            <footer style={visibilityOnly ? { justifyContent: 'flex-end' } : undefined}>{!visibilityOnly && <div><button type="button" onClick={add} disabled={!floors.find(f => f.id === activeFloorId)?.state.rooms.length || (roof.sections?.length ?? 0) >= 32}>Add section</button></div>}<button type="button" className="roof-done" onClick={close}>Done</button></footer>
             <style>{`
 .ra-roof-controls{position:fixed;z-index:1100;display:flex;flex-direction:column;margin:0;padding:0;border:1px solid #e5e5e5;border-radius:14px;background:#fff;color:#262626;box-shadow:0 12px 36px #0003;font:12px/1.45 var(--landing-font, Inter),ui-sans-serif,system-ui,sans-serif;overflow:hidden;box-sizing:border-box}
 

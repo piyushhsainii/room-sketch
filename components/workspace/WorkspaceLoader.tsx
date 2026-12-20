@@ -1,5 +1,6 @@
 'use client'
 
+import { motion, useReducedMotion } from 'motion/react'
 import { WORKSPACE } from '@/constants/content'
 import type { WorkspaceStatus } from '@/types/workspace'
 
@@ -45,26 +46,21 @@ function Dot() {
 }
 
 export default function WorkspaceLoader({ status, currentStep }: Props) {
+  const reduced = useReducedMotion()
   const message = status === 'extracting' ? WORKSPACE.extractingLabel : WORKSPACE.buildingLabel
 
   return (
-    <div
-      className="fixed inset-0 z-[60] grid place-items-center p-6"
+    <motion.div exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .22 }}
+      role="status" aria-live="polite" className="fixed inset-0 z-[60] grid place-items-center p-6"
       style={{ background: 'rgba(18,33,62,0.97)' }}
     >
       <div
         className="w-[min(560px,92vw)]"
         style={{ animation: 'wsFadeUp 200ms ease both' }}
       >
-        <div className="grid place-items-center mb-5">
-          <div className="wsCube" aria-hidden="true">
-            <div className="wsFace wsFront" />
-            <div className="wsFace wsBack" />
-            <div className="wsFace wsRight" />
-            <div className="wsFace wsLeft" />
-            <div className="wsFace wsTop" />
-            <div className="wsFace wsBottom" />
-          </div>
+        <div className="mx-auto mb-5 grid h-24 w-full max-w-sm grid-cols-[1fr_2fr] gap-2 rounded-xl border border-white/10 p-2 motion-safe:animate-pulse" aria-hidden="true">
+          <div className="rounded-md bg-white/10" />
+          <div className="rounded-md bg-white/10" />
         </div>
 
         <div className="font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-center mb-4 text-blue-dim">
@@ -130,48 +126,10 @@ export default function WorkspaceLoader({ status, currentStep }: Props) {
             opacity: 0.55;
           }
         }
-        .wsCube {
-          width: 56px;
-          height: 56px;
-          position: relative;
-          transform-style: preserve-3d;
-          transform: rotateX(-20deg) rotateY(35deg);
-          animation: wsCubeSpin 4s linear infinite;
-        }
-        @keyframes wsCubeSpin {
-          0% {
-            transform: rotateX(-20deg) rotateY(0deg);
-          }
-          100% {
-            transform: rotateX(-20deg) rotateY(360deg);
-          }
-        }
-        .wsFace {
-          position: absolute;
-          inset: 0;
-          background: rgba(91, 127, 214, 0.08);
-          border: 1.5px solid rgba(91, 127, 214, 0.85);
-          box-shadow: 0 0 24px rgba(91, 127, 214, 0.15);
-        }
-        .wsFront {
-          transform: translateZ(28px);
-        }
-        .wsBack {
-          transform: rotateY(180deg) translateZ(28px);
-        }
-        .wsRight {
-          transform: rotateY(90deg) translateZ(28px);
-        }
-        .wsLeft {
-          transform: rotateY(-90deg) translateZ(28px);
-        }
-        .wsTop {
-          transform: rotateX(90deg) translateZ(28px);
-        }
-        .wsBottom {
-          transform: rotateX(-90deg) translateZ(28px);
+        @media (prefers-reduced-motion: reduce) {
+          * { animation-duration: 0ms !important; }
         }
       `}</style>
-    </div>
+    </motion.div>
   )
 }

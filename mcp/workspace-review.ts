@@ -1,5 +1,5 @@
 import type { Floor } from '@/components/workspace/lib/floor-data';
-import { positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anchors';
+import { positionedOutdoorObjects, rotateOutdoorOffset } from '@/components/workspace/lib/outdoor-anchors';
 import { OUTDOOR_FLAT_TYPES, outdoorFootprint, OUTDOOR_OBJECT_LABELS } from '@/components/workspace/lib/outdoor-constants';
 import { getStairConnections } from '@/components/workspace/lib/stair-connections';
 import { FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
@@ -69,7 +69,7 @@ function surfaceReview(floor: Floor, surfaceId?: string) {
       if (left >= object.x + halfX || right <= object.x - halfX || top >= object.z + halfZ || bottom <= object.z - halfZ) return [];
       const points = room.polygon.map(p => {
         const x = p.x - object.x, z = p.z - object.z;
-        return { x: c * x + s * z, z: -s * x + c * z };
+        return rotateOutdoorOffset(x, z, -object.rotation);
       });
       const clipped = clip(clip(clip(clip(points, 'x', -hw, 1), 'x', hw, -1), 'z', -hd, 1), 'z', hd, -1);
       const area = Math.abs(clipped.reduce((total, point, i) => {

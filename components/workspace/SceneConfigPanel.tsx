@@ -1,3 +1,4 @@
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { useMemo, useState } from "react"
 import { THEME } from "./FloorPlanEditor"
 import type { RoomSceneConfig, SceneConfig } from "./lib/scene-config"
@@ -177,7 +178,7 @@ export function SceneConfigPanel({
                             <CfgLabel>Ambient Light</CfgLabel>
                             <code style={{ fontSize: 10, color: 'var(--fp-accent)', background: 'var(--fp-accent-bg)', padding: '1px 4px', borderRadius: 3 }}>{config.ambientIntensity.toFixed(1)}</code>
                         </div>
-                        <input type="range" min={0.5} max={4.0} step={0.1} value={config.ambientIntensity} onChange={e => patchScene({ ambientIntensity: parseFloat(e.target.value) })} style={{ width: '100%', accentColor: 'var(--fp-accent)', cursor: 'pointer' }} />
+                        <VelocityRange type="range" min={0.5} max={4.0} step={0.1} value={config.ambientIntensity} onChange={e => patchScene({ ambientIntensity: parseFloat(e.target.value) })} style={{ width: '100%', accentColor: 'var(--fp-accent)', cursor: 'pointer' }} />
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--fp-text-faint)', marginTop: 2 }}><span>dim</span><span>bright</span></div>
                     </div>
 

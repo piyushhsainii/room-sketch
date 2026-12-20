@@ -1,4 +1,8 @@
 import { compactHome } from '@/components/workspace/lib/compact-homes';
+import { physicalOpenings } from '@/components/workspace/lib/physical-walls';
+import { local as boxPoint, corners as boxCorners, swings, intersectsSweep } from '@/components/workspace/lib/design-geometry';
+import { seatFront } from '@/components/workspace/lib/furniture-transform';
+import { diningChair, diningTable } from './furniture-direction';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
 import { furnitureIntersectsWallSegment, furnitureToRect, rotRectsOverlap, type RotRect } from '@/components/workspace/lib/collision';
@@ -25,7 +29,8 @@ type Side = EditorOpening['wall'];
 type Edge = { a: Point; b: Point };
 type Zone = { id: string; name: string; polygon: Point[]; rect?: EditorRoom; floorMaterial?: string; wallMaterial?: string;
   wallOverrides?: Record<string, { material?: string }> };
-type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; materialTint?: string; anchor?: string };
+type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; materialTint?: string;
+  partMaterials?: FloorPlanState['furniture'][number]['partMaterials']; anchor?: string };
 export type Issue = { rule: Rule; severity: 'warning' | 'error'; floor_id: string; entity_ids: string[]; fix_hint: string };
 const SIDES = ['north', 'east', 'south', 'west'] as const;
 const EPSILON = .02;
@@ -33,15 +38,9 @@ const WALKWAY = .8;
 const SEAT_CLEARANCE = .9;
 const RESPONSE_BYTES = 24000;
 const MAX_ISSUES = 100;
-const seats = /chair|sofa|bench|stool|recliner|bean_bag/;
+const seats = /chair|sofa|bench|stool|recliner|bean_bag|studio_dining_banquette/;
 
 const edges = (polygon: Point[]): Edge[] => polygon.map((a, i) => ({ a, b: polygon[(i + 1) % polygon.length] }));
-const boxPoint = (box: RotRect, x: number, z: number): Point => ({
-  x: box.cx + x * Math.cos(box.rotation) - z * Math.sin(box.rotation),
-  z: box.cz + x * Math.sin(box.rotation) + z * Math.cos(box.rotation),
-});
-const boxCorners = (box: RotRect) => [boxPoint(box, -box.hw, -box.hd), boxPoint(box, box.hw, -box.hd),
-  boxPoint(box, box.hw, box.hd), boxPoint(box, -box.hw, box.hd)];
 const aabb = (box: RotRect) => {
   const c = Math.abs(Math.cos(box.rotation)), s = Math.abs(Math.sin(box.rotation));
   const x = c * box.hw + s * box.hd, z = s * box.hw + c * box.hd;
@@ -86,7 +85,8 @@ export function furniture(fp: FloorPlanState): Item[] {
     const bottom = item.heightOffset ?? 0;
     const height = isCustomAsset(item.type) ? customFurnitureSize(item, item.type)[1] : furnitureHeight(item);
     return { id: item.id, type: item.type, box: furnitureToRect(item.x, item.z, item.rotation, getFurnitureFootprintFor(item)),
-      bottom, top: bottom + height, material: item.materialId, materialTint: item.materialTint, anchor: raw.indoorAnchor?.targetId };
+      bottom, top: bottom + height, material: item.materialId, materialTint: item.materialTint,
+      partMaterials: item.partMaterials, anchor: raw.indoorAnchor?.targetId };
   });
 }
 
@@ -101,21 +101,13 @@ export function lineWalls(fp: FloorPlanState) {
 
 export function openingFrames(fp: FloorPlanState) {
   const rooms = new Map(fp.rooms.map(room => [room.id, room]));
-  const nodes = new Map(fp.lineNodes.map(node => [node.id, node]));
-  return fp.openings.flatMap(opening => {
-    const room = rooms.get(opening.roomId);
-    if (opening.segmentNodeIds) {
-      const a = nodes.get(opening.segmentNodeIds[0]), b = nodes.get(opening.segmentNodeIds[1]);
-      if (!a || !b || a === b) return [];
-      const t = opening.segmentT ?? 0, rotation = Math.atan2(b.z - a.z, b.x - a.x);
-      return [{ opening, point: { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t },
-        rotation, inward: 1, onSegment: true }];
-    }
-    if (!room) return [];
-    const point = facadePoint(room, opening.wall, opening.position);
-    const horizontal = opening.wall === 'north' || opening.wall === 'south';
-    return [{ opening, point, rotation: horizontal ? 0 : Math.PI / 2, inward: horizontal ? -point.nz : point.nx,
-      onSegment: false }];
+  return physicalOpenings(fp).map(frame => {
+    const { opening, a, b } = frame;
+    const onSegment = Boolean(opening.segmentNodeIds);
+    const point = onSegment ? { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      : facadePoint(rooms.get(opening.roomId)!, opening.wall, opening.position);
+    const inward = onSegment || opening.wall === 'north' || opening.wall === 'east' ? 1 : -1;
+    return { ...frame, point, rotation: Math.atan2(b.z - a.z, b.x - a.x), inward, onSegment };
   });
 }
 
@@ -156,13 +148,14 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
     for (const opening of fp.openings) {
       all.push({ field: 'openings', id: opening.id, type: opening.type, room_id: opening.roomId, wall: opening.wall,
         ...frames.get(opening.id), width: opening.width, height: opening.height, y: opening.sillHeight, material_id: opening.material,
+        ...(opening.type === 'door' && { swing_direction: opening.swingDirection, flipped: opening.flipped ?? false }),
         variant: opening.variant, arch_rise: opening.archRise, entity_hash: payloadHash(opening) });
     }
   }
   if (selected.has('furniture')) for (const item of furniture(fp)) {
     all.push({ field: 'furniture', id: item.id, type: item.type, ...center(item.box), y: item.bottom, width: item.box.hw * 2,
       depth: item.box.hd * 2, height: item.top - item.bottom, rotation: round(item.box.rotation * 180 / Math.PI),
-      material_id: item.material, material_tint: item.materialTint, anchor_id: item.anchor });
+      material_id: item.material, material_tint: item.materialTint, part_materials: item.partMaterials, anchor_id: item.anchor });
   }
   if (selected.has('lights')) for (const light of fp.lights) {
     const transform = light.type === 'string_lights' ? undefined : resolveLightTransform(light, fp);
@@ -354,24 +347,6 @@ function approachBlocker(frame: ReturnType<typeof openingFrames>[number], ground
   return blocker;
 }
 
-function doorSwingOverlaps(frame: ReturnType<typeof openingFrames>[number], item: Item) {
-  const { opening } = frame;
-  const variant = opening.variant ?? 'door-swing-single';
-  if (!variant.startsWith('door-swing') && variant !== 'door-pivot') return false;
-  const double = variant.startsWith('door-swing-double') || variant === 'door-pivot';
-  const radius = double ? opening.width / 2 : opening.width;
-  const direction = frame.inward * (opening.swingDirection === 'outward' ? -1 : 1);
-  for (const hinge of double && variant !== 'door-pivot' ? [-1, 1] : [-1]) {
-    const { x, z } = boxPoint(strip(frame, 0, 0, 0), variant === 'door-pivot' ? 0 : hinge * opening.width / 2, 0);
-    for (let step = 0; step <= 12; step++) {
-      const angle = step / 12 * (Math.PI / 2);
-      const rotation = frame.rotation + Math.atan2(direction * Math.sin(angle), -hinge * Math.cos(angle));
-      if (furnitureIntersectsWallSegment(item.box, x, z, x + radius * Math.cos(rotation), z + radius * Math.sin(rotation), .025)) return true;
-    }
-  }
-  return false;
-}
-
 function wallOverlap(item: Item, edge: Edge, thickness: number, frames: ReturnType<typeof openingFrames>, inset = 0) {
   const dx = edge.b.x - edge.a.x, dz = edge.b.z - edge.a.z;
   const span = Math.hypot(dx, dz);
@@ -428,11 +403,12 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         if (hit) add('wall_intersection', 'error', [item.id, hit.id], 'Move the item away from the solid wall section.');
       }
       if (rules.has('seat_clearance') && seats.test(item.type)) {
-        const { x, z } = boxPoint(item.box, 0, item.box.hd + SEAT_CLEARANCE / 2);
+        const sign = seatFront(item.type);
+        const { x, z } = boxPoint(item.box, 0, sign * (item.box.hd + SEAT_CLEARANCE / 2));
         const front = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
-        const pullback = (item.type.startsWith('studio_chair_') || item.type === 'chair' || item.type === 'desk_chair' || item.type === 'stool_bar') &&
-          ground.some(other => /^(studio_dining_.+|dining_table|desk|work_surface|cafe_counter)$/.test(other.type) && rotRectsOverlap(front, other.box));
-        const behind = pullback ? boxPoint(item.box, 0, -item.box.hd - .3) : null;
+        const pullback = (diningChair(item.type) || item.type === 'desk_chair' || item.type === 'stool_bar' || item.type === 'gaming_chair') &&
+          ground.some(other => (diningTable(other.type) || /^(desk|gaming_desk|work_surface|cafe_counter)$/.test(other.type)) && rotRectsOverlap(front, other.box));
+        const behind = pullback ? boxPoint(item.box, 0, -sign * (item.box.hd + .3)) : null;
         const area = behind ? { ...item.box, cx: behind.x, cz: behind.z, hd: .3 } : front;
         const blocker = ground.find(other => other.id !== item.id && rotRectsOverlap(area, other.box));
         const zone = rooms.find(room => pointInPolygon(point, room.polygon));
@@ -442,7 +418,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         }
       }
       if (rules.has('rug_alignment') && isRug(item.type)) {
-        const nearby = ground.filter(other => seats.test(other.type) && Math.hypot(other.box.cx - item.box.cx, other.box.cz - item.box.cz) < 3);
+        const nearby = ground.filter(other => (seats.test(other.type) || /^(studio_)?bed(_|$)/.test(other.type)) &&
+          Math.hypot(other.box.cx - item.box.cx, other.box.cz - item.box.cz) < 3);
         if (!nearby.some(other => rotRectsOverlap(item.box, { ...other.box, hw: other.box.hw + .35, hd: other.box.hd + .35 }))) {
           add('rug_alignment', 'warning', [item.id], 'Center the rug under or just in front of the seating group.');
         }
@@ -450,8 +427,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     }
 
     if (rules.has('dining_seating')) {
-      const tables = ground.filter(item => item.type === 'dining_table');
-      const chairs = ground.filter(item => item.type === 'chair');
+      const tables = ground.filter(item => diningTable(item.type));
+      const chairs = ground.filter(item => diningChair(item.type));
       const groups = new Map<string, { id: string; side: string }[]>();
       for (const chair of chairs) {
         const table = tables.map(item => {
@@ -462,7 +439,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
           return { item, x, z, gap };
         }).filter(candidate => candidate.gap <= .85).sort((a, b) => a.gap - b.gap)[0];
         if (!table) continue;
-        const direction = boxPoint(chair.box, 0, 1);
+        const direction = boxPoint(chair.box, 0, seatFront(chair.type));
         const dx = table.item.box.cx - chair.box.cx, dz = table.item.box.cz - chair.box.cz;
         const alignment = ((direction.x - chair.box.cx) * dx + (direction.z - chair.box.cz) * dz) / Math.hypot(dx, dz);
         if (alignment < .55) add('dining_seating', 'warning', [table.item.id, chair.id],
@@ -497,9 +474,10 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     for (const frame of frames) {
       const { opening } = frame;
       if (opening.type === 'door' && rules.has('door_swing')) {
+        const sectors = swings(frame);
         const blocker = obstacles.find(item => item.bottom < opening.sillHeight + opening.height &&
           item.top > opening.sillHeight && rotRectsOverlap(item.box, strip(frame, opening.width * 3, opening.width * 2, 0)) &&
-          doorSwingOverlaps(frame, item));
+          sectors.some(sector => intersectsSweep(sector, item.box)));
         if (blocker) add('door_swing', 'error', [opening.id, blocker.id], 'Move the furniture outside the door swing.');
       }
       if (opening.type === 'window' && rules.has('window_blocking')) {

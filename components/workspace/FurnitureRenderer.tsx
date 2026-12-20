@@ -1,6 +1,9 @@
 import { partGeometry } from './lib/part-geometry'
 // FurnitureRenderer.tsx
-import { Suspense, useContext, useState } from 'react'
+import { Suspense, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { furnitureRepeat, mapFurnitureUV } from './lib/furniture-uv'
+import { furnitureMaterialColor, furnitureMaterialUrls } from './lib/furniture-surface'
+import { getMaterialsFor } from './texture/universalMaterials'
 import { resolveFurnitureParts, isCustomAsset, type CustomAssetId } from './lib/custom-furniture'
 import { customFurnitureSize, PlacedFurniture } from './lib/furniture-constants'
 import { FURNITURE_MODELS } from './mesh/furniture-model-registry'
@@ -10,8 +13,7 @@ import { GLTFErrorBoundary } from './GTLFErrorBoundary'
 import { Billboard, useTexture } from '@react-three/drei'
 import { MATERIAL_REGISTRY } from './lib/constants'
 import { isRug, RUG_FINISHES, RUG_TOP_OFFSET, type RugFinish } from './lib/gaming-catalog'
-import { DoubleSide } from 'three'
-import { SceneTextures } from './texture/scene-textures'
+import { DoubleSide, type Group } from 'three'
 import { furnitureYaw } from './lib/furniture-transform'
 import { REFERENCE_FURNITURE } from './lib/reference-furniture'
 import { ReferenceFurnitureMesh } from './mesh/ReferenceFurnitureMesh'
@@ -63,25 +65,47 @@ export function FurnitureRenderer(props: {
 
 function LegacyLightFurniture({ f, light, selected, interactive, onSelect, realLight = true, opacity = 1, transparent = false }: Parameters<typeof FurnitureRenderer>[0] & { light: PlacedLight }) {
     const enabled = useContext(SceneLightsEnabled)
+    const finish = finishes.get(f.materialId ?? '')
+    const repeat = furnitureRepeat(finish, f.textureSize)
+    const { textures } = useTextureMaterialProps(furnitureMaterialUrls(finish, f.materialTint), repeat, repeat)
     return <LightFixtureMesh light={poweredLight(light, enabled)} position={[f.x, light.heightOffset, f.z]}
+        furnitureFinish={finish && <meshStandardMaterial key="finish" {...textures} userData={{ metricFinish: true, woodGrain: finish.category === "wood" }}
+            color={furnitureMaterialColor(finish, !!textures.map, f.materialTint)} side={DoubleSide}
+            metalness={finish.metalness} roughness={textures.roughnessMap ? 1 : finish.roughness} />}
         rotation={furnitureYaw(f.rotation, f.rotationOffset)} opacity={opacity} transparent={transparent}
         selected={selected} onSelect={interactive && onSelect ? () => onSelect(f.id) : undefined}
         realLight={realLight} stripRealLight={realLight} forceCastShadow={false} />
 }
 
+const finishes = new Map(getMaterialsFor('furniture').map(m => [m.id, m]))
+
 function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactive, opacity = 1 }: Parameters<typeof FurnitureRenderer>[0] & { asset: CustomAssetId }) {
     const size = customFurnitureSize(f, asset)
     const parts = resolveFurnitureParts(asset, size, f.finishPalette, f.modelParts)
-    return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
+    const root = useRef<Group>(null)
+    const finish = finishes.get(f.materialId ?? '')
+    const repeat = furnitureRepeat(finish, f.textureSize)
+    const { textures } = useTextureMaterialProps(furnitureMaterialUrls(finish, f.materialTint), repeat, repeat)
+    const hasBody = parts.some(p => p.alpha === 1 && !p.glow && p.metalness < .5)
+    const [w, h, d] = size
+    useLayoutEffect(() => {
+        if (root.current && Object.keys(textures).length) return mapFurnitureUV(root.current, [1, 1, 1], true)
+    }, [textures, asset, w, h, d, f.modelParts, hasBody])
+    return <group ref={root} position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
         userData={{ __id: f.id, __meshType: f.type, workspaceFurnitureAxes: true }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         {parts.map((part, index) => <mesh key={index} position={part.position} scale={part.size}
             rotation={[part.pitch ?? 0, part.yaw ?? 0, 0]} castShadow={part.alpha === 1} receiveShadow>
             <primitive object={partGeometry(asset, part)} attach="geometry" />
-            <meshStandardMaterial color={part.color} metalness={part.metalness}
+            {finish && part.alpha === 1 && !part.glow && (!hasBody || part.metalness < .5)
+                ? <meshStandardMaterial key="finish" {...textures} userData={{ metricFinish: true, woodGrain: finish.category === "wood" }}
+                    color={furnitureMaterialColor(finish, !!textures.map, f.materialTint)}
+                    metalness={finish.metalness ?? 0} roughness={textures.roughnessMap ? 1 : finish.roughness ?? .7}
+                    opacity={opacity} transparent={opacity < 1} />
+                : <meshStandardMaterial color={part.color} metalness={part.metalness}
                 roughness={part.alpha < 1 ? .12 : part.metalness >= .5 ? .28 : .65}
                 emissive={part.glow ? part.color : '#000000'} emissiveIntensity={part.glow ?? 0}
-                opacity={part.alpha * opacity} transparent={part.alpha * opacity < 1} depthWrite={part.alpha === 1} />
+                opacity={part.alpha * opacity} transparent={part.alpha * opacity < 1} depthWrite={part.alpha === 1} />}
         </mesh>)}
         {interactive && (selected || overlapping) && <mesh position={[0, size[1] / 2, 0]}>
             <boxGeometry args={size} />
@@ -91,32 +115,22 @@ function CustomFurniture({ f, asset, onSelect, selected, overlapping, interactiv
 }
 
 function RugFurniture({ f, opacity = 1, onSelect, interactive }: Parameters<typeof FurnitureRenderer>[0]) {
-    const showTextures = useContext(SceneTextures)
     const [width, , depth] = customFurnitureSize(f, f.type as 'gaming_rug_rect' | 'gaming_rug_round')
     const finish = RUG_FINISHES[f.materialId as RugFinish] ?? RUG_FINISHES['rug-fabric']
-    const material = MATERIAL_REGISTRY[finish.material]
+    const selected = finishes.get(f.materialId ?? '')
+    const material = selected ?? MATERIAL_REGISTRY[finish.material]
+    const repeat = furnitureRepeat(material, f.textureSize)
+    const { textures } = useTextureMaterialProps(furnitureMaterialUrls(material, f.materialTint), repeat * width, repeat * depth)
     const geometry = f.type === 'gaming_rug_round' ? <circleGeometry args={[.5, 48]} /> : <planeGeometry args={[1, 1]} />
     return <group position={[f.x, RUG_TOP_OFFSET, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]} userData={{ __id: f.id, __meshType: f.type }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[width, depth, 1]} receiveShadow>
             {geometry}
-            {showTextures ? <GLTFErrorBoundary fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
-                <Suspense fallback={<meshStandardMaterial color={finish.color} roughness={material.roughness} />}>
-                    <RugMaterial material={material} opacity={opacity} />
-                </Suspense>
-            </GLTFErrorBoundary> : <meshStandardMaterial color={finish.color} roughness={material.roughness}
-                side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />}
+            <meshStandardMaterial {...textures} color={f.materialTint ?? (textures.map ? '#FFFFFF' : selected?.swatch ?? finish.color)}
+                roughness={textures.roughnessMap ? 1 : material.roughness} metalness={material.metalness}
+                side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />
         </mesh>
     </group>
-}
-
-function RugMaterial({ material, opacity }: { material: typeof MATERIAL_REGISTRY[string]; opacity: number }) {
-    const { textures } = useTextureMaterialProps(material.textureUrl ? { map: material.textureUrl,
-        ...(material.normalMapUrl && { normalMap: material.normalMapUrl }),
-        ...(material.roughnessMapUrl && { roughnessMap: material.roughnessMapUrl }) } : null, 1, 1)
-    return <meshStandardMaterial {...textures} color={textures.map ? '#FFFFFF' : material.color}
-        roughness={textures.roughnessMap ? 1 : material.roughness}
-        side={DoubleSide} polygonOffset polygonOffsetFactor={-1} opacity={opacity} transparent={opacity < 1} />
 }
 
 function WorkstationDetails({ f, opacity }: { f: PlacedFurniture; opacity: number }) {

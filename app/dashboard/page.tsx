@@ -1,3 +1,4 @@
+import { readPreferences } from "@/lib/account-preferences";
 import { redirect } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
 import DashboardAgent from "@/components/dashboard/DashboardAgent";
@@ -23,7 +24,7 @@ export default async function DashboardPage({
   return (
     <>
       <DashboardClient
-        initialUser={{ email: user.email ?? "" }}
+        initialUser={{ id: user.id, email: user.email ?? "", preferences: readPreferences(user.user_metadata, user.email ?? "") }}
       />
       <DashboardAgent
         configured={Boolean(config)}

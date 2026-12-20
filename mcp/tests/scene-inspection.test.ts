@@ -40,7 +40,7 @@ const fixtures = {
   },
   walkway: (state: ReturnType<typeof fixture>['state']) => state.openings.push(opening({ width: .65 })),
   seat_clearance: (state: ReturnType<typeof fixture>['state']) =>
-    state.furniture.push(item('seat', 3, 3, { type: 'gaming_chair' }), item('a', 3, 3.9)),
+    state.furniture.push(item('seat', 3, 3, { type: 'gaming_chair' }), item('a', 3, 3.9, { type: 'coffee_table' })),
   out_of_bounds: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('a', 7.9, 3)),
   bare_surfaces: (_: ReturnType<typeof fixture>['state'], document: ReturnType<typeof emptyDocument>) => {
     document.sceneConfig.rooms[0].floorMaterial = 'plain';
@@ -50,7 +50,7 @@ const fixtures = {
   wall_intersection: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('a', 3, .17)),
   rug_alignment: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('rug', 3, 3, { type: 'gaming_rug_rect' })),
   dining_seating: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(
-    item('chair', 3, 2, { type: 'chair', rotation: Math.PI }), item('table', 3, 3, { type: 'dining_table' })),
+    item('chair', 3, 2, { type: 'chair' }), item('table', 3, 3, { type: 'dining_table' })),
   plan_readability: (state: ReturnType<typeof fixture>['state']) => { state.rooms[0].label = 'Overlong label '.repeat(10); },
 };
 
@@ -62,9 +62,42 @@ test.each(LAYOUT_RULES)('%s reports a failing fixture and accepts the clear fixt
   expect(result.issues).toEqual([expect.objectContaining({ rule, entity_ids: expect.any(Array), fix_hint: expect.any(String) })]);
 });
 
+test.each(['chair', 'studio_chair_cane', 'studio_chair_woven'] as const)('%s faces its dining table at 90 degrees', type => {
+  const { document, state } = fixture();
+  const chair = item('seat', 2, 3, { type, rotation: Math.PI / 2 });
+  state.furniture.push(chair, item('table', 3, 3, { type: 'studio_dining_round' }));
+  const issues = () => checkLayout(document, { rules: ['dining_seating', 'seat_clearance'] }).issues;
+  expect(issues()).toEqual([]);
+  chair.rotation = -Math.PI / 2;
+  expect(issues()).toMatchObject([{ rule: 'dining_seating' }]);
+});
+
+test('a sofa checks clearance in front of the cushions', () => {
+  const { document, state } = fixture();
+  const sofa = item('seat', 3, 2, { type: 'sofa_dune' });
+  state.furniture.push(sofa, item('table', 3, 3, { type: 'coffee_table' }));
+  const issues = () => checkLayout(document, { rules: ['seat_clearance'] }).issues;
+  expect(issues()).toEqual([]);
+  sofa.rotation = Math.PI;
+  expect(issues()).toMatchObject([{ entity_ids: ['seat', 'table'] }]);
+});
+
+test.each(['door-swing-single', 'door-pivot'] as const)('%s respects hinge reversal and outward travel', variant => {
+  const { document, state } = fixture();
+  const door = opening({ variant });
+  state.openings.push(door);
+  state.furniture.push(item('box', 1.85, .7, { targetWidth: .1, targetDepth: .1 }));
+  const issues = () => checkLayout(document, { rules: ['door_swing'] }).issues;
+  expect(issues()).toEqual([]);
+  door.flipped = true;
+  expect(issues()).toHaveLength(1);
+  door.swingDirection = 'outward';
+  expect(issues()).toEqual([]);
+});
+
 test('checks dining chair pullback instead of treating its own table as a blocker', () => {
   const { document, state } = fixture();
-  state.furniture.push(item('chair', 3, 2, { type: 'chair' }),
+  state.furniture.push(item('chair', 3, 2, { type: 'chair', rotation: Math.PI }),
     item('table', 3, 3, { type: 'dining_table' }));
   const issues = () => checkLayout(document, { rules: ['seat_clearance'] }).issues;
   expect(issues()).toEqual([]);
@@ -165,11 +198,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 test('flags a row of dining chairs on one side even when every chair faces the table', () => {
   const { document, state } = fixture();
   state.furniture.push(item('table', 4, 3, { type: 'dining_table', targetWidth: 2.4, targetDepth: 1 }),
-    ...[3.3, 4, 4.7].map((x, i) => item('chair-' + i, x, 2.15, { type: 'chair' })));
+    ...[3.3, 4, 4.7].map((x, i) => item('chair-' + i, x, 2.15, { type: 'chair', rotation: Math.PI })));
   const issues = () => checkLayout(document, { rules: ['dining_seating'] }).issues;
   expect(issues()).toEqual([expect.objectContaining({ fix_hint: expect.stringContaining('one side') })]);
   const chair = state.furniture[3];
   chair.z = 3.85;
-  chair.rotation = Math.PI;
+  chair.rotation = 0;
   expect(issues()).toEqual([]);
 });

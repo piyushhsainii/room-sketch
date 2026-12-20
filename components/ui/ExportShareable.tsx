@@ -1,6 +1,7 @@
 // components/workspace/ShareDialog.tsx
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { capture } from '@/lib/product-analytics'
 import { Check, Copy, Globe, Link, Mail, X } from 'lucide-react'
 import { editorMenuTheme, menuButton, menuSurface } from './editor-menu-theme'
 import { cn } from '@/lib/utils'
@@ -151,9 +152,11 @@ export function ShareDialog({ projectId, onClose, anchorEl }: { projectId: strin
 
     const handleCopy = () => {
         if (!shareUrl) return
-        navigator.clipboard.writeText(shareUrl)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
+        void navigator.clipboard?.writeText(shareUrl).then(() => {
+            capture('share_link_copied')
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+        }).catch(() => setCopied(false))
     }
 
     const shareTargets = shareUrl ? [
@@ -175,6 +178,7 @@ export function ShareDialog({ projectId, onClose, anchorEl }: { projectId: strin
                 throw new Error(body.error ?? 'Failed to update.')
             }
             setPublished(next)
+            if (next) capture('project_published')
             const body = await res.json().catch(() => null)
             const previous = shareDetailsCache.get(projectId)
             const token = body?.share_token ?? previous?.token
@@ -267,7 +271,7 @@ export function ShareDialog({ projectId, onClose, anchorEl }: { projectId: strin
                         <input readOnly aria-label="Share link"
                             value={shareUrl ?? (loading ? 'Loading share link…' : '')}
                             onFocus={event => event.currentTarget.select()}
-                            className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" />
+                            aria-busy={loading} className={cn("min-w-0 flex-1 bg-transparent py-2 text-sm outline-none", loading && "ra-skeleton")} />
                     </div>
                     <button type="button" onClick={handleCopy} disabled={!shareUrl} title="Copy link"
                         className={cn(menuButton, "bg-neutral-900 text-white hover:bg-neutral-800")}>

@@ -1,5 +1,6 @@
 import { emptyDocument, applyOperations } from '../document';
 import { buildProjectExport } from '../project-export';
+import { renderPreview } from '../preview';
 import { signExport, verifyExport } from '../export-signing';
 
 const source = emptyDocument();
@@ -22,7 +23,22 @@ test('exports portable JSON and recognized PNG, PDF, DXF and GLB files', async (
   const manifest = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   expect(manifest.buffers[0].byteLength).toBeGreaterThan(0);
   expect(manifest.materials.length).toBeGreaterThan(1);
-  expect(manifest.nodes).toContainEqual(expect.objectContaining({ translation: [3, 0.4, 4] }));
+  expect(manifest.nodes).toContainEqual(expect.objectContaining({ translation: [3, 0.4, 4],
+    rotation: [0, expect.closeTo(-Math.SQRT1_2), 0, expect.closeTo(Math.SQRT1_2)] }));
+});
+
+test('anchored items follow rotated surfaces in both plans and GLB', async () => {
+  const doc = emptyDocument(), floor = doc.projectFloorPlan.floors[0];
+  floor.state.furniture.push(
+    { id: 'host', type: 'desk', x: 3, z: 4, rotation: Math.PI / 2, scale: 1, targetHeight: .8 },
+    { id: 'child', type: 'plant', x: 0, z: 0, rotation: -Math.PI / 4, scale: 1, targetHeight: .4,
+      indoorAnchor: { kind: 'surface', targetId: 'host', offsetX: .25 } });
+  for (const styled of [false, true])
+    expect(renderPreview(doc, floor.id, styled)).toContain('rotate(45 3 4.25)');
+  const bytes = await buildProjectExport(doc, 'Desk', 'glb', floor.id);
+  const manifest = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+  expect(manifest.nodes).toContainEqual(expect.objectContaining({ translation: [3, 1, 4.25],
+    rotation: [0, expect.closeTo(-Math.sin(Math.PI/8)), 0, expect.closeTo(Math.cos(Math.PI/8))] }));
 });
 
 test('download signatures bind one job and expire with the five minute limit', () => {

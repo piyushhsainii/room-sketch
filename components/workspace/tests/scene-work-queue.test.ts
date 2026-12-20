@@ -31,6 +31,31 @@ test('errors release the queue; disposal cancels frames and Strict Mode restart 
  await jest.advanceTimersByTimeAsync(16);expect(calls).toEqual(['next','resumed']);queue.dispose();
 });
 
+test('jobs registered by child layout effects before their parent resumes still run', async () => {
+ const progress:SceneWorkProgress[]=[];
+ const queue=new SceneWorkQueue(state=>progress.push(state));
+ const run=jest.fn(async()=>{});
+ queue.dispose();
+ queue.enqueue({},run);
+ queue.resume();
+ expect(progress.at(-1)).toMatchObject({busy:true,pending:1});
+ await jest.advanceTimersByTimeAsync(16);
+ expect(run).toHaveBeenCalledTimes(1);
+ expect(progress.at(-1)).toMatchObject({busy:false,pending:0});
+ queue.dispose();
+});
+
+test('throttled frame callbacks cannot prevent the queue from progressing', async () => {
+ globalThis.requestAnimationFrame=()=>1;
+ globalThis.cancelAnimationFrame=()=>{};
+ const run=jest.fn(async()=>{});
+ const queue=new SceneWorkQueue(()=>{});
+ queue.enqueue({},run);
+ await jest.advanceTimersByTimeAsync(50);
+ expect(run).toHaveBeenCalledTimes(1);
+ queue.dispose();
+});
+
 
 test('rapid floor replacements cannot publish stale readiness or errors after disposal', async () => {
  const progress:SceneWorkProgress[]=[], failure=jest.fn();

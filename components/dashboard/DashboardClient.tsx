@@ -20,7 +20,9 @@ import SettingsPanel from "./SettingsPanel";
 import CollectionsPanel from "./CollectionsPanel";
 import type { ProjectCardUpdate } from './ProjectsGrid';
 
-type InitialUser = { email: string };
+import { preferenceMetadata, readPreferences, type Preferences } from "@/lib/account-preferences";
+
+type InitialUser = { id: string; email: string; preferences: Preferences };
 
 interface DashboardClientProps {
   initialUser: InitialUser;
@@ -30,6 +32,21 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
   const [projects, setProjects] = useState<any>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const userEmail = initialUser.email;
+  const [preferences, setPreferences] = useState(initialUser.preferences);
+
+  async function savePreferences(values: Preferences) {
+    const auth = createClient().auth;
+    const { data: { session } } = await auth.getSession();
+    if (!session || session.user.id !== initialUser.id) throw new Error("Session changed");
+    const { data, error } = await auth.updateUser({ data: preferenceMetadata(values) });
+    if (error || !data.user) throw error ?? new Error("Preferences unavailable");
+    const saved = readPreferences(data.user.user_metadata, userEmail);
+    if (saved.fullName !== values.fullName.trim() || saved.unit !== values.unit) {
+      throw new Error("Preferences were not confirmed");
+    }
+    setPreferences(saved);
+    router.refresh();
+  }
   const { plan: livePlan } = usePlan();
   const plan = livePlan?.planId ?? 'free';
 
@@ -69,7 +86,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
     } finally {
       if (!signal?.aborted) setProjectsLoading(false);
     }
-  }, [router, userEmail, plan]);
+  }, [router, userEmail, plan, setProjectsLoading, setProjectsError]);
 
   useVisibleRefresh(refreshProjects);
 
@@ -195,7 +212,6 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
             loading={projectsLoading}
             error={projectsError}
             onRetry={() => void refreshProjects(undefined, true)}
-            onOpenProject={(id) => router.push(`/projects/${id}`)}
             onRenameProject={handleRenameProject}
             onArchiveProject={handleArchiveProject}
             onDeleteProject={handleDeleteProject}
@@ -211,14 +227,12 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
       return (
         <CollectionsPanel
           projects={projects}
-          onOpenCollection={(id) => router.push(`/collections/${id}`)}
-          onOpenStarredProject={(id) => router.push(`/community/${id}`)}
           onNavigate={setActiveFeature}
         />
       );
     }
     if (activeFeature === "settings") {
-      return <SettingsPanel userEmail={userEmail} onNavigate={setActiveFeature} />;
+      return <SettingsPanel userEmail={userEmail} preferences={preferences} onSave={savePreferences} onNavigate={setActiveFeature} />;
     }
     return null;
   }

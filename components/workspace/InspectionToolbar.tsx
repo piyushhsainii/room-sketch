@@ -1,3 +1,4 @@
+import { VelocityRange } from "@/components/ui/VelocityRange"
 import { CompactInspectionModes } from './CompactInspectionModes'
 import { Box, Layers, ScanLine, SquareSplitHorizontal, X } from 'lucide-react'
 import type { Floor } from './lib/floor-data'
@@ -35,7 +36,7 @@ export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolate
         </div>
         {mode === 'xray' && <label className="pointer-events-auto flex min-h-10 flex-wrap items-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-medium shadow-sm">
             Wall opacity
-            <input type="range" min="0" max="100" step="1" value={Math.round(xrayOpacity * 100)}
+            <VelocityRange type="range" min="0" max="100" step="1" value={Math.round(xrayOpacity * 100)}
                 aria-label="X-Ray wall opacity" aria-valuetext={`${Math.round(xrayOpacity * 100)}% opaque`}
                 className="w-28 accent-indigo-800"
                 onChange={event => onXrayOpacity(event.currentTarget.valueAsNumber / 100)} />
@@ -59,7 +60,7 @@ export function InspectionToolbar({ mode, onMode, floors, visibleFloors, isolate
                         onClick={onIsolate}>Isolate active floor</button>
                     <label className="grid gap-1 px-1 text-xs font-medium">
                         Floor spacing · {spacing.toFixed(1)} m
-                        <input type="range" min="0" max="5" step="0.25" value={spacing} disabled={isolated}
+                        <VelocityRange type="range" min="0" max="5" step="0.25" value={spacing} disabled={isolated}
                             onChange={event => onSpacing(event.currentTarget.valueAsNumber)} />
                     </label>
                 </>}

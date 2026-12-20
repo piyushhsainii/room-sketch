@@ -45,6 +45,26 @@ export const buildSchema = z.object({
   handoff: z.enum(['draft', 'reference_verified']).default('draft'),
 }).strict();
 
+// Only static schema fragments are shared across requests. Never cache tool
+// envelopes, entitlements, project data or arbitrary caller-supplied keys.
+const schemaCache = new Map<string, z.core.JSONSchema.BaseSchema>();
+const designPlanJSON = z.toJSONSchema(designPlanSchema, { io: 'input' });
+
+function buildJSONSchema(names: string[], full: boolean) {
+  const selected = operationSchema.options.filter(option =>
+    names.includes(option.shape.op.value) && operationNames.includes(option.shape.op.value));
+  const key = full ? '*' : selected.map(option => option.shape.op.value).join(',');
+  const cached = schemaCache.get(key);
+  if (cached) return cached;
+  const schema = full ? buildSchema : buildSchema.extend({
+    batches: z.array(z.array(selected.length ? z.union(selected) : z.never()).min(1).max(100)).min(1).max(5),
+  });
+  const json = z.toJSONSchema(schema, { io: 'input' });
+  if (schemaCache.size >= 32) schemaCache.delete(schemaCache.keys().next().value!);
+  schemaCache.set(key, json);
+  return json;
+}
+
 const requiresNativeReview = (build: z.infer<typeof buildSchema>) => build.handoff === 'reference_verified';
 
 export function parseWorkspaceBuild(json: string) {
@@ -164,6 +184,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         access: { plan: plan.id, project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
           can_write: principal.scopes.includes('projects:write'), scope_allows_create: principal.scopes.includes('projects:write') && !principal.projectIds },
         discovery: { catalog_tool: catalogSearchEnabled() ? 'search_catalog_batch' : 'search_catalog', schema_tool: 'get_build_schema',
+          ...(catalogSearchEnabled() && { catalog_batch: { max_searches: 8, guidance: 'Group needs by room in a single call. Start with limit 3 per search.' } }),
           guidance_topics: source === 'floor_plan' || source === 'mixed' ? ['workflow', 'furniture_models'] : ['furniture_models'],
           native_review_available: !!editorReviewConfig() },
         styling_guidance: STYLING_DEFAULT,
@@ -178,31 +199,30 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
           'Plan furniture groupings, clearances, material transitions and daylight before generating operations. Use requested_requirements for room-scoped furniture and design_brief for style and lighting.',
           'Include design_plan in build_json with room and stair refs. Review each populated floor and the exterior where available. Repair findings and save a ready design automatically when the user requested creation or edits.',
         ],
-        design_plan_schema: z.toJSONSchema(designPlanSchema, { io: 'input' }),
+        design_plan_schema: designPlanJSON,
       });
     } catch (error) { return toolFailure(planError(error)); }
   });
 
   server.registerTool('get_build_schema', {
-    description: 'Get build metadata and exact fields for up to eight selected operations. Use full=true only if the complete nested operation schema is needed.',
-    inputSchema: { operations: z.string().trim().min(1).max(320).optional(), full: z.boolean().default(false) },
+    description: 'Get build metadata and exact fields for up to eight selected operations. Use summary=true for field lists without nested JSON Schema. Use full=true only for the complete schema.',
+    inputSchema: { operations: z.string().trim().min(1).max(320).optional(), full: z.boolean().default(false), summary: z.boolean().default(false) },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ operations, full }) => {
+  }, async ({ operations, full, summary }) => {
     try {
       authorize(principal, 'projects:read');
       const names = [...new Set((operations ?? 'add_room,add_opening,add_floor,add_stair').split(',').map(name => name.trim()).filter(Boolean))];
       if (names.length > 8) throw new McpToolError('invalid_input', 'Request up to eight operation names per call.');
-      const selected = operationSchema.options.filter(option => names.includes(option.shape.op.value) && operationNames.includes(option.shape.op.value));
-      const selectedOperation = selected.length ? z.union(selected) : z.never();
-      const selectedBuild = buildSchema.extend({ batches: z.array(z.array(selectedOperation).min(1).max(100)).min(1).max(5) });
+      const fieldsOnly = summary && !full;
       return toolResult({
         build: { batches: 'Array of 1–5 arrays of 1–100 operations. Each operation has op and the named fields below.',
           ground_floor_ref: 'ground', coordinates: 'Metres on X/Z. Rotation is in degrees.',
           optional_fields: ['design_plan', 'design_brief', 'requested_requirements', 'requested_routes', 'auto_repair', 'reference_plan', 'handoff'],
-          json_schema: z.toJSONSchema(full ? buildSchema : selectedBuild, { io: 'input' }),
-          schema_scope: full ? 'complete' : 'build_metadata_and_selected_operation_fields',
+          ...(!fieldsOnly && { json_schema: buildJSONSchema(names, full) }),
+          schema_scope: fieldsOnly ? 'field_summary' : full ? 'complete' : 'build_metadata_and_selected_operation_fields',
           coordinate_conventions: { add_room: 'northwest corner; metres', roof_sections: 'northwest corner; metres',
-            place_furniture: 'footprint centre; metres', place_outdoor: 'footprint centre; metres',
+            place_furniture: 'footprint centre; metres', place_outdoor: 'footprint centre; metres. Positive yaw turns +Z toward +X.',
+            furniture_direction: 'Use headboard_wall for beds and face_toward {x,z} for sofas and directional chairs. Omit rotation with either. Furniture turns clockwise from catalog facing_at_zero. For north-facing models 0/90/180/270 are north/east/south/west.',
             add_stair: 'unrotated northwest footprint corner; rotates about its centre; uphill heading in degrees' },
           requested_routes: { format: { label: 'Hall to gallery', floor_id: 'ground', from: { x: 1, z: 1 },
             to: { x: 4, z: 4 }, clearance: 1.2 }, max_routes: 6 },
@@ -415,7 +435,7 @@ function* workspaceBuildSteps(project: { name: string; document: DesignDocument 
   }
   // Completion must see the complete atomic proposal, including explicit outdoor objects and roof.
   withEntityIds(payloadHash({ document, build, fullMaterials, phase: 'completion' }), () => {
-    completeBatchDesign(document, completedOperations, fullMaterials, { name: project.name, brief: build.design_brief });
+    completeBatchDesign(document, completedOperations, fullMaterials, { name: project.name, brief: build.design_brief, previous: project.document });
     if (build.auto_repair) repairs.push(...autoRepairWorkspace(document));
   });
   document = parseDocument(document);

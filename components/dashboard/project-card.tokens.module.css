@@ -29,7 +29,7 @@
   --pc-shimmer: 1400ms; --pc-micro: 140ms; --pc-standard: 240ms; --pc-layout: 380ms;
   --pc-ease-out: cubic-bezier(.16,1,.3,1); --pc-ease-move: ease-in-out;
   --pc-lift: -4px; --pc-zoom: 1.03; --pc-press: .98;
-  --pc-tooltip-layer: 30; --pc-menu-layer: 40; --pc-toast-layer: 100; --pc-transition-layer: 90;
+  --pc-tooltip-layer: 30; --pc-menu-layer: 40; --pc-toast-layer: 100;
 }
 .theme:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *) {
   --pc-glow-color: rgba(245,245,245,.05); --pc-neutral-glow: rgba(245,245,245,.025);

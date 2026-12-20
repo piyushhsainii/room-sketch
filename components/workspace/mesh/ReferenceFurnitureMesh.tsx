@@ -1,5 +1,5 @@
 import { referenceFitHeight } from '../lib/reference-furniture-info'
-import { useContext, useEffect, useMemo } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo } from 'react'
 import * as T from 'three'
 import { useThree } from '@react-three/fiber'
 import type { FurnitureRenderer } from '../FurnitureRenderer'
@@ -12,15 +12,23 @@ import { SceneTextures } from '../texture/scene-textures'
 import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
 import { useTextureMaterialProps } from './furnitureMesh'
 
+import { furnitureRepeat, mapFurnitureUV } from '../lib/furniture-uv'
+
 const materials = new Map(getMaterialsFor('furniture').map(material => [material.id, material]))
 
 export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, interactive, onSelect, selected, overlapping }: Parameters<typeof FurnitureRenderer>[0]) {
     const showTextures = useContext(SceneTextures)
     const invalidate = useThree(state => state.invalidate)
     const override = f.materialId ? materials.get(f.materialId) : undefined
-    const { textures } = useTextureMaterialProps(furnitureMaterialUrls(override, f.materialTint), 2.4, 2.4)
+    const repeat = furnitureRepeat(override, f.textureSize)
+    const { textures } = useTextureMaterialProps(furnitureMaterialUrls(override, f.materialTint), repeat, repeat)
     const { object, size, ownedMaterials } = useMemo(() => {
         const object = referenceFurnitureTemplate(f.type).clone(true)
+        const finishes = new Set<string>()
+        object.traverse(node => {
+            if (node instanceof T.Mesh) finishes.add(node.material.userData.furnitureSurface ?? node.material.name)
+        })
+        const target = [furnitureBodySurface(f.type), 'wood', 'upholstery', 'steel', 'stone', 'clay', 'ceramic', 'metal', 'linen', 'black', 'basin', 'brass'].find(name => finishes.has(name))
         const clones = new Map<T.Material, T.MeshStandardMaterial>()
         object.traverse(node => {
             if (!(node instanceof T.Mesh)) return
@@ -31,13 +39,15 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
                 if (surface) {
                     applyFurnitureSurface(material, surface, f.finishPalette, showTextures)
                     if (showTextures && surface !== 'metal') material.map = furnitureGrain(surface)
-                    if (override && surface === furnitureBodySurface(f.type)) {
-                        material.map = null
-                        Object.assign(material, textures)
-                        material.color.set(furnitureMaterialColor(override, !!textures.map, f.materialTint))
-                        material.roughness = textures.roughnessMap ? 1 : override.roughness ?? .7
-                        material.metalness = override.metalness ?? 0
-                    }
+                }
+                if (override && (surface ?? original.name) === target) {
+                    material.map = material.normalMap = material.roughnessMap = null
+                    Object.assign(material, textures)
+                    material.userData.woodGrain = override.category === "wood"
+                    material.userData.metricFinish = Object.keys(textures).length > 0
+                    material.color.set(furnitureMaterialColor(override, !!textures.map, f.materialTint))
+                    material.roughness = textures.roughnessMap ? 1 : override.roughness ?? .7
+                    material.metalness = override.metalness ?? 0
                 }
                 material.opacity = original.opacity * opacity
                 material.transparent = original.transparent || transparent || opacity < 1
@@ -53,6 +63,9 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
     // Place countertop accessories above the anchor, without shrinking the cabinet.
     const height = resolvedFurnitureHeight(f, size.y)
     const verticalScale = height / referenceFitHeight(f.type, size.y)
+    useLayoutEffect(() => {
+        if (override && showTextures) return mapFurnitureUV(object, [w / size.x, verticalScale, d / size.z], true)
+    }, [object, override, showTextures, w, d, size, verticalScale])
     return <group position={[f.x, f.heightOffset ?? 0, f.z]} rotation={[0, furnitureYaw(f.rotation, f.rotationOffset), 0]}
         userData={{ workspaceFurnitureAxes: true, __id: f.id, __meshType: f.type }}
         onClick={interactive && onSelect ? event => { event.stopPropagation(); onSelect(f.id) } : undefined}>

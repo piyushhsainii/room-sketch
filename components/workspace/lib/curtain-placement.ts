@@ -62,7 +62,7 @@ export function curtainPlacement(fp: FloorPlanState, x: number, z: number, windo
 
         const interior = room ? (opening.wall === 'north' || opening.wall === 'east' ? 1 : -1) : side < 0 ? -1 : 1
         const thickness = (room ? room.wallThickness : segment ? segment.thickness : undefined) ?? .15
-        const inset = (thickness + DEPTH) / 2
+        const inset = (room ? thickness : thickness / 2) + DEPTH / 2 + .005
         placement = {
             x: midX - dz * interior * inset,
             z: midZ + dx * interior * inset,

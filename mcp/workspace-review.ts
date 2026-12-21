@@ -140,7 +140,7 @@ export function reviewWorkspace(document: DesignDocument, options: { floor?: str
   if (!floors.length) throw new McpToolError('not_found', 'Floor not found.');
   const layout = options.layout ?? checkLayout(document, { floor: options.floor, rules: [
     'collisions', 'door_swing', 'window_blocking', 'walkway', 'seat_clearance', 'out_of_bounds',
-    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'bare_surfaces', 'dining_seating',
+    'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'bare_surfaces', 'dining_seating', 'lounge_seating',
   ] });
   const findings: Finding[] = [];
   let omitted = 0;

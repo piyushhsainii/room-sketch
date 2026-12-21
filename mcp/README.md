@@ -110,6 +110,8 @@ The `roomsketch://guide` resource includes the design guidance and edit workflow
 
 ### Furniture textures and colors
 
+For directional catalog seating, pass `face_toward: { "x": 4.2, "z": 3.5 }` to `place_furniture` or `move_furniture` to aim the seat at a same-floor point. Do not pass `rotation` with it. An explicit rotation remains clockwise plan degrees and is applied unchanged; an edit with neither field preserves the existing angle. Check `facing_at_zero` in the catalog and `facing_direction` in `get_scene`. The north-facing sofas turn east at +90 degrees, but the upholstered cafe banquette starts facing south.
+
 Use the `restyle_furniture` prompt or `get_design_guidance` with topic `furniture_finishes` for the furnishing workflow. Search materials with `domain: "furniture"`, then set `material_id` on `place_furniture` or `move_furniture`. For example, `material_id: "leather-012", material_tint: "#8C8F93"` gives supported sofa upholstery a grey base color while retaining its leather normal and roughness maps. The tint replaces the color map rather than multiplying grey by the original brown leather image. Identified metal, wood, glass and light-emitting slots stay distinct.
 
 Both fields persist through revisions and scene exports. Set `material_id: null` to restore the model's authored material, or `material_tint: null` to restore the selected finish's original color. Use `finish_palette` for custom presets and `rug_finish` for rugs; those objects do not support this model-material override. Resize in metres, check the whole seating group and routes, preview, save using the returned token, then verify the saved revision. Schematic previews cannot verify leather grain or sheen.

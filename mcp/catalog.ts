@@ -2,6 +2,8 @@ import { directionMetadata } from './furniture-direction';
 import { stairTypes, railingStyles } from './stair-schema';
 import { STAIRS_LABELS } from '@/components/workspace/lib/stairs-constants';
 // Data-only registry imports: never import the client furniture renderer here.
+import { seatFrontAtZero } from '@/components/workspace/lib/furniture-transform';
+import { timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { FURNITURE_CATALOG, FURNITURE_MODELS } from '@/components/workspace/mesh/furniture-model-registry';
@@ -59,6 +61,11 @@ const lightUses = {
   outdoor_bollard: 'Low-level outdoor circulation and path lighting.',
 } satisfies Record<LightFixtureType, string>;
 
+function seatOrientation(id: string) {
+  const front = seatFrontAtZero(id);
+  return front === undefined ? {} : { facing_at_zero: front === -1 ? '-Z/north' : '+Z/south', supports_face_toward: true };
+}
+
 export function furnitureCatalog() {
   const library = FURNITURE_CATALOG.filter(entry => {
     if (entry.type === 'lamp' || entry.type === 'led_strip') return false;
@@ -67,19 +74,21 @@ export function furnitureCatalog() {
   }).map(entry => {
     const model = FURNITURE_MODELS[entry.type]!;
     const home = compactHome(entry.type);
+    const cafe = timberline(entry.type);
     return { id: entry.type, label: entry.label, category: entry.category, ...directionMetadata(entry.type),
+      ...(cafe && { resizable: true, default_height_offset: cafe.lift }),
       ...(home && { facing_at_zero: '-Z/north', resizable: true, default_height_offset: home.lift }),
       width: model.defaultTargetWidth ?? model.nativeSize[0],
       depth: model.defaultTargetDepth ?? model.nativeSize[2], height: model.defaultTargetHeight ?? model.nativeSize[1],
       suitable_for: furnitureUses[entry.type],
       ...(isCurtain(entry.type) && { mount: 'window', resizable: true }),
       ...(REFERENCE_FURNITURE_INFO[entry.type] && { render_family: REFERENCE_FURNITURE_FAMILY,
-        appearance: REFERENCE_FURNITURE_INFO[entry.type], facing_at_zero: '-Z/north', resizable: true }) };
+        appearance: REFERENCE_FURNITURE_INFO[entry.type], facing_at_zero: '-Z/north', resizable: true }), ...seatOrientation(entry.type) };
   });
   return [...library, ...Object.entries(CUSTOM_ASSETS).map(([id, { label, size }]) => ({
     id, label, category: isGamingAsset(id) ? GAMING_ASSETS[id].category : 'custom', width: size[0], height: size[1], depth: size[2], customizable_glb: true,
     ...directionMetadata(id), ...(isRug(id) && { finishes: Object.keys(RUG_FINISHES), layer: 'floor' }),
-    suitable_for: furnitureUses[id], ...(id === 'custom_model' ? { shape_assembly: true } : {}),
+    suitable_for: furnitureUses[id], ...seatOrientation(id), ...(id === 'custom_model' ? { shape_assembly: true } : {}),
   }))];
 }
 

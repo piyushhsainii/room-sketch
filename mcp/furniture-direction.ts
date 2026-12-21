@@ -1,5 +1,5 @@
 import sofas from '@/components/workspace/lib/sofas.json';
-import { seatFront } from '@/components/workspace/lib/furniture-transform';
+import { seatFrontAtZero, seatRotationToward } from '@/components/workspace/lib/furniture-transform';
 import type { FloorPlanState } from '@/components/workspace/lib/constants';
 import { getFurnitureFootprintFor, type PlacedFurniture } from '@/components/workspace/lib/furniture-constants';
 import studio from '@/components/workspace/lib/studio.json';
@@ -17,11 +17,11 @@ export const diningTable = (id: string) => id === 'dining_table' ||
 // The editor rotates clockwise in X/Z. Local +Z is the headboard or backrest.
 const headboardDegrees = { north: 180, east: 270, south: 0, west: 90 };
 export function directionMetadata(id: string) {
-  if (seatFront(id) === 1) return { facing_at_zero: '+Z/south', backrest_at_zero: '-Z/north',
+  if (seatFrontAtZero(id) === 1) return { facing_at_zero: '+Z/south', backrest_at_zero: '-Z/north',
     facing_degrees: { north: 180, east: 270, south: 0, west: 90 } };
   if (beds.has(id)) return { facing_at_zero: '-Z/north', headboard_at_zero: '+Z/south',
     headboard_wall_degrees: headboardDegrees };
-  if (seats.has(id)) return { facing_at_zero: '-Z/north', backrest_at_zero: '+Z/south',
+  if (seatFrontAtZero(id) === -1) return { facing_at_zero: '-Z/north', backrest_at_zero: '+Z/south',
     facing_degrees: { north: 0, east: 90, south: 180, west: 270 } };
 }
 
@@ -43,7 +43,7 @@ function defaultRotation(item: PlacedFurniture, fp: FloorPlanState) {
 }
 
 export function furnitureRotation(edit: Edit, item: PlacedFurniture, fp: FloorPlanState) {
-  const { type, x, z } = item;
+  const { type } = item;
   const { headboard_wall, face_toward, rotation } = edit;
   if ([headboard_wall, face_toward, rotation].filter(value => value !== undefined).length > 1)
     throw new McpToolError('invalid_geometry', 'Choose only one of rotation, headboard_wall or face_toward.');
@@ -52,13 +52,11 @@ export function furnitureRotation(edit: Edit, item: PlacedFurniture, fp: FloorPl
     return headboardDegrees[headboard_wall] * Math.PI / 180;
   }
   if (face_toward) {
-    if (!seats.has(type) && seatFront(type) !== 1) throw new McpToolError('unsupported_asset', 'face_toward requires directional seating.');
-    const dx = face_toward.x - x, dz = face_toward.z - z;
-    if (Math.hypot(dx, dz) < 1e-6)
-      throw new McpToolError('invalid_geometry', 'Choose a target away from the seat centre.');
-    const front = seatFront(type);
-    const angle = Math.atan2(-front * dx, front * dz);
-    return angle < 0 ? angle + 2 * Math.PI : angle;
+    if (seatFrontAtZero(type) === undefined) throw new McpToolError('unsupported_asset', 'face_toward requires directional seating.');
+    const angle = seatRotationToward(item, face_toward);
+    if (angle === undefined)
+      throw new McpToolError('invalid_geometry', 'face_toward must differ from the center of the seat. Choose a target away from the seat.');
+    return angle;
   }
   if (rotation !== undefined) return rotation * Math.PI / 180;
   return edit.op === 'place_furniture' ? defaultRotation(item, fp) : item.rotation;

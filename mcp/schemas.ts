@@ -108,7 +108,8 @@ const operations = [
   z.object({ op: z.literal('place_furniture'), floor_id: id, ref: id, asset_id: id,
     x: coordinate, z: coordinate, ...furnitureDirection, height_offset: elevation.optional(),
     window_id: id.optional().describe('Curtains only. Same-floor window ID or earlier batch ref. x and z choose the side for a segment window. The mount determines rotation, dimensions and height offset.'),
-    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict(),
+    width: length.optional(), depth: length.optional(), height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict()
+    .refine(input => input.face_toward === undefined || input.rotation === undefined, 'Choose face_toward or rotation, not both.'),
   z.object({ op: z.literal('move_furniture'), floor_id: id, id, x: coordinate.optional(), z: coordinate.optional(),
     delta_x: coordinate.optional(), delta_z: coordinate.optional(),
     expected_position: z.object({ x: coordinate, z: coordinate }).strict().optional(),
@@ -117,8 +118,8 @@ const operations = [
     ...furnitureDirection, height_offset: elevation.optional(), width: length.optional(), depth: length.optional(),
     height: length.optional(), finish_palette: furniturePaletteSchema.optional(), ...modelFields, ...rugFields, ...furnitureMaterialFields }).strict().refine(
     input => (input.x === undefined && input.z === undefined || input.delta_x === undefined && input.delta_z === undefined) &&
-      (!input.if_unmoved || input.expected_position !== undefined),
-    'Use absolute or relative coordinates. if_unmoved requires expected_position.'),
+      (!input.if_unmoved || input.expected_position !== undefined) && (input.face_toward === undefined || input.rotation === undefined),
+    'Use absolute or relative coordinates. if_unmoved requires expected_position. Choose face_toward or rotation, not both.'),
   z.object({ op: z.literal('set_room_material'), floor_id: id, room_id: id,
     domain: z.enum(['floor', 'wall', 'exterior']), wall: wall.optional(), material_id: id }).strict().refine(
       value => value.wall === undefined || value.domain === 'wall', { path: ['wall'], message: 'A side is supported only with domain wall. Omit wall for exterior or floor finishes.' }),

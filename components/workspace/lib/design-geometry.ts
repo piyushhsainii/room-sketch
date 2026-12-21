@@ -6,7 +6,7 @@ import { physicalOpenings, physicalWallPanels, type WallPoint } from './physical
 import { containsPoint, floorSpaces } from './space-topology'
 import { isRug } from './gaming-catalog'
 import { isCurtain } from './curtain-placement'
-import { seatFront } from './furniture-transform'
+import { seatFrontAtZero } from './furniture-transform'
 
 export type Point = WallPoint
 export type Body = { id: string; type: string; box: RotRect; bottom: number; top: number; host?: string }
@@ -87,8 +87,8 @@ function accessZones(item: Body, targets: Targets) {
     if (/wardrobe|bookcase|cabinet_tall|cabinet_fluted/.test(type)) return [front(targets.storage)]
     if (type === 'shoe_rack') return [front(targets.storage, -1)]
     if (/fridge|dishwasher|kitchen_(cabinet_base|stove|sink|island)/.test(type)) return [front(targets.kitchen)]
-    if (/chair|stool/.test(type) && !/armchair/.test(type)) return [front(targets.chair, -seatFront(type))]
-    if (/sofa|armchair|recliner|bean_bag|studio_dining_banquette/.test(type)) return [front(targets.sofa, seatFront(type))]
+    if (/chair|stool/.test(type) && !/armchair/.test(type)) return [front(targets.chair, -(seatFrontAtZero(type) ?? -1))]
+    if (/sofa|armchair|recliner|bean_bag|studio_dining_banquette/.test(type)) return [front(targets.sofa, (seatFrontAtZero(type) ?? -1))]
     if (/(^|_)bed(_|$)/.test(type)) return [-1, 1].map(sign => ({ sign, target: targets.bed,
         box: { ...box, hw: box.hd * .65, hd: box.hw, rotation: box.rotation + Math.PI / 2 } }))
     return []

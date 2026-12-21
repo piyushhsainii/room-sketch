@@ -40,7 +40,7 @@ const fixtures = {
   },
   walkway: (state: ReturnType<typeof fixture>['state']) => state.openings.push(opening({ width: .65 })),
   seat_clearance: (state: ReturnType<typeof fixture>['state']) =>
-    state.furniture.push(item('seat', 3, 3, { type: 'gaming_chair' }), item('a', 3, 3.9, { type: 'coffee_table' })),
+    state.furniture.push(item('seat', 3, 3, { type: 'gaming_chair' }), item('a', 3, 3.9, { type: 'bookcase' })),
   out_of_bounds: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('a', 7.9, 3)),
   bare_surfaces: (_: ReturnType<typeof fixture>['state'], document: ReturnType<typeof emptyDocument>) => {
     document.sceneConfig.rooms[0].floorMaterial = 'plain';
@@ -51,6 +51,8 @@ const fixtures = {
   rug_alignment: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(item('rug', 3, 3, { type: 'gaming_rug_rect' })),
   dining_seating: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(
     item('chair', 3, 2, { type: 'chair' }), item('table', 3, 3, { type: 'dining_table' })),
+  lounge_seating: (state: ReturnType<typeof fixture>['state']) => state.furniture.push(
+    item('seat', 3, 2, { type: 'sofa_dune' }), item('coffee', 3, 3, { type: 'coffee_table' })),
   plan_readability: (state: ReturnType<typeof fixture>['state']) => { state.rooms[0].label = 'Overlong label '.repeat(10); },
 };
 

@@ -1,8 +1,8 @@
+import { seatFront } from '@/components/workspace/lib/furniture-transform';
+import { isWalkableTimberlineLayer, timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { physicalOpenings } from '@/components/workspace/lib/physical-walls';
 import { local as boxPoint, corners as boxCorners, swings, intersectsSweep } from '@/components/workspace/lib/design-geometry';
-import { seatFront } from '@/components/workspace/lib/furniture-transform';
-import { diningChair, diningTable } from './furniture-direction';
 import { isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { MATERIAL_REGISTRY, type EditorOpening, type EditorRoom, type FloorPlanState } from '@/components/workspace/lib/constants';
 import { furnitureIntersectsWallSegment, furnitureToRect, rotRectsOverlap, type RotRect } from '@/components/workspace/lib/collision';
@@ -21,7 +21,7 @@ import { McpToolError } from './errors';
 
 export const SCENE_FIELDS = ['rooms', 'openings', 'furniture', 'lights', 'walls', 'outdoor', 'stairs', 'wall_decor'] as const;
 export const LAYOUT_RULES = ['collisions', 'door_swing', 'window_blocking', 'walkway', 'seat_clearance', 'out_of_bounds',
-  'bare_surfaces', 'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'dining_seating'] as const;
+  'bare_surfaces', 'lighting', 'floating', 'wall_intersection', 'rug_alignment', 'plan_readability', 'dining_seating', 'lounge_seating'] as const;
 type SceneField = typeof SCENE_FIELDS[number];
 type Rule = typeof LAYOUT_RULES[number];
 type Point = { x: number; z: number };
@@ -30,7 +30,7 @@ type Edge = { a: Point; b: Point };
 type Zone = { id: string; name: string; polygon: Point[]; rect?: EditorRoom; floorMaterial?: string; wallMaterial?: string;
   wallOverrides?: Record<string, { material?: string }> };
 type Item = { id: string; type: string; box: RotRect; bottom: number; top: number; material?: string; materialTint?: string;
-  partMaterials?: FloorPlanState['furniture'][number]['partMaterials']; anchor?: string };
+  partMaterials?: FloorPlanState['furniture'][number]['partMaterials']; anchor?: string; front?: Point };
 export type Issue = { rule: Rule; severity: 'warning' | 'error'; floor_id: string; entity_ids: string[]; fix_hint: string };
 const SIDES = ['north', 'east', 'south', 'west'] as const;
 const EPSILON = .02;
@@ -38,7 +38,11 @@ const WALKWAY = .8;
 const SEAT_CLEARANCE = .9;
 const RESPONSE_BYTES = 24000;
 const MAX_ISSUES = 100;
-const seats = /chair|sofa|bench|stool|recliner|bean_bag|studio_dining_banquette/;
+const seats = /chair|sofa|bench|stool|recliner|bean_bag|banquette|timberline_booth/;
+const boothSeats = /^(cafe_banquette|studio_dining_banquette|timberline_booth)$/;
+const diningSeats = /^(chair|studio_chair_.+)$/;
+const diningTables = /^(dining_table|studio_dining_(?!banquette$).+)$/;
+const loungeSeats = /^(sofa(?:_.*)?|single_sofa|lounge_recliner|armchair_.+)$/;
 
 const edges = (polygon: Point[]): Edge[] => polygon.map((a, i) => ({ a, b: polygon[(i + 1) % polygon.length] }));
 const aabb = (box: RotRect) => {
@@ -86,7 +90,7 @@ export function furniture(fp: FloorPlanState): Item[] {
     const height = isCustomAsset(item.type) ? customFurnitureSize(item, item.type)[1] : furnitureHeight(item);
     return { id: item.id, type: item.type, box: furnitureToRect(item.x, item.z, item.rotation, getFurnitureFootprintFor(item)),
       bottom, top: bottom + height, material: item.materialId, materialTint: item.materialTint,
-      partMaterials: item.partMaterials, anchor: raw.indoorAnchor?.targetId };
+      partMaterials: item.partMaterials, front: seatFront(item), anchor: raw.indoorAnchor?.targetId };
   });
 }
 
@@ -155,7 +159,8 @@ function sceneEntries(document: DesignDocument, floor: Floor, selected: Set<Scen
   if (selected.has('furniture')) for (const item of furniture(fp)) {
     all.push({ field: 'furniture', id: item.id, type: item.type, ...center(item.box), y: item.bottom, width: item.box.hw * 2,
       depth: item.box.hd * 2, height: item.top - item.bottom, rotation: round(item.box.rotation * 180 / Math.PI),
-      material_id: item.material, material_tint: item.materialTint, part_materials: item.partMaterials, anchor_id: item.anchor });
+      material_id: item.material, material_tint: item.materialTint, part_materials: item.partMaterials, anchor_id: item.anchor,
+      ...(item.front && { facing_direction: { x: round(item.front.x) || 0, z: round(item.front.z) || 0 } }) });
   }
   if (selected.has('lights')) for (const light of fp.lights) {
     const transform = light.type === 'string_lights' ? undefined : resolveLightTransform(light, fp);
@@ -284,8 +289,11 @@ function onZoneEdge(frame: ReturnType<typeof openingFrames>[number], zone: Zone)
 }
 
 function estimateFreeArea(zone: Zone, contents: Item[], area: number) {
-  return round(Math.max(0, area - contents.filter(item => item.bottom < EPSILON && !isRug(item.type))
-    .reduce((sum, item) => sum + item.box.hw * item.box.hd * 4, 0)));
+  const layers = contents.filter(item => isWalkableTimberlineLayer(item.type, item.bottom, item.top));
+  const blocked = contents.filter(item => !isRug(item.type) && !layers.includes(item) &&
+    (item.bottom < EPSILON || layers.some(layer => Math.abs(item.bottom - layer.top) < EPSILON &&
+      rotRectsOverlap(item.box, layer.box))));
+  return round(Math.max(0, area - blocked.reduce((sum, item) => sum + item.box.hw * item.box.hd * 4, 0)));
 }
 
 export function getRoomSummary(document: DesignDocument, roomId: string, floorId?: string) {
@@ -377,7 +385,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     const rooms = zones(fp);
     const items = furniture(fp);
     const obstacles = items.filter(item => !isRug(item.type));
-    const ground = obstacles.filter(item => item.bottom < WALKWAY);
+    const ground = obstacles.filter(item => item.bottom < WALKWAY &&
+      !isWalkableTimberlineLayer(item.type, item.bottom, item.top));
     const frames = openingFrames(fp);
     const lineEdges = rules.has('wall_intersection') ? lineWalls(fp).filter(wall => wall.type !== 'open' && wall.type !== 'railing')
       .map(wall => ({ ...wall, inset: 0 })) : [];
@@ -393,7 +402,7 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
       if (rules.has('out_of_bounds') && rooms.length && !boxCorners(item.box).every(corner => rooms.some(zone => pointInPolygon(corner, zone.polygon)))) {
         add('out_of_bounds', 'warning', [item.id], 'Move the entire footprint within the intended room or use an outdoor object.');
       }
-      if (rules.has('floating') && item.bottom > .08 && !item.anchor && !compactHome(item.type)?.lift &&
+      if (rules.has('floating') && item.bottom > .08 && !item.anchor && !compactHome(item.type)?.lift && !timberline(item.type)?.lift &&
         !/wall|ceiling|painting|mirror|chimney|led_strip|blind|poster|neon|ledge|panel/.test(item.type) &&
         !obstacles.some(host => host.id !== item.id && Math.abs(host.top - item.bottom) < .12 && rotRectsOverlap(item.box, host.box))) {
         add('floating', 'warning', [item.id], 'Lower the item or place it on a supported surface with a valid anchor.');
@@ -402,15 +411,25 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         const hit = wallEdges.find(edge => edge.id !== item.anchor && wallOverlap(item, edge, edge.thickness, frames, edge.inset));
         if (hit) add('wall_intersection', 'error', [item.id, hit.id], 'Move the item away from the solid wall section.');
       }
-      if (rules.has('seat_clearance') && seats.test(item.type)) {
-        const sign = seatFront(item.type);
-        const { x, z } = boxPoint(item.box, 0, sign * (item.box.hd + SEAT_CLEARANCE / 2));
-        const front = { ...item.box, cx: x, cz: z, hd: SEAT_CLEARANCE / 2 };
-        const pullback = (diningChair(item.type) || item.type === 'desk_chair' || item.type === 'stool_bar' || item.type === 'gaming_chair') &&
-          ground.some(other => (diningTable(other.type) || /^(desk|gaming_desk|work_surface|cafe_counter)$/.test(other.type)) && rotRectsOverlap(front, other.box));
-        const behind = pullback ? boxPoint(item.box, 0, -sign * (item.box.hd + .3)) : null;
-        const area = behind ? { ...item.box, cx: behind.x, cz: behind.z, hd: .3 } : front;
-        const blocker = ground.find(other => other.id !== item.id && rotRectsOverlap(area, other.box));
+      const facing = item.front;
+      if (rules.has('seat_clearance') && facing) {
+        const approach = (depth: number, sign: number): RotRect => ({ ...item.box,
+          cx: item.box.cx + sign * (item.box.hd + depth / 2) * facing.x,
+          cz: item.box.cz + sign * (item.box.hd + depth / 2) * facing.z,
+          rotation: Math.atan2(-facing.x, facing.z), hd: depth / 2 });
+        const front = approach(SEAT_CLEARANCE, 1);
+        const tables = ground.filter(other => diningTables.test(other.type) || /^(desk|work_surface|cafe_counter|gaming_desk)$/.test(other.type));
+        const movableChair = /^(studio_chair_.+|chair|desk_chair|gaming_chair)$/.test(item.type);
+        const pullback = movableChair && tables.some(other => rotRectsOverlap(front, other.box));
+        const isBooth = boothSeats.test(item.type);
+        const lowTable = (other: Item) => (loungeSeats.test(item.type) && other.top - item.bottom <= .55 &&
+          other.type === 'coffee_table') || (isBooth && diningTables.test(other.type));
+        // A nearby coffee/booth table is intentional. Still require space to
+        // reach the seat; full circulation is checked separately.
+        const area = pullback ? approach(.6, -1) : front;
+        const minimumApproach = approach(.3, 1);
+        const blocker = ground.find(other => other.id !== item.id &&
+          rotRectsOverlap(!pullback && lowTable(other) ? minimumApproach : area, other.box));
         const zone = rooms.find(room => pointInPolygon(point, room.polygon));
         if (blocker || (zone && !boxCorners(area).every(corner => pointInPolygon(corner, zone.polygon)))) {
           add('seat_clearance', 'warning', [item.id, ...(blocker ? [blocker.id] : [])],
@@ -427,8 +446,8 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
     }
 
     if (rules.has('dining_seating')) {
-      const tables = ground.filter(item => diningTable(item.type));
-      const chairs = ground.filter(item => diningChair(item.type));
+      const tables = ground.filter(item => diningTables.test(item.type));
+      const chairs = ground.filter(item => (diningSeats.test(item.type) || boothSeats.test(item.type)) && item.front);
       const groups = new Map<string, { id: string; side: string }[]>();
       for (const chair of chairs) {
         const table = tables.map(item => {
@@ -439,11 +458,11 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
           return { item, x, z, gap };
         }).filter(candidate => candidate.gap <= .85).sort((a, b) => a.gap - b.gap)[0];
         if (!table) continue;
-        const direction = boxPoint(chair.box, 0, seatFront(chair.type));
         const dx = table.item.box.cx - chair.box.cx, dz = table.item.box.cz - chair.box.cz;
-        const alignment = ((direction.x - chair.box.cx) * dx + (direction.z - chair.box.cz) * dz) / Math.hypot(dx, dz);
+        const alignment = (chair.front!.x * dx + chair.front!.z * dz) / Math.hypot(dx, dz);
         if (alignment < .55) add('dining_seating', 'warning', [table.item.id, chair.id],
-          'Turn the chair toward the dining table and leave space to pull it back.');
+          boothSeats.test(chair.type) ? 'Turn the banquette toward its table with the backrest toward the wall.' :
+            'Turn the chair toward the dining table and leave space to pull it back.');
         const side = Math.abs(table.x / table.item.box.hw) > Math.abs(table.z / table.item.box.hd)
           ? (table.x > 0 ? 'east' : 'west') : (table.z > 0 ? 'south' : 'north');
         const group = groups.get(table.item.id) ?? [];
@@ -454,6 +473,26 @@ export function checkLayout(document: DesignDocument, options: { floor?: string;
         if (group.length >= 3 && group.every(seat => seat.side === group[0].side))
           add('dining_seating', 'warning', [table, ...group.slice(0, 8).map(seat => seat.id)],
             'All nearby chairs are on one side. Review opposing seats, chair pullback and the path around the dining table.');
+      }
+    }
+
+    if (rules.has('lounge_seating')) {
+      const coffeeTables = ground.filter(item => item.type === 'coffee_table');
+      for (const seat of ground) {
+        if (!seat.front || !loungeSeats.test(seat.type)) continue;
+        const zone = rooms.find(room => pointInPolygon(center(seat.box), room.polygon));
+        if (!zone) continue;
+        const nearby = coffeeTables.filter(table => pointInPolygon(center(table.box), zone.polygon))
+          .map(table => ({ table, dx: table.box.cx - seat.box.cx, dz: table.box.cz - seat.box.cz }))
+          .filter(({ dx, dz }) => Math.hypot(dx, dz) <= seat.box.hd + 1.35);
+        // Do not guess which surface a seating group should face if there
+        // is more than one nearby coffee table or the table is at the side.
+        if (nearby.length !== 1) continue;
+        const [{ table, dx, dz }] = nearby;
+        if ((seat.front.x * dx + seat.front.z * dz) < -.65 * Math.hypot(dx, dz)) {
+          add('lounge_seating', 'warning', [seat.id, table.id],
+            'The nearby coffee table is behind the seating. Check the intended focal point; if this is its table, use face_toward.');
+        }
       }
     }
 

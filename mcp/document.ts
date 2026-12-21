@@ -16,6 +16,7 @@ import { DOOR_VARIANTS, WINDOW_VARIANTS } from '@/components/workspace/lib/openi
 import { positionedOutdoorObjects, resolveOutdoorAnchor } from '@/components/workspace/lib/outdoor-anchors';
 import type { PlacedOutdoorObject } from '@/components/workspace/lib/outdoor-constants';
 import { LIGHT_FIXTURE_DEFAULTS } from '@/components/workspace/lights-constant';
+import { timberline } from '@/components/workspace/lib/timberline';
 import { compactHome } from '@/components/workspace/lib/compact-homes';
 import { curtainPlacement, isCurtain } from '@/components/workspace/lib/curtain-placement';
 import { resolveIndoorAnchor } from '@/components/workspace/lib/indoor-anchors';
@@ -38,6 +39,7 @@ function guardEntity(entity: { id: string }, expected?: string) {
       { id: entity.id, current: entity, entity_hash: payloadHash(entity), retryable: true });
   }
 }
+
 
 export function emptyDocument(): DesignDocument {
   const floorId = entityId();
@@ -379,7 +381,7 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
           targetDepth: depth === undefined ? undefined : depth / factor,
           targetHeight: operation.height ?? (asset.id === 'custom_model' ? undefined : asset.height),
           modelParts: operation.model_parts, modelLabel: operation.model_label, materialId: operation.rug_finish ?? (isRug(asset.id) ? 'rug-fabric' : undefined),
-          heightOffset: operation.height_offset ?? compactHome(asset.id)?.lift, workstation: operation.workstation,
+          heightOffset: operation.height_offset ?? compactHome(asset.id)?.lift ?? timberline(asset.id)?.lift, workstation: operation.workstation,
           finishPalette: operation.finish_palette ?? (theme && brandFurniturePalette(theme)) };
         item.rotation = furnitureRotation(operation, item, fp);
         if (mount) Object.assign(item, mount);
@@ -409,7 +411,12 @@ export function applyOperations(source: DesignDocument, input: Operation[], full
         if (operation.model_label !== undefined) item.modelLabel = operation.model_label;
         if (operation.x !== undefined || operation.delta_x !== undefined) item.x = nextX;
         if (operation.z !== undefined || operation.delta_z !== undefined) item.z = nextZ;
-        item.rotation = furnitureRotation(operation, item, fp);
+        if (!operation.face_toward) item.rotation = furnitureRotation(operation, item, fp);
+        if (operation.face_toward) {
+          const anchor = item.indoorAnchor && resolveIndoorAnchor(item.indoorAnchor, fp, new Set([item.id]));
+          const center = anchor ? { ...item, x: anchor.x, z: anchor.z } : item;
+          item.rotation = furnitureRotation(operation, center, fp) - (anchor?.rotation ?? 0);
+        }
         const factor = isGamingAsset(item.type) || FURNITURE_MODELS[item.type]?.trueScale ? 1 : FURNITURE_SIZE_MULTIPLIER;
         if (operation.width !== undefined) item.targetWidth = operation.width / (item.scale * factor);
         if (operation.depth !== undefined) item.targetDepth = operation.depth / (item.scale * factor);

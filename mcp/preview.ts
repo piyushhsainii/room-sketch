@@ -1,5 +1,6 @@
 import { physicalOpenings } from '@/components/workspace/lib/physical-walls';
 import { swings } from '@/components/workspace/lib/design-geometry';
+import { seatFront } from '@/components/workspace/lib/furniture-transform';
 import { positionedOutdoorObjects } from '@/components/workspace/lib/outdoor-anchors';
 import { stairPreview } from './stair-preview';
 import { directionMetadata } from './furniture-direction';
@@ -70,7 +71,12 @@ export function renderPreview(document: DesignDocument, floorId: string, styled 
     if (!direction) return footprint;
     const label = direction.headboard_at_zero ? 'Headboard' : 'Backrest';
     const back = direction.backrest_at_zero === '-Z/north' ? -.46 : .32;
-    return footprint + `<g transform="translate(${item.x} ${item.z}) rotate(${item.rotation * 180 / Math.PI}) scale(${w} ${d})"><title>${label}</title><rect x="-.46" y="${back}" width=".92" height=".14" fill="#334155"/></g>`;
+    const outline = footprint + `<g transform="translate(${item.x} ${item.z}) rotate(${item.rotation * 180 / Math.PI}) scale(${w} ${d})"><title>${label}</title><rect x="-.46" y="${back}" width=".92" height=".14" fill="#334155"/></g>`;
+    const front = seatFront(item);
+    if (!front) return outline;
+    const scale = Math.min(w, d, .7);
+    const degrees = Math.round(Math.atan2(front.z, front.x) * 1800 / Math.PI) / 10;
+    return outline + `<path data-seat-front="" d="M-.21 0H.21M.09 -.12L.21 0 .09 .12" transform="translate(${item.x} ${item.z}) rotate(${degrees}) scale(${scale})" fill="none" stroke="${styled ? '#fff' : '#334155'}" stroke-width=".065"><title>Seat faces this way</title></path>`;
   }).join('');
   const openings = physicalOpenings(fp).map(frame => {
     const { a, b, opening } = frame;

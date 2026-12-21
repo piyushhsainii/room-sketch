@@ -58,4 +58,3 @@ test('larger finish tiles reduce repetition independently of asset dimensions', 
     expect(furnitureRepeat(fabric, 2)).toBe(furnitureRepeat(fabric) / 2)
     expect(furnitureRepeat(fabric, 1, 7)).toBe(7)
 })
-

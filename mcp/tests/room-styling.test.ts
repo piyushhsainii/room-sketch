@@ -74,4 +74,3 @@ test('later explicit finishes supersede generated slot maps', () => {
   expect(bed.partMaterials).toBeUndefined()
   expect(bed.materialId).toBe('fabric')
 })
-

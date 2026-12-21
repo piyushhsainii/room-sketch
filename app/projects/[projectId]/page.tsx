@@ -1,6 +1,9 @@
 "use client";
 
 import { canApplyCommittedRevision } from '@/lib/live-agent/revision-refresh';
+import { useAgentActivity } from '@/lib/live-agent/client';
+import { projectBuild } from '@/lib/live-agent/watch-link';
+import { liveAgentClientEnabled } from '@/lib/live-agent/types';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -53,7 +56,7 @@ export default function ProjectViewerPage() {
     const dirtyRef = useRef(false);
     const editingVersion = useRef(0);
     const savingRef = useRef(false);
-    const [project, setProject] = useState<any>(null);
+    const [loadedProject, setProject] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [errorStatus, setErrorStatus] = useState<number | null>(null);
@@ -69,6 +72,23 @@ export default function ProjectViewerPage() {
     const recoveredSource = useRef<EditorDraft>(undefined);
     const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const projectId = params.projectId;
+    const {runs,loaded:activityLoaded,error:activityError} = useAgentActivity();
+    const [dismissedRun,setDismissedRun] = useState('');
+    const [renderedProject,setRenderedProject] = useState('');
+    const [draftChecked,setDraftChecked] = useState(false);
+    const [openedAt] = useState(()=>Date.now());
+    const run = projectBuild(runs,projectId,base,openedAt);
+    const provisional = !loadedProject && errorStatus===404 && run?.id===projectId;
+    const project = provisional ? {id:projectId} : loadedProject;
+    const watching = run && run.id!==dismissedRun && !dirty && !draft && !conflict && !recovered &&
+        (provisional || (draftChecked && editorLiveSync && run.project_id===projectId));
+    useEffect(()=>{
+        if (!navigator.locks || !liveAgentClientEnabled) return;
+        let release:()=>void;
+        const held=new Promise<void>(resolve=>{release=resolve;});
+        void navigator.locks.request('roomsketch-watch:/projects/'+projectId,{mode:'shared'},()=>held);
+        return ()=>release();
+    },[projectId]);
     const currentProjectId = useRef(projectId);
     useLayoutEffect(() => {
         currentProjectId.current = projectId;
@@ -100,11 +120,26 @@ export default function ProjectViewerPage() {
         revisionRef.current = revision;
         setBase(revision);
         setProject(saved);
+        setError(null);
+        setErrorStatus(null);
+        setDraftChecked(true);
         setRecovered(undefined);
         setHighlights(undefined);
+        setRenderedProject(projectId);
         setEditorInstance(instance => instance+1);
         return true;
     }, [projectId]);
+
+    const exitPlayback = useCallback(()=>{
+        if (provisional) router.push('/dashboard');
+        else if (run?.id) setDismissedRun(run.id);
+    },[provisional,router,run?.id]);
+    const finishPlayback = useCallback(()=>{
+        if (!run?.committed_revision) return;
+        void autoReload(run.committed_revision).then(applied=>{
+            if (!applied && !provisional) setDismissedRun(run.id);
+        }).catch(()=>{ if (!provisional) setDismissedRun(run.id); });
+    },[autoReload,run?.committed_revision,run?.id,provisional]);
 
     useEffect(() => () => clearTimeout(draftTimer.current), [projectId]);
 
@@ -119,6 +154,7 @@ export default function ProjectViewerPage() {
         const controller = new AbortController();
         async function load() {
             setLoading(true);
+            setDraftChecked(false);
             setError(null);
             setErrorStatus(null);
             setProject(null);
@@ -152,7 +188,7 @@ export default function ProjectViewerPage() {
                 if (editorLiveSync) {
                     void getEditorDraft(params.projectId).then(local => {
                         if (!cancelled && local) setDraft(local);
-                    }).catch(() => {});
+                    }).catch(() => {}).finally(()=>{if (!cancelled) setDraftChecked(true);});
                 }
             } catch (err) {
                 if (cancelled) return;
@@ -170,13 +206,13 @@ export default function ProjectViewerPage() {
         };
     }, [params.projectId, router, loginHref, loadAttempt]);
 
-    if (loading) {
+    if (loading || (errorStatus===404 && liveAgentClientEnabled && !activityLoaded && !activityError)) {
         return (
             <ProjectLoadingHandoff loading />
         );
     }
 
-    if (error || !project) {
+    if ((error && !provisional) || !project) {
         return (
             <ProjectLoadingHandoff><PageFailure
                 title={errorStatus === 401 ? "Sign in to open this project" : errorStatus === 404 || errorStatus === 403 ? "Project unavailable" : "Could not load this project"}
@@ -275,15 +311,17 @@ export default function ProjectViewerPage() {
             <FloorPlanEditor
                 key={`${projectId}/${editorInstance}`}
                 projectId={project.id}
+                initialView={renderedProject===projectId ? '3d' : undefined}
+                playback={watching ? {run,provisional,onExit:exitPlayback,onFinish:finishPlayback} : undefined}
                 initialProjectFloorPlan={initialPlan}
                 initialSceneConfig={recovered?.sceneConfig ?? rawState?.sceneConfig}
                 recoveredDraft={Boolean(recovered)}
                 revisionHighlights={highlights?.entities}
-                onRevisionDraft={editorLiveSync ? trackDraft : undefined}
-                onSave={saveProject}
+                onRevisionDraft={editorLiveSync && !provisional ? trackDraft : undefined}
+                onSave={provisional ? undefined : saveProject}
                 onClose={() => router.push("/dashboard")}
             />
-            {editorLiveSync && <ProjectRevisionControls projectId={projectId} base={base} dirty={dirty} draft={draft}
+            {editorLiveSync && !provisional && !watching && <ProjectRevisionControls projectId={projectId} base={base} dirty={dirty} draft={draft}
                 conflict={conflict} onCancelConflict={() => setConflict(false)} onCopy={saveCopy} onReload={reload} onAutoReload={autoReload}
                 getSnapshot={() => latestDraft.current} onRestore={restoreRevision} onRecover={local => {
                     if (dirty && !window.confirm("Replace the current unsaved edits with the recovered draft?")) return;

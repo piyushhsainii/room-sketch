@@ -2,7 +2,7 @@ import { designOptions } from './design-options';
 import { catalogSearchEnabled } from './catalog-search';
 import { stylingReview } from './styling-review';
 import { STYLING_DEFAULT } from './design-guidance';
-import { beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
+import { observePlanningTool, liveAgentEnabled, beginBuildRun, type BuildRunContext, type CompletedBatchHook } from '@/lib/live-agent/server';
 import { documentActivitySummary, operationEffects, failureActivitySummary } from '@/lib/live-agent/activity-summary';
 import { z } from 'zod';
 import { publicSummary, sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
@@ -179,7 +179,12 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
     try {
       authorize(principal, 'projects:read');
       const plan = await service.plan();
+      const requestId = randomUUID();
+      const run = liveAgentEnabled() && !principal.projectIds && principal.scopes.includes('projects:write')
+        ? await beginRun(principal,{requestId,identityHash:'planning'},extensions) : undefined;
       return toolResult({
+        ...(run && {run_id:run.id,watch_url:origin+'/projects/'+run.id,build_request_id:requestId,
+          live_build:'Open watch_url in a browser tab if supported. Pass run_id to discovery tools. Use build_request_id as request_id for the first new workspace preview and its matching save.'}),
         design_options: designOptions(variation_seed ?? randomUUID(), style ?? '', plan.features.has('fullMaterials')),
         access: { plan: plan.id, project_limit: Number.isFinite(plan.projectLimit) ? plan.projectLimit : null,
           can_write: principal.scopes.includes('projects:write'), scope_allows_create: principal.scopes.includes('projects:write') && !principal.projectIds },
@@ -206,13 +211,14 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
 
   server.registerTool('get_build_schema', {
     description: 'Get build metadata and exact fields for up to eight selected operations. Use summary=true for field lists without nested JSON Schema. Use full=true only for the complete schema.',
-    inputSchema: { operations: z.string().trim().min(1).max(320).optional(), full: z.boolean().default(false), summary: z.boolean().default(false) },
+    inputSchema: { run_id: z.string().uuid().optional(), operations: z.string().trim().min(1).max(320).optional(), full: z.boolean().default(false), summary: z.boolean().default(false) },
     outputSchema: toolOutputSchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ operations, full, summary }) => {
+  }, async ({ operations, full, summary, run_id }) => {
     try {
       authorize(principal, 'projects:read');
       const names = [...new Set((operations ?? 'add_room,add_opening,add_floor,add_stair').split(',').map(name => name.trim()).filter(Boolean))];
       if (names.length > 8) throw new McpToolError('invalid_input', 'Request up to eight operation names per call.');
+      await observePlanningTool(principal,run_id,'get_build_schema');
       const fieldsOnly = summary && !full;
       return toolResult({
         build: { batches: 'Array of 1–5 arrays of 1–100 operations. Each operation has op and the named fields below.',
@@ -247,7 +253,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
     let run: BuildRunContext | undefined;
     try {
       checkTarget(input, 'projects:read');
-      run = await beginRun(principal, {requestId:input.request_id,projectId:input.project_id,baseRevision:input.base_revision,identityHash:payloadHash(input)}, extensions);
+      run = await beginRun(principal, {requestId:input.request_id,resumePlanning:true,projectId:input.project_id,baseRevision:input.base_revision,identityHash:payloadHash(input)}, extensions);
       const result = await stage(input, run);
       const target = preview_floor ? result.refs[preview_floor] ?? preview_floor : result.document.projectFloorPlan.activeFloorId;
       if (!result.document.projectFloorPlan.floors.some(floor => floor.id === target))
@@ -295,7 +301,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
         ...(view === 'review' || strict ? [{ code: 'native_visual_review', status: nativeReviewed ? 'passed' as const : 'warning' as const,
           summary: nativeReviewed ? 'Native editor views captured for every populated floor.' : 'Native visual review is unavailable or incomplete.' }] : [])] }),
       });
-      const response = toolResult({ next_action: ready ? { tool: 'save_workspace_build', instruction: 'After inspecting the available preview and findings, save automatically if creation or editing was requested. Reuse the same request_id, build arguments and preview tokens.' } : { instruction: 'Resolve blocking findings or missing required evidence and preview again.' }, ...(run && { run_id: run.id, watch_url: origin+'/agent/runs/'+run.id }), ready,
+      const response = toolResult({ next_action: ready ? { tool: 'save_workspace_build', instruction: 'After inspecting the available preview and findings, save automatically if creation or editing was requested. Reuse the same request_id, build arguments and preview tokens.' } : { instruction: 'Resolve blocking findings or missing required evidence and preview again.' }, ...(run && { run_id: run.id, watch_url: origin+'/projects/'+(input.project_id ?? run.id) }), ready,
         readiness: { ...result.readiness, native_visual_review: nativeReviewed ? 'captured' : view === 'review' || render?.evidence.kind === 'unavailable' ? 'unavailable' : 'not_reviewed' },
         ...(nativeReviewed ? { visual_review_token: signPreview(visualBinding(result)) } : {}), reference_review: result.referenceReview, design_plan_review: result.designPlanReview,
         refs: result.refs, entities: result.entities.slice(0, 100), entities_next_cursor: result.entities.length > 100 ? 100 : null,
@@ -339,7 +345,7 @@ export function registerWorkspaceBuildTools(server: McpServer, service: ProjectS
       if (!result.ready) throw new McpToolError('workspace_not_ready', 'Resolve blocking findings, unverified routes and explicit requirements before saving.',
         { review: result.review, unresolved: result.unresolved, routes: result.routes.filter(route => !route.connected), design_plan_review: result.designPlanReview });
       await run?.emit('saving', { summary: documentActivitySummary(result.document, ['Preview verified. Saving the draft as one private revision.']) });
-      const saved = await service.write({ requestId: input.request_id, hash, projectId: input.project_id ?? randomUUID(),
+      const saved = await service.write({ requestId: input.request_id, hash, projectId: input.project_id ?? run?.id ?? randomUUID(),
         name: input.name, create: !input.project_id, baseRevision: input.base_revision ?? null, document: result.document,
         result: { proposal_hash: result.proposal_hash, refs: result.refs, requirements: result.requirements,
           routes: result.routes, workspace_review: result.review, auto_repairs: result.repairs,
@@ -431,7 +437,7 @@ function* workspaceBuildSteps(project: { name: string; document: DesignDocument 
     for (const [ref, id] of Object.entries(staged.refs)) refs.set(ref, id);
     completedOperations.push(...operations);
     changed += staged.changes.length;
-    yield { document, batchIndex: index };
+    yield { document, batchIndex: index, affectedEntityIds: Object.values(staged.refs) };
   }
   // Completion must see the complete atomic proposal, including explicit outdoor objects and roof.
   withEntityIds(payloadHash({ document, build, fullMaterials, phase: 'completion' }), () => {
@@ -511,6 +517,6 @@ export async function stageWorkspaceBuildObserved(project: Parameters<typeof wor
   if(next.value.batchIndex===build.batches.length-1) await run?.emit('validating');
   next=steps.next();
  }
- await run?.completedBatch({document:next.value.document,batchIndex:build.batches.length,final:true});
+ await run?.completedBatch({document:next.value.document,batchIndex:build.batches.length,final:true,affectedEntityIds:Object.values(next.value.refs).slice(1)});
  return next.value;
 }

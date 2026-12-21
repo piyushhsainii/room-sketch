@@ -18,8 +18,9 @@ function start(){
  const controller=new AbortController();
  let epoch=0,sessionOwner:string|undefined;
  let active=true,inFlight=false,pending=false,channel:ReturnType<typeof db.channel>|undefined;
- async function refresh(){
-  if(!active || document.hidden)return;
+ async function refresh(notification?: Event | true){
+  // Background tabs can still launch the viewer on a new authenticated notification.
+  if(!active || (document.hidden && notification!==true))return;
   if(inFlight){pending=true;return;}
   inFlight=true;
   const requestEpoch=epoch;
@@ -48,7 +49,7 @@ function start(){
   if(!active||connectionEpoch!==epoch)return;
   channel=db.channel('agent-activity:'+session.user.id,{config:{private:true}})
    .on('broadcast',{event:'activity'},({payload})=>{
-    if(connectionEpoch===epoch && notificationIsNew(payload,snapshot.runs))void refresh();
+    if(connectionEpoch===epoch && notificationIsNew(payload,snapshot.runs))void refresh(true);
    }).subscribe(status=>{
     if(!active||connectionEpoch!==epoch)return;
     publish({...snapshot,connected:status==='SUBSCRIBED'});

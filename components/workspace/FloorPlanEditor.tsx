@@ -4,6 +4,7 @@ import { AnimatePresence } from 'motion/react'
 import { capture } from '@/lib/product-analytics'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArchitectAgentMenu } from '@/components/live-agent/ArchitectAgentMenu'
+import { ProjectPlayback, type ProjectPlaybackProps } from '@/components/live-agent/ProjectPlayback'
 import { WorkspaceViewTabs, type WorkspaceView } from './WorkspaceViewTabs'
 import { WorkspaceLoading } from './WorkspaceLoading'
 import { useWorkspaceTransition } from './hooks/useWorkspaceTransition'
@@ -103,6 +104,8 @@ export const THEME = {
 
 type Props = {
     projectId?: string,
+    playback?: ProjectPlaybackProps
+    initialView?: WorkspaceView
     onSave?: (
         projectFloorPlan: ProjectFloorPlan,
         sceneConfig: SceneConfig
@@ -124,6 +127,8 @@ type Props = {
 
 export default function FloorPlanEditor({
     projectId,
+    playback: livePlayback,
+    initialView,
     onSave,
     onClose,
     onDraftChange,
@@ -143,6 +148,11 @@ export default function FloorPlanEditor({
     // Canvas / viewport
     // ─────────────────────────────────────────────────────────────────────────
     const canvasRef = useRef<HTMLCanvasElement>(null)
+    const [preferredView, setWorkspaceView] = useState<WorkspaceView>(initialView ?? 'split')
+    const [replaying, setReplaying] = useState(false)
+    const exitReplay = useCallback(() => setReplaying(false), [])
+    const finishReplay = useCallback(() => { setReplaying(false); setWorkspaceView('3d') }, [])
+    const playback = livePlayback ?? (replaying ? { onExit: exitReplay, onFinish: finishReplay } : undefined)
     const canvasDivRef = useRef<HTMLDivElement>(null)
     const editorRef = useRef<HTMLDivElement>(null)
     const [zoom, setZoom] = useState(1)
@@ -742,7 +752,7 @@ export default function FloorPlanEditor({
         cancelAnimationFrame(rafIdRef.current)
         rafIdRef.current = requestAnimationFrame(() => {
             const canvas = canvasRef.current
-            if (!canvas) return
+            if (!canvas || canvas.hasAttribute('data-live-drawing')) return
             const ctx = canvas.getContext('2d')
             if (!ctx) return
 
@@ -829,7 +839,7 @@ export default function FloorPlanEditor({
 
     useEffect(() => {
         scheduleRedraw()
-    }, [scheduleRedraw, fp, pencilPoints, preview, hoveredId])
+    }, [scheduleRedraw, fp, pencilPoints, preview, hoveredId, playback])
 
     useEffect(() => () => cancelAnimationFrame(rafIdRef.current), [])
 
@@ -3356,6 +3366,7 @@ export default function FloorPlanEditor({
         const el = canvasDivRef.current
         if (!el) return
         const handler = (e: WheelEvent) => {
+            if (canvasRef.current?.hasAttribute('data-live-drawing')) return
             if ((e.target as HTMLElement).closest('[data-panel="right-sidebar"]')) return
             e.preventDefault(); e.stopPropagation()
 
@@ -3420,7 +3431,7 @@ export default function FloorPlanEditor({
     useEffect(() => { sceneConfigRef.current = sceneConfig }, [sceneConfig])
 
 
-    const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('split')
+    const workspaceView = playback ? '2d' : preferredView
     const previewOpen = workspaceView !== '2d'
     useEffect(() => {
         if (!onSave) return
@@ -3709,9 +3720,10 @@ export default function FloorPlanEditor({
 
             <div
                 ref={editorRef}
+                data-project-editor=""
                 style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: THEME.bg, fontFamily: 'var(--landing-font, Inter), ui-sans-serif, system-ui, sans-serif', color: THEME.text, overflow: 'hidden', maxHeight: '100vh', maxWidth: '100vw' }}
             >
-                {projectId && <>
+                {projectId && !playback && <>
                     <button type="button" aria-expanded={commentsOpen}
                         onClick={() => { setPinMode(false); setCommentsOpen(open => !open) }}
                         className="absolute right-4 top-28 z-[110] inline-flex min-h-11 items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-sm font-medium shadow-md">
@@ -3831,10 +3843,11 @@ export default function FloorPlanEditor({
                     </div>
 
                     <div ref={splitContainerRef} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', position: 'relative' }}>
-                    {!walkMode && <ArchitectAgentMenu editor projectId={projectId} />}
+                    {!walkMode && <ArchitectAgentMenu editor projectId={projectId}
+                        onReplay={projectId && !playback ? () => setReplaying(true) : undefined} />}
                     {!walkMode && marks && <button type="button" onClick={() => setOverlay(undefined)}
                         className="absolute bottom-16 left-3 z-40 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-900 shadow">Hide review overlay ×</button>}
-                    {!walkMode && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 60, zIndex: 35 }}>
+                    {!walkMode && !playback && <div style={{ position: 'absolute', top: 12, left: workspaceView === 'split' ? `clamp(8px, calc(${(1 - splitRatio) * 100}% + 8px), calc(100% - 216px))` : 60, zIndex: 35 }}>
                         <WorkspaceViewTabs value={workspaceView} onChange={setWorkspaceView} />
                     </div>}
                     {/* Keep both panes mounted so changing views preserves draft and camera state. */}
@@ -3848,9 +3861,10 @@ export default function FloorPlanEditor({
                             animation: 'canvasFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
                     >
-                        <TracingUnderlay image={fp.tracingImage} pan={pan} zoom={zoom} />
+                        {!playback && <TracingUnderlay image={fp.tracingImage} pan={pan} zoom={zoom} />}
                         <canvas
                             ref={canvasRef}
+                            data-live-drawing={playback ? 'true' : undefined}
                             style={{
                                 position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
                             }}
@@ -3882,7 +3896,8 @@ export default function FloorPlanEditor({
                             onContextMenu={handleContextMenu}
 
                         />
-                        {!pinMode && activePins.map(pin => <button type="button" key={pin.id}
+                        {playback && <ProjectPlayback {...playback} canvas={canvasRef} plan={projectDocument} />}
+                        {!playback && !pinMode && activePins.map(pin => <button type="button" key={pin.id}
                             aria-label={`Show comment: ${pin.body}`} onClick={() => openReviewPin(pin.id)}
                             className={`absolute z-20 grid size-8 -translate-x-1/2 -translate-y-full place-items-center rounded-full border-2 border-white text-white shadow ${pin.draft ? 'bg-blue-700 ring-2 ring-blue-200' : 'bg-neutral-900'}`}
                             style={{ left: pan.x + pin.x * PX_PER_M * zoom, top: pan.y + pin.z * PX_PER_M * zoom }}><Icons.MapPin size={17} aria-hidden /></button>)}
@@ -4053,7 +4068,7 @@ export default function FloorPlanEditor({
                     </>
                     </div>
                 </div>
-                {!walkMode && portalReady && createPortal(
+                {!playback && !walkMode && portalReady && createPortal(
                     <div style={{ position: 'fixed', bottom: 80, right: 16, zIndex: 1000 }}>
                         <FloatingMenu
                             photorealistic={photorealistic}

@@ -22,7 +22,7 @@ function activityFailure(stage: string, error?: unknown) {
   code:failureCode}));
 }
 export type CompletedBatch = { runId: string; ownerId: string; projectId?: string; baseRevision?: string | null;
- document: DesignDocument; batchIndex: number; final?: boolean };
+ document: DesignDocument; affectedEntityIds?: string[]; batchIndex: number; final?: boolean };
 export type CompletedBatchHook = (batch: CompletedBatch) => Promise<void>;
 const batchHooks = new Set<CompletedBatchHook>();
 async function optionalHook(task: () => Promise<void>) {
@@ -35,10 +35,10 @@ export function registerCompletedBatchHook(hook: CompletedBatchHook) { batchHook
 registerCompletedBatchHook(createCheckpointBatchHook());
 export type RunDetail = { key?: string; checkpointVersion?: number; revision?: string; projectId?: string; summary?: ObservedSummary; decision?: string };
 export type BuildRunContext = { id: string; emit: (phase: RunPhase, detail?: RunDetail) => Promise<void>;
- bindSave: (hash: string) => Promise<void>; completedBatch: (batch: Pick<CompletedBatch,'document'|'batchIndex'|'final'>) => Promise<void> };
+ bindSave: (hash: string) => Promise<void>; completedBatch: (batch: Pick<CompletedBatch,'document'|'batchIndex'|'final'|'affectedEntityIds'>) => Promise<void> };
 // Each optional dependency is isolated, including admin-client construction. No user payloads in logs/events.
 export async function beginBuildRun(principal: McpPrincipal, input: { requestId: string; projectId?: string;
- baseRevision?: string | null; identityHash: string }, extensions: {completedBatch?: CompletedBatchHook} = {}): Promise<BuildRunContext | undefined> {
+ resumePlanning?: boolean; baseRevision?: string | null; identityHash: string }, extensions: {completedBatch?: CompletedBatchHook} = {}): Promise<BuildRunContext | undefined> {
  if (!liveAgentEnabled()) return;
  try {
   authorize(principal,'projects:read',input.projectId);
@@ -49,6 +49,17 @@ export async function beginBuildRun(principal: McpPrincipal, input: { requestId:
    if (!data) { activityFailure('project_lookup',error); return; }
   }
   const request_key = payloadHash({ token:principal.tokenId, request:input.requestId, identity:input.identityHash });
+  // A planning run has no draft yet. Claim it once for this exact preview.
+  // Subsequent retries still use the full payload-bound request key.
+  if (input.resumePlanning) {
+   const planningKey = payloadHash({token:principal.tokenId,request:input.requestId,identity:'planning'});
+   const claim = db.from('agent_runs').update({request_key,base_revision:input.baseRevision ?? null})
+     .eq('owner_id',principal.userId).eq('token_id',principal.tokenId).eq('request_id',input.requestId)
+     .eq('request_key',planningKey).eq('phase','preparing').gt('expires_at',new Date().toISOString());
+   const {error} = await (input.projectId ? claim.eq('project_id',input.projectId) : claim.is('project_id',null))
+     .abortSignal(AbortSignal.timeout(activityStorageTimeoutMs));
+   if (error) activityFailure('planning_link',error);
+  }
   const { error: insertError } = await db.from('agent_runs').upsert({ owner_id:principal.userId,token_id:principal.tokenId,
    request_id:input.requestId,request_key,project_id:input.projectId ?? null,base_revision:input.baseRevision ?? null },
    { onConflict:'owner_id,request_key',ignoreDuplicates:true }).abortSignal(AbortSignal.timeout(activityStorageTimeoutMs));
@@ -67,4 +78,26 @@ export async function beginBuildRun(principal: McpPrincipal, input: { requestId:
   await context.emit('preparing');
   return context;
  } catch(error) { activityFailure('run_start',error); return; }
+}
+
+// Planning calls are stateless. Never guess a session from the latest user activity.
+export async function observePlanningTool(principal:McpPrincipal, runId:string|undefined,
+ tool:'get_build_schema'|'search_catalog'|'search_catalog_batch'|'get_design_guidance') {
+ if (!runId || !liveAgentEnabled() || process.env.LIVE_AGENT_CONTINUITY!=='true') return;
+ try {
+  const db = adminClient();
+  const signal = AbortSignal.timeout(1500);
+  const {data} = await db.from('agent_runs').select('request_key,request_id,project_id')
+    .eq('id',runId).eq('owner_id',principal.userId).eq('token_id',principal.tokenId)
+    .eq('phase','preparing').abortSignal(signal).maybeSingle();
+  if (!data || data.request_key!==payloadHash({token:principal.tokenId,request:data.request_id,identity:'planning'})) return;
+  if (principal.projectIds && !data.project_id) return;
+  authorize(principal,'projects:read',data.project_id ?? undefined);
+  const {error} = await db.rpc('agent_run_event_with_summary',{
+    p_run:runId,p_owner:principal.userId,p_phase:'preparing',p_key:'planning:'+tool+':'+crypto.randomUUID(),
+    p_checkpoint:null,p_revision:null,p_project:null,p_decision:null,
+    p_summary:{effects:['MCP · '+tool.replaceAll('_',' ')]},
+  }).abortSignal(signal);
+  if (error) activityFailure('planning_tool',error);
+ } catch(error) { activityFailure('planning_tool',error); }
 }

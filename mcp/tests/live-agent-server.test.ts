@@ -1,11 +1,12 @@
 jest.mock('@/mcp/auth',()=>({...jest.requireActual('@/mcp/auth'),adminClient:jest.fn()}));
 import {adminClient} from '@/mcp/auth';
-import {beginBuildRun,registerCompletedBatchHook} from '@/lib/live-agent/server';
+import {payloadHash} from '@/mcp/payload-hash';
+import {beginBuildRun,registerCompletedBatchHook,observePlanningTool} from '@/lib/live-agent/server';
 import {emptyDocument} from '@/mcp/document';
 const principal={userId:'owner',tokenId:'token',projectIds:null,scopes:['projects:read','projects:write']};
 function storage(){
  const query:Record<string,jest.Mock>={};
- for(const method of ['select','eq','upsert','update','abortSignal']) query[method]=jest.fn(()=>query);
+ for(const method of ['select','eq','upsert','update','abortSignal','gt','is']) query[method]=jest.fn(()=>query);
  query.single=jest.fn(async()=>({data:{id:'run'},error:null}));
  query.maybeSingle=jest.fn(async()=>({data:{id:'project'},error:null}));
  query.then=jest.fn((resolve)=>Promise.resolve({error:null}).then(resolve));
@@ -126,4 +127,28 @@ test('a stalled ownership lookup remains bounded and reports a timeout without p
   expect(JSON.parse(warn.mock.calls[0][0])).toEqual({event:'live_agent_delivery_failed',stage:'project_lookup',code:'timeout'});
   expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret|private/);
  } finally {timeout.mockRestore();warn.mockRestore();jest.clearAllTimers();jest.useRealTimers();}
+});
+
+test('claiming a planning session is bound to the original account, token, request and project',async()=>{
+ const {query}=storage();
+ await beginBuildRun(principal,{requestId:'request',resumePlanning:true,projectId:'studio',identityHash:'preview'});
+ expect(query.eq).toHaveBeenCalledWith('token_id','token');
+ expect(query.eq).toHaveBeenCalledWith('owner_id','owner');
+ expect(query.eq).toHaveBeenCalledWith('project_id','studio');
+ expect(query.eq).toHaveBeenCalledWith('request_key',payloadHash({token:'token',request:'request',identity:'planning'}));
+ expect(query.update).toHaveBeenCalledWith(expect.objectContaining({request_key:payloadHash({token:'token',request:'request',identity:'preview'})}));
+});
+
+test('discovery events require a matching planning session and omit tool arguments',async()=>{
+ process.env.LIVE_AGENT_CONTINUITY='true';
+ try {
+  const {query,rpc}=storage();
+  await observePlanningTool(principal,'run','get_build_schema');
+  expect(rpc).not.toHaveBeenCalled();
+  query.maybeSingle.mockResolvedValue({data:{request_id:'request',request_key:payloadHash({token:'token',request:'request',identity:'planning'})}});
+  await observePlanningTool(principal,'run','search_catalog');
+  expect(rpc).toHaveBeenCalledWith('agent_run_event_with_summary',expect.objectContaining({
+   p_run:'run',p_owner:'owner',p_summary:{effects:['MCP · search catalog']},
+  }));
+ } finally {delete process.env.LIVE_AGENT_CONTINUITY;}
 });

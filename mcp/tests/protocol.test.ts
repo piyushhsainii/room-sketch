@@ -32,6 +32,7 @@ jest.mock('../service', () => {
 });
 
 import { handleMcp } from '../handler';
+import * as activity from '@/lib/live-agent/server';
 import { McpToolError } from '../errors';
 import { authenticate } from '../auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -505,4 +506,28 @@ test('edit event discovery is advertised and rejects malformed subscription requ
     if (previous === undefined) delete process.env.MCP_EVENTS_ENABLED;
     else process.env.MCP_EVENTS_ENABLED = previous;
   }
+});
+
+test('planning, drawing and saving use one canonical project address', async () => {
+  const id = '00000000-0000-4000-8000-000000000915';
+  const enabled = jest.spyOn(activity, 'liveAgentEnabled').mockReturnValue(true);
+  const begin = jest.spyOn(activity, 'beginBuildRun').mockResolvedValue({
+    id, emit: async () => {}, bindSave: async () => {}, completedBatch: async () => {},
+  });
+  try {
+    const call = async (name: string, args: object) => value(await rpc('tools/call', { name, arguments: args }));
+    const plan = await call('plan_workspace_design', {source:'text'});
+    expect(new URL(plan.watch_url).pathname).toBe('/projects/'+id);
+    const input = {name:'Live studio',request_id:plan.build_request_id,build_json:JSON.stringify({batches:[[
+      {op:'add_room',floor_id:'ground',ref:'studio',label:'Studio',x:0,z:0,width:6,depth:5},
+      {op:'add_opening',floor_id:'ground',ref:'entry',room_id:'studio',type:'door',wall:'south',position:2,width:1,height:2.1},
+    ]]})};
+    const preview = await call('preview_workspace_build',{...input,preview_view:'none'});
+    expect(preview.watch_url).toBe(plan.watch_url);
+    const saved = await call('save_workspace_build',{...input,preview_token:preview.preview_token});
+    expect(saved.project_id).toBe(id);
+    expect(saved.editor_url).toBe(plan.watch_url);
+    const existing = await call('get_project',{project_id:id});
+    expect(existing.watch_url).toBe(saved.editor_url);
+  } finally {begin.mockRestore();enabled.mockRestore();}
 });

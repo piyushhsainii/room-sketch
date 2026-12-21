@@ -1,5 +1,7 @@
 'use client';
 import { SkeletonHandoff } from '@/components/ui/SkeletonHandoff'
+import {watchPath} from '@/lib/live-agent/watch-link';
+import {AutoWatch} from './AutoWatch';
 import Link from 'next/link';
 import {createPortal} from 'react-dom';
 import {useEffect,useId,useRef,useState,type ReactNode,type RefObject} from 'react';
@@ -12,7 +14,7 @@ import {liveAgentClientEnabled,phaseLabel,type AgentRun} from '@/lib/live-agent/
 import styles from './ArchitectAgentMenu.module.css';
 
 type ArchitectTrigger = { buttonRef: RefObject<HTMLButtonElement | null>; onClick: () => void; expanded: boolean; controls?: string };
-export function ArchitectAgentMenu({projectId,editor=false,renderTrigger,onOpenChange}:{projectId?:string;editor?:boolean;renderTrigger?:(props:ArchitectTrigger)=>ReactNode;onOpenChange?:(open:boolean)=>void}){
+export function ArchitectAgentMenu({projectId,editor=false,renderTrigger,onOpenChange,onReplay}:{onReplay?:()=>void;projectId?:string;editor?:boolean;renderTrigger?:(props:ArchitectTrigger)=>ReactNode;onOpenChange?:(open:boolean)=>void}){
  const {runs,connected,error}=useAgentActivity();
  const [open,setOpenState]=useState(false);
  function setOpen(value:boolean){setOpenState(value);onOpenChange?.(value);}
@@ -49,12 +51,12 @@ export function ArchitectAgentMenu({projectId,editor=false,renderTrigger,onOpenC
    {selected?<ArchitectSession key={selected.id} run={selected} connected={connected&&!error}/>:<div className={styles.scroll}><div className={styles.empty}>
     <strong>No build activity yet</strong>{liveAgentClientEnabled?'Operations, review results, and saved revisions from your connected agent will appear here.':'Enable live agent activity to see confirmed build steps here.'}
    </div></div>}
-   <footer className={styles.footer}><Link href={selected?'/agent/runs/'+selected.id:'/mcp'}>{selected?'Open full activity':'Agent connections'}<ArrowUpRight size={13}/></Link></footer>
+   <footer className={styles.footer}>{onReplay ? <button type="button" onClick={()=>{setOpen(false);onReplay();}}>Replay plan in 2D</button> : <Link href={selected ? watchPath(selected) : '/mcp'}>{selected?'Open project':'Agent connections'}<ArrowUpRight size={13}/></Link>}</footer>
   </div>
  </aside>;
- if(renderTrigger)return <>{renderTrigger({buttonRef:trigger,onClick:()=>open?close():show(),expanded:open,controls:open?id:undefined})}{panel?createPortal(panel,document.body):null}</>;
+ if(renderTrigger)return <>{!editor && <AutoWatch/>}{renderTrigger({buttonRef:trigger,onClick:()=>open?close():show(),expanded:open,controls:open?id:undefined})}{panel?createPortal(panel,document.body):null}</>;
  return <div style={editor?{position:'absolute',left:12,top:12,width:40,height:40,zIndex:45,border:0,background:'transparent'}:undefined} className={editor?styles.dock:undefined}>
-  <button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():show()}>
+  {!editor && <AutoWatch/>}<button ref={trigger} type="button" className={styles.launch} aria-label={open?'Architect activity is open':'Open Architect activity'} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>open?close():show()}>
    <Sparkles size={16} aria-hidden="true"/>{!editor&&<>Architect{active&&<span className={styles.dot} aria-label="Build in progress"/>}</>}
   </button>{editor&&panel?createPortal(panel,document.body):panel}
  </div>;

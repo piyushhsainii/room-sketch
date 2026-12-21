@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 import { eventsEnabled } from './edit-events';
-import { beginBuildRun, liveAgentEnabled, type BuildRunContext } from '@/lib/live-agent/server';
+import { observePlanningTool, beginBuildRun, liveAgentEnabled, type BuildRunContext } from '@/lib/live-agent/server';
 import { documentActivitySummary, operationEffects, failureActivitySummary } from '@/lib/live-agent/activity-summary';
 import { sanitizeObservedSummary } from '@/lib/live-agent/continuity-validation';
 import { stairTypes, railingStyles } from './stair-schema';
@@ -46,7 +46,7 @@ import { contractVersion } from './contract-version';
 import { REFERENCE_FURNITURE_FAMILY, REFERENCE_FURNITURE_INFO } from '@/components/workspace/lib/reference-furniture-info';
 import { referencePlanSchema, reviewReferencePlan } from './reference-plan';
 
-export const INSTRUCTIONS = `For new designs, start with plan_workspace_design; use its seed, design_plan, room-scoped requested_requirements and design_brief. Use get_build_schema for only the operations needed and use search_catalog_batch when available for multiple asset needs. Read relevant guidance topics only. Preserve explicit dimensions, exclusions, quantities and reference details; default homes to fully styled with Blender assets, domain-valid materials and native powered fixtures. Consult archetypes when suitable. Inspect preview_workspace_build findings and images, fix issues, then immediately call save_workspace_build with the identical build and preview_token (plus visual_review_token if returned). A request to create a project authorizes saving it; do not ask again. For requested edits, read the current project, preview and apply with its revision and token; protect unsaved editor edits and verify the saved result. Honor preview-only requests. Ask only for consequential ambiguity, destructive or out-of-scope changes, bespoke-object approval, or feedback received through an edit-request event. Aim directional seating with face_toward at a table or focal point; preserve explicit rotation. Use metres, X/Z, degrees and unique UUID request IDs; reuse an ID only for an identical retry. On revision_conflict, read changes and re-preview against the latest revision. Report unsupported items and never publish implicitly.`;
+export const INSTRUCTIONS = `For edits, pass watch_live=true to get_project and its build_request_id as live_request_id to preview_changes. When designing or editing, open the first watch_url in a browser tab if supported, reusing an existing live tab. Pass the planning run_id to discovery tools. Use build_request_id from planning as request_id for the first new workspace preview and matching save. For new designs, start with plan_workspace_design; use its seed, design_plan, room-scoped requested_requirements and design_brief. Use get_build_schema for only the operations needed and use search_catalog_batch when available for multiple asset needs. Read relevant guidance topics only. Preserve explicit dimensions, exclusions, quantities and reference details; default homes to fully styled with Blender assets, domain-valid materials and native powered fixtures. Consult archetypes when suitable. Inspect preview_workspace_build findings and images, fix issues, then immediately call save_workspace_build with the identical build and preview_token (plus visual_review_token if returned). A request to create a project authorizes saving it; do not ask again. For requested edits, read the current project, preview and apply with its revision and token; protect unsaved editor edits and verify the saved result. Honor preview-only requests. Ask only for consequential ambiguity, destructive or out-of-scope changes, bespoke-object approval, or feedback received through an edit-request event. Aim directional seating with face_toward at a table or focal point; preserve explicit rotation. Use metres, X/Z, degrees and unique UUID request IDs; reuse an ID only for an identical retry. On revision_conflict, read changes and re-preview against the latest revision. Report unsupported items and never publish implicitly.`;
 const projectToolsEnabled = () => (process.env.MCP_PROJECT_TOOLS ?? String(process.env.NODE_ENV !== 'production')) === 'true';
 const templates = z.enum(['gaming-room', 'cafe', 'studio-apartment', 'home-office']);
 
@@ -136,8 +136,9 @@ export function createServer(principal: McpPrincipal, origin: string) {
         'GLB generation supports resizable presets and assemblies of boxes and cylinders. External model upload, arbitrary meshes and publication are outside the MCP API.'] };
   }));
   server.registerTool('get_design_guidance', { description: 'Get compact design guidance or choose relevant topics. Use full=true only for the complete guide.',
-    inputSchema: { topic: z.enum(GUIDANCE_TOPICS).optional(), topics: z.array(z.enum(GUIDANCE_TOPICS)).min(1).max(7).optional(), full: z.boolean().default(false) }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic, topics, full }) => {
+    inputSchema: { run_id: z.string().uuid().optional(), topic: z.enum(GUIDANCE_TOPICS).optional(), topics: z.array(z.enum(GUIDANCE_TOPICS)).min(1).max(7).optional(), full: z.boolean().default(false) }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ topic, topics, full, run_id }) => {
       authorize(principal, 'projects:read');
+      await observePlanningTool(principal,run_id,'get_design_guidance');
       if (full) return DESIGN_GUIDANCE;
       const requested = [...new Set([...(topic ? [topic] : []), ...(topics ?? [])])];
       return requested.length ? Object.fromEntries(requested.map(key => [key, DESIGN_GUIDANCE[key]])) : QUICK_GUIDANCE;
@@ -147,11 +148,14 @@ export function createServer(principal: McpPrincipal, origin: string) {
       cursor: z.number().int().min(0).max(1_000_000).optional(), limit: z.number().int().min(1).max(50).default(20) }, outputSchema: toolOutputSchema, annotations: read },
     safe(async ({ offset, limit, cursor }) => service.list(cursor ?? offset, limit)));
   server.registerTool('get_project', { description: 'Read the latest revision, rooms, openings, furnishings, lights, signs, and outdoor objects. Filter to a floor to reduce context.',
-    inputSchema: { project_id: projectIdSchema, floor_id: z.string().max(100).optional() }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, floor_id }) => {
+    inputSchema: { project_id: projectIdSchema, floor_id: z.string().max(100).optional(), watch_live:z.boolean().optional().describe('Start a live planning session for a requested edit.') }, outputSchema: toolOutputSchema, annotations: read }, safe(async ({ project_id, floor_id, watch_live }) => {
       const project = await service.get(project_id), summary = summarize(project.document);
       if (floor_id && !summary.floors.some(floor => floor.id === floor_id)) throw new McpToolError('not_found', 'Floor not found.');
       if (floor_id) summary.floors = summary.floors.filter(floor => floor.id === floor_id);
-      return { project_id, name: project.name, editor_url: link(project_id), ...summary,
+      const requestId = randomUUID();
+      const run = watch_live ? await beginBuildRun(principal,{requestId,projectId:project_id,baseRevision:project.document.revision,identityHash:'planning'}) : undefined;
+      return { project_id, name: project.name, editor_url: link(project_id),
+        ...(run && {run_id:run.id,build_request_id:requestId}), ...(liveAgentEnabled() && {watch_url:link(project_id)}), ...summary,
         updated_at: project.updated_at ?? null, last_modified_by: project.last_modified_by ?? null };
     }));
   if (historyEnabled()) {
@@ -219,27 +223,29 @@ export function createServer(principal: McpPrincipal, origin: string) {
   const catalogLimit = z.number().int().min(1).max(50).default(20);
   const catalogQuery = z.string().max(100).default('').describe('Name, alias or usage terms, for example gaming system, leather rug or task light.');
   server.registerTool('search_catalog', { description: 'Find supported objects, surfaces, openings and lights before choosing IDs for an operation. Use domain to filter materials. Only use returned IDs.',
-    inputSchema: { kind: enhancedCatalog ? z.enum(catalogKinds).optional() : z.enum(catalogKinds), query: catalogQuery,
+    inputSchema: { run_id: z.string().uuid().optional(), kind: enhancedCatalog ? z.enum(catalogKinds).optional() : z.enum(catalogKinds), query: catalogQuery,
       domain: (enhancedCatalog ? z.enum(surfaceDomains) : z.enum(['floor', 'wall', 'door'])).optional().describe('Surface filter for materials.'),
       offset: z.number().int().min(0).default(0), limit: catalogLimit,
       ...(enhancedCatalog ? { filters: filtersSchema.optional(), cursor: cursorSchema.optional() } : {}) }, outputSchema: toolOutputSchema, annotations: read },
-    safe(async ({ kind, query, domain, offset, limit, filters, cursor }) => {
+    safe(async ({ kind, query, domain, offset, limit, filters, cursor, run_id }) => {
       authorize(principal, 'projects:read');
       const plan = await service.plan();
       const fullMaterials = plan.features.has('fullMaterials');
+      await observePlanningTool(principal,run_id,'search_catalog');
       return enhancedCatalog ? searchCatalog({ kind, query, domain, filters, cursor, offset, limit }, fullMaterials)
         : legacyCatalogSearch(kind ?? 'furniture', query, domain, offset, limit, fullMaterials);
     }));
   if (enhancedCatalog) {
     server.registerTool('search_catalog_batch', {
       description: 'Search several furnishing, lighting or material needs in one call. Results preserve the order of the searches and use the same catalog and entitlement rules as search_catalog.',
-      inputSchema: { searches: z.array(z.object({ kind: z.enum(catalogKinds).optional(), query: catalogQuery,
+      inputSchema: { run_id: z.string().uuid().optional(), searches: z.array(z.object({ kind: z.enum(catalogKinds).optional(), query: catalogQuery,
         domain: z.enum(surfaceDomains).optional(), filters: filtersSchema.optional(), cursor: cursorSchema.optional(),
         offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(20).default(8) })).min(1).max(8) },
       outputSchema: toolOutputSchema, annotations: read,
-    }, safe(async ({ searches }) => {
+    }, safe(async ({ searches, run_id }) => {
       authorize(principal, 'projects:read');
       const fullMaterials = (await service.plan()).features.has('fullMaterials');
+      await observePlanningTool(principal,run_id,'search_catalog_batch');
       return { results: searches.map(search => searchCatalog(search, fullMaterials)) };
     }));
     server.registerTool('get_catalog_item', { description: 'Read dimensions, aliases, finishes and placement guidance for a known catalog ID. Use search_catalog when the ID is unknown.',
@@ -279,7 +285,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
     const resolved = await resolveApprovedObjectPlacements(project_id, principal, operations);
     const { preview, completion, repairs } = stageDesignPreview(project, resolved, fullMaterials,
       { designBrief: design_brief, requestText: request_text, ...(auto_repair && { autoRepair: true }) });
-    await run?.completedBatch({document:preview.document,batchIndex:0});
+    await run?.completedBatch({document:preview.document,affectedEntityIds:Object.values(preview.refs),batchIndex:0});
     await run?.emit('building', { key: 'draft:completed', summary: documentActivitySummary(preview.document, operationEffects(operations)) });
     await run?.emit('validating');
     const layout = guardLayout(project.document, preview.document);
@@ -291,7 +297,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
       : { floor_id: floorId, tool: 'render_preview', reason: 'SVG exceeds the inline preview budget.' };
     const workspaceReview = reviewWorkspace(preview.document, { layout });
     const verification = verifyDesign(preview.document, requirements);
-    await run?.completedBatch({document:preview.document,batchIndex:1,final:true});
+    await run?.completedBatch({document:preview.document,affectedEntityIds:Object.values(preview.refs),batchIndex:1,final:true});
     return { base_revision: project.document.revision, proposal_hash, schematic_preview, refs: preview.refs,
       changes: [...preview.changes, ...(completion?.changes ?? []), ...repairs], ...(auto_repair && { auto_repairs: repairs }),
       diagnostics: [...preview.diagnostics, ...(completion?.diagnostics ?? [])], proposed: summarize(preview.document),
@@ -347,11 +353,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
     if (!floor) throw new McpToolError('not_found', 'Floor not found.');
     return { revision: project.document.revision, snapshot: operations ? 'draft' : 'saved', floor_id: floor.id, ...checkRoute(floor.state, from, to, clearance) };
   }));
-  const previewBatch = safe(async (input: z.output<z.ZodObject<typeof previewInput>>) => {
+  const previewBatch = safe(async ({live_request_id,...input}: z.output<z.ZodObject<typeof previewInput>> & {live_request_id?:string}) => {
     let run: BuildRunContext | undefined;
     try {
       const project=await service.get(input.project_id);
-      run=await beginBuildRun(principal,{requestId:randomUUID(),projectId:input.project_id,
+      run=await beginBuildRun(principal,{requestId:live_request_id ?? randomUUID(),resumePlanning:!!live_request_id,projectId:input.project_id,
         baseRevision:project.document.revision,identityHash:payloadHash(input)});
       const result=await previewBatchData(input,undefined,project,run);
       await run?.emit(result.workspace_review.blocking ? 'needs_attention' : 'preview_ready', { summary: sanitizeObservedSummary({
@@ -362,11 +368,11 @@ export function createServer(principal: McpPrincipal, origin: string) {
       return {...result, next_action: ready ? {
         tool: 'apply_changes', require_ready: true,
         instruction: 'Inspect preview and requirement results. For a direct user-requested edit, apply automatically with the same inputs, base_revision and preview_token. Honor preview-only requests and approval rules for event feedback.',
-      } : { instruction: 'Resolve blocking or incomplete findings before applying.' }, ...(run && {run_id:run.id,watch_url:origin+'/agent/runs/'+run.id})};
+      } : { instruction: 'Resolve blocking or incomplete findings before applying.' }, ...(run && {run_id:run.id,watch_url:link(input.project_id)})};
     } catch(error) {await run?.emit('needs_attention',{summary:failureActivitySummary(error)});throw error;}
   });
   server.registerTool('preview_changes', { description: 'Validate a batch without saving. Always include design_brief on new builds, with material choices, exterior finishes, outdoor intent, and lighting intent. If omitted, completion infers defaults from request_text or project and room names. Preview IDs are provisional.',
-    inputSchema: previewInput, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
+    inputSchema: {...previewInput,live_request_id:z.string().uuid().optional().describe('build_request_id returned by get_project for this edit. Omit from apply_changes.')}, outputSchema: toolOutputSchema, annotations: read }, previewBatch);
   if (editorReviewConfig()) {
     server.registerTool('render_editor_review', {
       description: 'Render a saved revision or exact staged draft in the RoomSketch WebGL editor. Check the images and asset fallbacks before handoff.',
@@ -460,7 +466,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         document: project.document, name: project.name, fullMaterials: plan.features.has('fullMaterials'),
         resolved, proposal_hash: payloadHash(changed.document), contract: '0.3.0' });
       if (rebased && completion) throw await conflict(project_id, base_revision, project);
-      await run?.completedBatch({document:changed.document,batchIndex:0});
+      await run?.completedBatch({document:changed.document,affectedEntityIds:Object.values(changed.refs),batchIndex:0});
       await run?.emit('building', { key: 'draft:completed', summary: documentActivitySummary(changed.document, operationEffects(operations)) });
       await run?.emit('validating');
       const layout = guardLayout(project.document, changed.document);
@@ -477,7 +483,7 @@ export function createServer(principal: McpPrincipal, origin: string) {
         if (review.blocking || review.analysis_truncated || unresolved.length)
           throw new McpToolError('workspace_not_ready', 'Resolve the blocking findings and explicit requirements before handoff.', { review, unresolved });
       }
-      await run?.completedBatch({document:changed.document,batchIndex:1,final:true});
+      await run?.completedBatch({document:changed.document,affectedEntityIds:Object.values(changed.refs),batchIndex:1,final:true});
       await run?.emit('saving', { summary: documentActivitySummary(changed.document, ['Saving the checked draft as a private workspace revision.']) });
       const saved = await service.write({ requestId: request_id, hash, projectId: project_id, baseRevision: current,
         document: parseDocument(changed.document), result: { proposal_hash: payloadHash(changed.document), refs: changed.refs, changes: [...changed.changes, ...(completion?.changes ?? []), ...repairs],

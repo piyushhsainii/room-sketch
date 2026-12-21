@@ -57,11 +57,10 @@ Codex can start browser sign-in when it discovers OAuth. Run `codex mcp login ro
 ## Connect Claude Code
 
 ```sh
-claude mcp add --transport http --scope user roomsketch https://roomsketch.vercel.app/api/mcp
-claude mcp login roomsketch
+claude mcp add --transport http --scope user roomsketch https://roomsketch.vercel.app/api/mcp && claude mcp login roomsketch
 ```
 
-Approve access in your browser, then start a fresh Claude Code session and run `/mcp` to verify the connection. If RoomSketch is already registered, run only the login command. You can also select **Authenticate** from Claude Code’s `/mcp` menu. To add RoomSketch to your Claude account, use [Claude Connectors](https://claude.ai/customize/connectors) and the [custom connector instructions](../docs/CONNECTING.md#claudeai).
+Run the line above in PowerShell 7+, Command Prompt, Bash, or Zsh. If RoomSketch is already registered, run only `claude mcp login roomsketch`. Approve access in your browser, then start a fresh Claude Code session and run `/mcp` to verify the connection. You can also select **Authenticate** from Claude Code’s `/mcp` menu. To add RoomSketch to your Claude account, use [Claude Connectors](https://claude.ai/customize/connectors) and the [custom connector instructions](../docs/CONNECTING.md#claudeai).
 
 Sign in to RoomSketch if prompted, approve access, and return to the assistant. Browser connections last 30 days. Use the client’s login command to renew access. Review or revoke connections from `/mcp`.
 

@@ -66,9 +66,9 @@ export function ClaudeConnectorSetup() {
 
 export function ClaudeCodeSetup() {
   return <>
-    <p>Copy this block into your local terminal. It registers RoomSketch and starts browser sign-in.</p>
-    <CopyBlock label="Add RoomSketch and sign in" value={`${claudeAdd}\nclaude mcp login roomsketch`} />
-    <p>Approve access in the browser. Then start a fresh Claude Code session and run <code>/mcp</code> to see RoomSketch. This terminal setup appears in Claude Code’s <code>/mcp</code> menu.</p>
+    <p>For first-time setup, run this line in PowerShell 7+, Command Prompt, Bash, or Zsh. It registers RoomSketch and starts browser sign-in.</p>
+    <CopyBlock label="Add RoomSketch and sign in" value={`${claudeAdd} && claude mcp login roomsketch`} />
+    <p>Approve access in your browser. Then start a fresh Claude Code session and run <code>/mcp</code> to check the connection.</p>
     <details>
       <summary>Already added RoomSketch or need to sign in?</summary>
       <CopyBlock label="Sign in to RoomSketch" value="claude mcp login roomsketch" />

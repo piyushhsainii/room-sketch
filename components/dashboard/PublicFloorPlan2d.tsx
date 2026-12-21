@@ -10,6 +10,13 @@ import { stairCutoutFootprint } from '../workspace/lib/stairs-constants'
 
 import { fitPlan } from '../workspace/lib/plan-camera'
 
+export function drawPublicPlanFrame(...args: Parameters<typeof draw2D>) {
+    // draw2D supports layered editor floors. Each public frame replaces the whole view.
+    const [ctx] = args
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    draw2D(...args)
+}
+
 export function PublicFloorPlan2D({ fp, showFurniture = true, showLabels = true }: {
     fp: FloorPlanState; showFurniture?: boolean; showLabels?: boolean;
 }) {
@@ -106,7 +113,7 @@ export function PublicFloorPlan2D({ fp, showFurniture = true, showLabels = true 
             y: fit.pan.y + userPan.y,
         }
 
-        draw2D(
+        drawPublicPlanFrame(
             ctx,
             fp,
             'select',            // tool — inert, no click handler maps to it

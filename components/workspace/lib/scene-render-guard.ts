@@ -7,7 +7,9 @@ import {sceneShaderBatches} from './scene-shader-batches';
 export function installSceneRenderGuard(gl:WebGLRenderer,scene:Scene,resources:{queue:SceneWorkQueue;groups:Set<Object3D>;warm:(group:Object3D,obsolete?:()=>boolean)=>Promise<void>;beforeDraw?:(world:Object3D,camera:Camera)=>void},prepareTopology=true){
  const original=gl.render,topologyKey={};let prepared:string|null=null,pending=false,disposed=false;let stop:(()=>void)|undefined;
  gl.render=(world,view)=>{
-  if(prepareTopology&&world===scene&&!scene.overrideMaterial&&!gl.getRenderTarget?.()&&!gl.getContext().isContextLost()){
+  const target=gl.getRenderTarget?.();
+  const primary=world===scene&&!scene.overrideMaterial&&(!target||target.texture?.name==='RoomSketch.Beauty');
+  if(prepareTopology&&primary&&!gl.getContext().isContextLost()){
    const topology=sceneLightTopology(world,view);
    if(topology!==prepared){
     if(!pending){
@@ -25,7 +27,7 @@ export function installSceneRenderGuard(gl:WebGLRenderer,scene:Scene,resources:{
     return;
    }
   }
-  if(world===scene&&!scene.overrideMaterial&&!gl.getRenderTarget?.())resources.beforeDraw?.(world,view);
+  if(primary)resources.beforeDraw?.(world,view);
   original.call(gl,world,view);
  };
  return ()=>{disposed=true;stop?.();gl.render=original};

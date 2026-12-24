@@ -1,11 +1,14 @@
 import { LightPowerControls } from './LightPowerControls'
+import { MirrorLighting } from './MirrorLighting'
+import { DaylightEnvironment, WindowDaylight, useLandscape } from './DaylightEnvironment'
+import { fitSunShadow } from './lib/daylight'
 import { SmoothOrbitZoom, cancelSmoothOrbitZoom } from './SmoothOrbitZoom'
 import {WeatherEffects} from './WeatherEffects'
 import {sceneWeather,sceneSunlightColor,weatherAppearance} from './lib/scene-weather'
 import {SceneBatch,useScenePreparing} from './ScenePreparation'
 import { stairCutoutFootprint } from './lib/stairs-constants'
 import { forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef } from "react"
-import { Environment, Lightformer, OrbitControls, Sky } from "@react-three/drei"
+import { OrbitControls, Sky } from "@react-three/drei"
 import { DEFAULT_SCENE_CONFIG, DEFAULT_FP, FloorPlanState } from "./lib/constants"
 import { WalkModeControls, type WalkPose } from "./WalkModeControls"
 import type { ReactNode, RefObject } from "react"
@@ -62,6 +65,7 @@ export type Scene3DHandle = {
 }
 
 type Scene3DProps = {
+    renderView?: (camera: THREE.Camera) => void
     exportRootRef: any
     floors: Floor[]
     activeFloorId: string
@@ -125,7 +129,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         activeFp: liveFp,
         cutoutDrawInProgress, inspection = 'solid', xrayOpacity = 0.3, inspectionFloors, floorSpacing = 0, roof,
         designed = false, quality = 'balanced', onInteriorOrbit, outdoorGuide,
-        preserveCamera = false, onCameraInteraction
+        preserveCamera = false, onCameraInteraction, renderView
     },
     ref
 ) {
@@ -227,7 +231,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             shot.layers.disable(INTERACTION_GUIDE_LAYER)
             shot.aspect = output.width / output.height
             shot.updateProjectionMatrix()
-            gl.render(scene, shot)
+            if (renderView) renderView(shot)
+            else gl.render(scene, shot)
             if (isPreparing() || gl.getContext().isContextLost()) return false
             context.drawImage(gl.domElement, 0, 0, output.width, output.height)
             return true
@@ -287,7 +292,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             shot.position.set(...view.position)
             shot.lookAt(new THREE.Vector3(...view.target))
             shot.layers.disable(INTERACTION_GUIDE_LAYER)
-            gl.render(scene, shot)
+            if (renderView) renderView(shot)
+            else gl.render(scene, shot)
             // The draw guard may have queued preparation instead of drawing.
             if (isPreparing() || gl.getContext().isContextLost()) return null
             return gl.domElement.toDataURL('image/jpeg', .82)
@@ -322,7 +328,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
             const pixels = new Uint8Array(width * height * 4)
             try {
                 guides.forEach(object => { object.visible = false })
-                gl.render(scene, snapCamera)
+                if (renderView) renderView(snapCamera)
+                else gl.render(scene, snapCamera)
                 if(isPreparing())return null
                 gl.readRenderTargetPixels(renderTarget, 0, 0, width, height, pixels)
             } finally {
@@ -348,7 +355,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 offscreen.toBlob((b) => resolve(b), 'image/jpeg', 0.82)
             })
         },
-    }), [gl, activeFp, camera, perspective, visibleBounds, fov, aspect, invalidate, scene, isPreparing])
+    }), [gl, activeFp, camera, perspective, visibleBounds, fov, aspect, invalidate, scene, isPreparing, renderView])
 
     useEffect(() => {
         if (walkMode || !hasViewport) return
@@ -406,7 +413,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     const sunSpan = sunAllX.length ? Math.max(Math.max(...sunAllX) - Math.min(...sunAllX), Math.max(...sunAllZ) - Math.min(...sunAllZ), 5) : 10
 
     const { azimuth, elevation } = sunPosition(sunTimeOfDay, sunCompassHeading)
-    const sunVec = sunVectorFromAngles(azimuth, elevation, sunSpan * 2.5)
+    const sunVec = sunEnabled ? sunVectorFromAngles(azimuth, elevation, 1) : { x: 1, y: 1.5, z: 1 }
     const sunColor = sceneSunlightColor(cfg,sunTimeOfDay,sunEnabled)
     const sunIntensityVal = sunEnabled ? sunIntensity(sunTimeOfDay) * 2.2 : 1.5
 
@@ -442,7 +449,8 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
     // can otherwise discard the very strips it selected.
     const stripRealLightIds = realLightIds
     const shadowMapSize = quality === 'high' ? 2048 : 1024
-    const shadowExtent = Math.max(sunSpan * 1.15, 4)
+    const landscape = useLandscape(quality==='high' && displayMode==='solid' && !isNight && weather==='fair' && sunEnabled)
+    const sun = fitSunShadow(visibleBounds, sunVec, shadowMapSize)
     useEffect(() => {
         invalidate()
     }, [viewMode, floors, showUnderlay, activeFloorId, displayMode, xrayOpacity, floorSpacing, inspectionFloors, showTextures, activeFp, cfg, quality, selectedId, outdoorGuide, reviewMarks, revisionHighlights, roof, invalidate])
@@ -451,6 +459,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
         <CheapPreviewGlass.Provider value={optimize}>
         <FurnitureQuality.Provider value={quality}>
         <SceneTextures.Provider value={showTextures}>
+        <MirrorLighting quality={quality} revision={shadowRevision} lighting={cfg} backdrop={landscape} transforming={shadowTransforming}>
             {optimize && <SceneShadowCache revision={shadowRevision} lightingRevision={cfg} transforming={shadowTransforming} />}
             <color attach="background" args={[weather==='fair'?SCENE_BG:atmosphere.sky]} />
 
@@ -478,34 +487,33 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 width={visibleBounds.isEmpty()?6:visibleBounds.max.x-visibleBounds.min.x} depth={visibleBounds.isEmpty()?6:visibleBounds.max.z-visibleBounds.min.z}
                 position={visibleBounds.isEmpty()?[0,groundPlaneY,0]:[(visibleBounds.min.x+visibleBounds.max.x)/2,groundPlaneY,(visibleBounds.min.z+visibleBounds.max.z)/2]}/>
 
-            <Environment key={sunEnabled && isNight ? 'night' : 'day'} resolution={quality === 'high' ? 128 : 64}
-                frames={1} background={false} environmentIntensity={(isNight ? .19 : .45)*atmosphere.environment}>
-                <Lightformer form="rect" color={sunEnabled && isNight ? '#93B1E5' : '#EDF4FF'}
-                    intensity={1.5} position={[0, 7, 1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
-                <Lightformer form="rect" color="#FFE7CC" intensity={.78} position={[-7, 2, -3]} scale={[4, 5, 1]} target={[0, 0, 0]} />
-                <Lightformer form="rect" color="#F5F7FA" intensity={1.1} position={[6, 4, 5]} scale={[3, 6, 1]} target={[0, 0, 0]} />
-            </Environment>
+            <DaylightEnvironment quality={quality} weather={weather} night={isNight} landscape={landscape}
+                golden={sunEnabled && elevation < 25} />
+            <WindowDaylight fp={activeFp} finishes={cfg.rooms} quality={quality} enabled={displayMode === 'solid' && previewStates.has(activeFloorId)}
+                direction={sun.direction} sunColor={sunColor} weather={weather} night={isNight} />
             <hemisphereLight color="#EDF4FA" groundColor="#A58C71" intensity={Math.min(cfg.ambientIntensity, isNight ? .18 : .45)} />
 
-            <primitive object={sunTarget} position={sunEnabled?[sunCx,0,sunCz]:[0,0,0]}/>
+            <primitive object={sunTarget} position={sun.center}/>
             <directionalLight
+                key={shadowMapSize}
+                onUpdate={light => light.shadow.camera.updateProjectionMatrix()}
                 target={sunTarget}
                 color={sunColor}
                 intensity={sunIntensityVal*atmosphere.sun}
-                position={sunEnabled ? [sunCx + sunVec.x, Math.max(sunVec.y, 1), sunCz + sunVec.z] : [10, 15, 10]}
+                position={sun.position}
                 castShadow={quality !== 'performance'}
                 shadow-mapSize={[shadowMapSize, shadowMapSize]}
-                shadow-camera-left={-shadowExtent}
-                shadow-camera-right={shadowExtent}
-                shadow-camera-top={shadowExtent}
-                shadow-camera-bottom={-shadowExtent}
+                shadow-camera-left={-sun.extent}
+                shadow-camera-right={sun.extent}
+                shadow-camera-top={sun.extent}
+                shadow-camera-bottom={-sun.extent}
                 shadow-camera-near={0.1}
-                shadow-camera-far={sunSpan * 6}
-                shadow-bias={-0.0003}
-                shadow-normalBias={0.02}
-                shadow-radius={2.5}
+                shadow-camera-far={sun.far}
+                shadow-bias={-0.0001}
+                shadow-normalBias={sun.normalBias}
+                shadow-radius={weather === 'fair' ? (quality==='high' ? 2.4 : 1.65) : 3}
             />
-                <group visible={sunEnabled&&weather==='fair'}><Sky
+                <group visible={!landscape&&sunEnabled&&weather==='fair'}><Sky
                     distance={450000}
                     sunPosition={[sunDirX, Math.max(sunDirY, -0.05), sunDirZ]}
                     turbidity={8}
@@ -609,6 +617,7 @@ const Scene3D = forwardRef<Scene3DHandle, Scene3DProps>(function Scene3D(
                 <SmoothOrbitZoom />
                 </>
             )}
+        </MirrorLighting>
         </SceneTextures.Provider>
         </FurnitureQuality.Provider>
         </CheapPreviewGlass.Provider>

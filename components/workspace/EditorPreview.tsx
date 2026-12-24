@@ -15,6 +15,7 @@ import Scene3D, { type Scene3DHandle } from "./3DScene";
 import ResilientCanvas from "./ResilientCanvas";
 import { useSceneQuality } from './hooks/useSceneQuality';
 import { renderResolution } from './lib/render-resolution';
+import { PreviewEffects, type RenderView } from './PreviewEffects';
 import {ScenePreparation,useScenePreparing} from './ScenePreparation';
 import type {SceneWorkProgress} from './lib/scene-work-queue';
 import { FurnitureSuspended } from './lib/furniture-quality'
@@ -92,6 +93,8 @@ export default function EditorPreview(props: Props) {
 function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhotorealistic, previewRevision, prewarmShaders = true, showLightControls, toggleLightControls, reviewPins, onReviewPoint, onReviewPinClick, ...sceneProps }: Props & {showLightControls: boolean; toggleLightControls: () => void}) {
     void previewRevision;
     const panelPortal = useRef<HTMLDivElement>(null);
+    const capture = useRef<RenderView | null>(null)
+    const renderView = useCallback<RenderView>(view => capture.current?.(view), [])
     const [rendered, setRendered] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -164,7 +167,8 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
                 <Suspense fallback={null}>
                     <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended} prewarmShaders={prewarmShaders}>
                     <FurnitureSuspended.Provider value={suspended}>
-                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
+                    <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} renderView={renderView} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
+                    <PreviewEffects quality={photorealistic ? 'performance' : quality} capture={capture} />
                     </FurnitureSuspended.Provider>
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                     </ScenePreparation>

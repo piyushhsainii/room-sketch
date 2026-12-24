@@ -5,6 +5,8 @@ import { useThree } from '@react-three/fiber'
 import type { FurnitureRenderer } from '../FurnitureRenderer'
 import { getFurnitureFootprintFor } from '../lib/furniture-constants'
 import { referenceFurnitureTemplate } from '../lib/reference-furniture'
+import { useMirrorFaces } from '../lib/mirror-faces'
+import { EnhancedGlass } from '../PreviewGlassMaterial'
 import { furnitureYaw } from '../lib/furniture-transform'
 import { furnitureGrain, applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
 import { getMaterialsFor } from '../texture/universalMaterials'
@@ -18,6 +20,8 @@ const materials = new Map(getMaterialsFor('furniture').map(material => [material
 
 export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, interactive, onSelect, selected, overlapping }: Parameters<typeof FurnitureRenderer>[0]) {
     const showTextures = useContext(SceneTextures)
+    const coatedShower = useContext(EnhancedGlass) && f.type === 'shower'
+    const inspectGlass = coatedShower && selected && !transparent && opacity === 1
     const invalidate = useThree(state => state.invalidate)
     const override = f.materialId ? materials.get(f.materialId) : undefined
     const repeat = furnitureRepeat(override, f.textureSize)
@@ -34,7 +38,16 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
             if (!(node instanceof T.Mesh)) return
             const original = node.material as T.MeshStandardMaterial
             if (!clones.has(original)) {
-                const material = original.clone()
+                // Full transmission requires another scene render. Limit it to
+                // the selected enclosure and leave other panes in the alpha queue.
+                const pane = coatedShower && original.name === 'glass'
+                const material = pane ? new T.MeshPhysicalMaterial({
+                    name: 'glass', color: '#e3f2f1', roughness: .045, metalness: 0,
+                    ior: 1.5, thickness: .012, clearcoat: .35, clearcoatRoughness: .06,
+                    envMapIntensity: 1.55, attenuationColor: '#b9e2da', attenuationDistance: .12,
+                    transmission: inspectGlass ? .94 : 0, depthWrite: !!inspectGlass,
+                    userData: { pathTracingGlass: { transmission: .94, opacity, transparent: transparent || opacity < 1, depthWrite: true } },
+                }) : original.clone()
                 const surface = material.userData.furnitureSurface
                 if (surface) {
                     applyFurnitureSurface(material, surface, f.finishPalette, showTextures)
@@ -49,14 +62,15 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
                     material.roughness = textures.roughnessMap ? 1 : override.roughness ?? .7
                     material.metalness = override.metalness ?? 0
                 }
-                material.opacity = original.opacity * opacity
-                material.transparent = original.transparent || transparent || opacity < 1
+                material.opacity = pane && inspectGlass ? 1 : original.opacity * opacity
+                material.transparent = (original.transparent && !(pane && inspectGlass)) || transparent || opacity < 1
                 clones.set(original, material)
             }
             node.material = clones.get(original)!
         })
         return { object, size: new T.Box3().setFromObject(object).getSize(new T.Vector3()), ownedMaterials: [...clones.values()] }
-    }, [f.type, f.finishPalette, f.materialTint, showTextures, override, textures, opacity, transparent])
+    }, [f.type, f.finishPalette, f.materialTint, showTextures, override, textures, opacity, transparent, coatedShower, inspectGlass])
+    useMirrorFaces(object, f.type === 'mirror' || f.type === 'dressing_table')
     useEffect(() => () => ownedMaterials.forEach(material => material.dispose()), [ownedMaterials])
     useEffect(() => { invalidate() }, [object, invalidate])
     const { w, d } = getFurnitureFootprintFor(f)

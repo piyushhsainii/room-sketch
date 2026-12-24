@@ -6,8 +6,12 @@ import { useTextureMaterialProps } from '../texture/textureLoader'
 import { SceneTextures } from '../texture/scene-textures'
 import { MaterialDef, } from '../texture/materials-registry'
 import { wallTextureFaceSize } from '../lib/wall-texture'
+import { subwayTiles } from '../texture/subway-catalog'
+import { subwayMaps } from '../texture/subway-maps'
 
 interface WallMatProps {
+    runStart?: number
+    runBottom?: number
     color?: string
     roughness?: number
     textured?: boolean
@@ -209,6 +213,8 @@ function WallFaceMaterials({
 }
 
 export function WallMat({
+    runStart = 0,
+    runBottom = 0,
     color,
     roughness,
     textured = false,
@@ -379,6 +385,8 @@ export function WallMat({
             mat={mat}
             repeatX={repeatW * def.repeatScale}
             repeatY={repeatH * def.repeatScale}
+            offsetX={(attach === 'material-5' || attach === 'material-0' ? -runStart - repeatW : runStart) * def.repeatScale}
+            offsetY={runBottom * def.repeatScale}
             attach={attach}
             color={finalColor}
             roughness={finalRoughness}
@@ -393,22 +401,33 @@ export function WallMat({
     )
 }
 
-function ProceduralWallMaterial({ mat, repeatX, repeatY, ...materialProps }: {
+function ProceduralWallMaterial({ mat, repeatX, repeatY, offsetX, offsetY, ...materialProps }: {
     mat: WallMaterial
     repeatX: number
     repeatY: number
+    offsetX: number
+    offsetY: number
 } & ComponentProps<'meshStandardMaterial'>) {
     const showTextures = useContext(SceneTextures)
-    const texture = useMemo(() => {
+    const tile = subwayTiles.get(mat)
+    const textures = useMemo(() => {
         if (!showTextures) return null
+        if (tile) return subwayMaps(tile, repeatX, repeatY, offsetX, offsetY)
         const map = createProceduralTexture(mat)
         if (map) {
             map.repeat.set(repeatX, repeatY)
             map.needsUpdate = true
         }
-        return map
-    }, [mat, repeatX, repeatY, showTextures])
-    useEffect(() => () => texture?.dispose(), [texture])
-    return <meshStandardMaterial onUpdate={refreshMaterialTransparency} {...materialProps} map={texture} />
+        return { map, normalMap: null, roughnessMap: null }
+    }, [mat, tile, repeatX, repeatY, offsetX, offsetY, showTextures])
+    useEffect(() => () => {
+        textures?.map?.dispose()
+        textures?.normalMap?.dispose()
+        textures?.roughnessMap?.dispose()
+    }, [textures])
+    return <meshStandardMaterial key={textures?.normalMap ? 'glazed' : textures?.map ? 'mapped' : 'solid'} onUpdate={refreshMaterialTransparency} {...materialProps}
+        color={tile ? (showTextures ? '#FFFFFF' : WALL_MAT_DEFS[mat].color) : materialProps.color}
+        roughness={tile ? (showTextures ? 1 : WALL_MAT_DEFS[mat].roughness) : materialProps.roughness}
+        map={textures?.map ?? null} normalMap={textures?.normalMap ?? null} roughnessMap={textures?.roughnessMap ?? null} />
 }
 

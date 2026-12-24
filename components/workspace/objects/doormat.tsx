@@ -67,10 +67,10 @@ export function DoorMat({ style }: { style: string }) {
         <meshStandardMaterial
             key={Object.keys(textures).join(",")}
             map={textures.map ?? null}
-            normalMap={textures.map ? textures.normalMap ?? null : null}
-            roughnessMap={textures.map ? textures.roughnessMap ?? null : null}
-            color={resolved.color}
-            roughness={resolved.roughness}
+            normalMap={textures.normalMap ?? null}
+            roughnessMap={textures.roughnessMap ?? null}
+            color={textures.map ? '#FFFFFF' : resolved.color}
+            roughness={textures.roughnessMap ? 1 : resolved.roughness}
             metalness={resolved.metalness}
             transparent={resolved.transparent}
             opacity={resolved.opacity}

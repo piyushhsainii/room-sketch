@@ -55,12 +55,15 @@ async function main() {
   await wait('http://127.0.0.1:3140/internal/workspace-review');
   const source = JSON.parse(fs.readFileSync(path.join(root,'artifacts/mcp-reference-audit/rendered/verification-campus.build/document.json')));
   const results=[];
+  const suite = process.env.PROFILE_PHASE2 === 'true';
+  const width = suite ? 1920 : 900, height = suite ? 1080 : 620;
   const repeatChairs = process.env.PROFILE_REPEAT_CHAIRS === 'true';
-  const cases = repeatChairs
+  const cases = suite ? [{count:1,bathroom:true,instancing:true},{count:1,instancing:true},{count:3,instancing:true}]
+    : process.env.PROFILE_BATHROOM === 'true' ? [{count:1, bathroom:true, instancing:true}] : repeatChairs
     ? [{count:1, instancing:false}, {count:1, instancing:true}]
     : (process.env.PROFILE_FLOORS || '1,3,8').split(',').map(count => ({count:Number(count), instancing:true}));
-  try { for(const {count,instancing} of cases) {
-    const document=structuredClone(source);
+  try { for(const {count,instancing,bathroom=false} of cases) {
+    const document=bathroom ? require('./phase1-bathroom.cjs')(source, process.env.PROFILE_PAINT !== 'true', process.env.PROFILE_ORIGINAL_LAYOUT !== 'true') : structuredClone(source);
     if(count===1) document.projectFloorPlan.floors=document.projectFloorPlan.floors.slice(0,1);
     if(count>3){
       const originals=source.projectFloorPlan.floors;
@@ -89,19 +92,23 @@ async function main() {
       const {sessionId}=await browser.call('Target.attachToTarget',{targetId,flatten:true});
       const call=(m,p)=>browser.call(m,p,sessionId);
       const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||JSON.stringify(r.exceptionDetails));return r.result.value};
-      const pageScript = repeatChairs
-        ? "if (location.origin !== 'null') localStorage.setItem('roomsketch:scene-quality', 'performance');" + instrumentation
-        : instrumentation;
-      await call('Page.addScriptToEvaluateOnNewDocument', {source:pageScript});
-      await call('Emulation.setDeviceMetricsOverride',{width:900,height:620,deviceScaleFactor:1,mobile:false});
+      await call('Page.addScriptToEvaluateOnNewDocument', {source:instrumentation});
+      await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       await call('Page.navigate',{url:'http://127.0.0.1:3140/internal/workspace-review'});
       let ready=false;for(let i=0;i<200;i++){if(await evaluate('!!window.roomSketchReview')){ready=true;break}await delay(200)}if(!ready)throw Error('Bridge not ready');
       if(!await evaluate('!!window.__renderProfile')) await evaluate(instrumentation);
-      await evaluate('window.roomSketchReview.load('+JSON.stringify({document,floor,view:'exterior',benchmarkLegacy:process.env.PROFILE_LEGACY==='true',benchmarkDisableFurnitureBatches:!instancing})+')');
+      const quality=bathroom?'high':repeatChairs?'performance':'balanced';
+      await evaluate("localStorage.setItem('roomsketch:scene-quality','"+quality+"'); window.dispatchEvent(new Event('roomsketch:scene-quality-changed'))");
+      await evaluate('window.roomSketchReview.load('+JSON.stringify({document,floor,view:bathroom?'eye_level':'exterior',benchmarkLegacy:process.env.PROFILE_LEGACY==='true',benchmarkDisableFurnitureBatches:!instancing})+')');
       ready=false;for(let i=0;i<300;i++){if(await evaluate('window.roomSketchReview.ready() && window.roomSketchReview.assets()?.pending===0')){ready=true;break}await delay(200)}if(!ready)throw Error('Scene not ready');
       const assets=await evaluate('window.roomSketchReview.assets()');
       if(assets.fallbacks.length) throw Error('Asset fallback would invalidate the benchmark: '+JSON.stringify(assets));
       await delay(1000);
+      if (bathroom) {
+        const jpg=await evaluate('window.roomSketchReview.capture()');
+        if (!jpg) throw Error('Bathroom review camera was not ready');
+        fs.writeFileSync(path.join(output,'bathroom.jpg'),Buffer.from(jpg.split(',')[1],'base64'));
+      }
       await evaluate('window.__renderProfile.samples=[];window.__renderProfile.measure=true');
       await call('Input.dispatchMouseEvent',{type:'mousePressed',x:450,y:310,button:'right',buttons:2,clickCount:1});
       const begin=Date.now();let moves=0;
@@ -109,11 +116,11 @@ async function main() {
       await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:450,y:310,button:'right',buttons:0,clickCount:1});
       await delay(2000);
       const result=await evaluate(`(() => {const p=window.__renderProfile;p.measure=false;const s=p.samples.filter(x=>x.draws>0),times=s.map(x=>x.ms).sort((a,b)=>a-b),tail=s.slice(-5);return {renderer:p.renderer,floors:${count},rendered_frames:s.length,p50_ms:times[Math.floor(times.length*.5)],p95_ms:times[Math.floor(times.length*.95)],average_draws:s.reduce((n,x)=>n+x.draws,0)/(s.length||1),average_instanced_draws:s.reduce((n,x)=>n+x.instanced,0)/(s.length||1),average_offscreen_draws:s.reduce((n,x)=>n+x.offscreen,0)/(s.length||1),steady_offscreen_draws:tail.reduce((n,x)=>n+x.offscreen,0)/(tail.length||1),average_triangles:s.reduce((n,x)=>n+x.triangles,0)/(s.length||1),peak_textures:p.peakTextures,programs:p.programs,point_lights:p.pointLights,spot_lights:p.spotLights,context_losses:p.lost,heap_mb:performance.memory?.usedJSHeapSize/1048576}})()`);
-      result.instancing=instancing;result.input_moves=moves;result.assets=assets;
+      Object.assign(result,{width,height,quality,bathroom,instancing,input_moves:moves,assets});
       result.models=await evaluate("performance.getEntriesByType('resource').filter(entry=>entry.name.endsWith('.glb')).map(entry=>({file:new URL(entry.name).pathname,bytes:entry.encodedBodySize}))");
       if(!result.rendered_frames)throw Error('No moving frames captured');
       const shot=await call('Page.captureScreenshot',{format:'jpeg',quality:75});
-      fs.writeFileSync(path.join(output,repeatChairs ? ('chairs-' + (instancing?'batched':'individual') + '.jpg') : count+'-floors.jpg'),Buffer.from(shot.data,'base64'));
+      fs.writeFileSync(path.join(output,bathroom ? 'bathroom-orbit.jpg' : repeatChairs ? ('chairs-' + (instancing?'batched':'individual') + '.jpg') : count+'-floors.jpg'),Buffer.from(shot.data,'base64'));
       if(count===3&&process.env.PROFILE_LEGACY!=='true'){
         const previous=await evaluate('window.__renderProfile.offscreen');
         document.projectFloorPlan.floors[0].state.furniture[0].x+=.1;

@@ -1,9 +1,35 @@
 import React, { useMemo, useState } from 'react'
 import { UniversalMaterial } from './universalMaterials'
 import { COLOR, EASE, RADIUS, SPACE } from './inspector-ui'
+import { subwayId, subwayTiles, tileOptions, type SubwayTile } from './subway-catalog'
 
 const MAX_CATEGORY_HEIGHT = 216 // ~3 rows before internal scroll kicks in
 const DEFAULT_SWATCH = 'repeating-conic-gradient(#D9D5C8 0% 25%, #FFFFFF 0% 50%) 0 0/10px 10px'
+
+function tileSwatch(tile: SubwayTile, color: string) {
+    const shift = tile.bond === 'staggered' ? 10 : 0
+    const grid = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path stroke="#b2aea1" d="M0 .5h20M0 10.5h20M.5 0v10M${shift + 0.5} 10v10"/><path stroke="#fff" stroke-opacity=".15" d="M0 1.5h20M0 11.5h20"/></svg>`
+    return `url("data:image/svg+xml,${encodeURIComponent(grid)}") ${color}`
+}
+
+function TileOptions({ tile, onSelect }: { tile: SubwayTile; onSelect: (id: string) => void }) {
+    return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SPACE.xs }}>
+        {(['glaze', 'finish', 'bond', 'width'] as const).map(key => (
+            <label key={key} style={{ fontSize: 11, color: COLOR.textMuted, textTransform: 'capitalize' }}>
+                {key === 'width' ? 'Size' : key}
+                <select value={tile[key]} style={{
+                    display: 'block', width: '100%', marginTop: 4, padding: '5px 4px', fontSize: 12,
+                    textTransform: 'capitalize', borderRadius: RADIUS.sm, background: COLOR.bgCard,
+                    border: `1px solid ${COLOR.border}`, color: COLOR.text,
+                }} onChange={event => onSelect(subwayId({ ...tile, [key]: key === 'width' ? Number(event.target.value) : event.target.value }))}>
+                    {tileOptions[key].map(value => <option key={value} value={value}>
+                        {typeof value === 'number' ? `${value} × ${value / 2} mm` : value}
+                    </option>)}
+                </select>
+            </label>
+        ))}
+    </div>
+}
 
 export function MaterialTexturePicker({
     items,
@@ -31,17 +57,24 @@ export function MaterialTexturePicker({
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
     const current = items.find(m => m.id === currentId)
+    const tile = current && subwayTiles.get(current.id)
 
     const filtered = useMemo(() => {
-        if (!query.trim()) return items
         const q = query.trim().toLowerCase()
-        return items.filter(m => m.label.toLowerCase().includes(q))
-    }, [items, query])
+        return items.flatMap(m => {
+            if (!m.label.toLowerCase().includes(q)) return []
+            const option = subwayTiles.get(m.id)
+            if (!option) return [m]
+            if (option.finish !== (tile?.finish ?? 'gloss') || option.bond !== (tile?.bond ?? 'staggered') ||
+                option.width !== (tile?.width ?? 200)) return []
+            return [{ ...m, swatch: tileSwatch(option, m.swatch), label: `Subway · ${option.glaze}` }]
+        })
+    }, [items, query, tile])
 
     const groups = useMemo(() => {
         const map = new Map<string, UniversalMaterial[]>()
         for (const m of filtered) {
-            const cat = (m as any).category || 'Miscellaneous'
+            const cat = m.category || 'Miscellaneous'
             if (!map.has(cat)) map.set(cat, [])
             map.get(cat)!.push(m)
         }
@@ -111,7 +144,7 @@ export function MaterialTexturePicker({
                 <div
                     style={{
                         width: 40, height: 40, borderRadius: RADIUS.md, overflow: 'hidden', flexShrink: 0,
-                        background: current?.swatch ?? DEFAULT_SWATCH,
+                        background: current && tile ? tileSwatch(tile, current.swatch) : current?.swatch ?? DEFAULT_SWATCH,
                     }}
                 >
                     {current?.thumbnail && (
@@ -119,7 +152,7 @@ export function MaterialTexturePicker({
                     )}
                 </div>
                 <span style={{ fontSize: 12.5, color: COLOR.text, fontWeight: 500, flex: 1 }}>
-                    {current?.label ?? 'Default'}
+                    {tile ? 'Glazed subway tile' : current?.label ?? 'Default'}
                 </span>
                 <svg
                     width="10" height="10" viewBox="0 0 10 10"
@@ -129,6 +162,7 @@ export function MaterialTexturePicker({
                 </svg>
             </button>
 
+            {tile && <TileOptions tile={tile} onSelect={onSelect} />}
             {expanded && (
                 <>
                     {/* Default / clear tile, always visible above the groups.
@@ -160,7 +194,7 @@ export function MaterialTexturePicker({
                     </div>
 
                     {showCategories && groups.map(([cat, matList]) => {
-                        const isCollapsed = collapsed[cat] ?? true
+                        const isCollapsed = collapsed[cat] ?? !query.trim()
                         return (
                             <div key={cat} style={{ borderTop: `1px solid ${theme.border}`, paddingTop: SPACE.xxs }}>
                                 <button
@@ -217,7 +251,7 @@ export function MaterialTexturePicker({
 
                     {showCategories && groups.length === 0 && (
                         <div style={{ fontSize: 11.5, color: COLOR.textFaint, padding: '8px 2px' }}>
-                            No textures match "{query}"
+                            No textures match “{query}”
                         </div>
                     )}
                 </>

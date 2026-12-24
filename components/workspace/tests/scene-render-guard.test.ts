@@ -24,6 +24,9 @@ test('repeated draw attempts share one preparation job and auxiliary passes do n
  expect(queue.enqueue).toHaveBeenCalledTimes(1)
  expect(draw).toHaveBeenCalledTimes(5)
  expect(beforeDraw).toHaveBeenCalledTimes(3)
+ target={texture:{name:'RoomSketch.Beauty'}}
+ gl.render(scene,camera)
+ expect(beforeDraw).toHaveBeenCalledTimes(4)
  scene.add(new PointLight());gl.render(scene,camera);expect(queue.enqueue).toHaveBeenCalledTimes(2)
  cleanup();expect(gl.render).toBe(draw)
 })

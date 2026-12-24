@@ -25,6 +25,7 @@ function wallFaceAttach(wallName: 'north' | 'south' | 'east' | 'west'): { interi
 
 
 function WallFaceMaterials({
+    runStart, runBottom,
     wallName, interiorMat, exteriorMat, interiorColor, exteriorColor,
     isSelected, roughness, textured, runLength, runHeight, runDepth, opacity, transparent,
 }: {
@@ -39,6 +40,8 @@ function WallFaceMaterials({
     runLength: number
     runHeight: number
     runDepth: number
+    runStart?: number
+    runBottom?: number
     opacity: number
     transparent: boolean
 }) {
@@ -50,9 +53,11 @@ function WallFaceMaterials({
     return (
         <>
             <WallMat attach={`material-${interior}`} mat={interiorMat} color={isSelected ? selColor : interiorColor}
+                runStart={runStart} runBottom={runBottom}
                 roughness={roughness} textured={textured} width={boxWidth} height={runHeight} depth={boxDepth}
                 opacity={opacity} transparent={transparent} />
             <WallMat attach={`material-${exterior}`} mat={exteriorMat} color={isSelected ? selColor : exteriorColor}
+                runStart={runStart} runBottom={runBottom}
                 roughness={roughness} textured={textured} width={boxWidth} height={runHeight} depth={boxDepth}
                 opacity={opacity} transparent={transparent} />
             {/* Recess end caps behind perpendicular wall faces. North/south walls own the overlapping top and bottom corners. */}
@@ -332,6 +337,7 @@ function Room3D({
                                     roughness={wallRoughness}
                                     textured={wallTextured}
                                     runLength={segLen}
+                                    runStart={cursor}
                                     runHeight={size[1]}
                                     runDepth={T}
                                     opacity={wallOpacity}
@@ -397,6 +403,8 @@ function Room3D({
                                             roughness={wallRoughness}
                                             textured={wallTextured}
                                             runLength={op.width}
+                                            runStart={segEnd}
+                                            runBottom={effOpeningTop}
                                             runHeight={hSize[1]}
                                             runDepth={T}
                                             opacity={wallOpacity}
@@ -424,6 +432,7 @@ function Room3D({
                                         roughness={wallRoughness}
                                         textured={wallTextured}
                                         runLength={op.width}
+                                        runStart={segEnd}
                                         runHeight={sSize[1]}
                                         runDepth={T}
                                         opacity={wallOpacity}

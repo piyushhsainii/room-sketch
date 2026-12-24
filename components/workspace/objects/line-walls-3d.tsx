@@ -680,6 +680,7 @@ function LineWalls3DImpl({
 
                                             <WallMat
                                                 attach={exteriorFaceAttach}
+                                                runStart={cursor}
                                                 mat={exterior.mat}
                                                 color={exterior.color}
                                                 roughness={wallRoughness}
@@ -692,6 +693,7 @@ function LineWalls3DImpl({
 
                                             <WallMat
                                                 attach={interiorFaceAttach}
+                                                runStart={cursor}
                                                 mat={interior.mat}
                                                 color={interior.color}
                                                 roughness={wallRoughness}
@@ -796,8 +798,8 @@ function LineWalls3DImpl({
                                                 <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                                 <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                                 <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
-                                                <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
-                                                <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={headerH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat runStart={segEnd} runBottom={effOpeningTop} attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={effHeaderH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                                <WallMat runStart={segEnd} runBottom={effOpeningTop} attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={effHeaderH} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                             </mesh>
                                         )
                                     }
@@ -821,8 +823,8 @@ function LineWalls3DImpl({
                                             <WallMat attach="material-1" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                             <WallMat attach="material-2" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                             <WallMat attach="material-3" mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
-                                            <WallMat attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
-                                            <WallMat attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat runStart={segEnd} attach={exteriorFaceAttach} mat={exterior.mat} color={exterior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
+                                            <WallMat runStart={segEnd} attach={interiorFaceAttach} mat={interior.mat} color={interior.color} roughness={wallRoughness} width={op.width} height={openingBottom} depth={segT} opacity={wallOpacity} transparent={wallTransparent} />
                                         </mesh>
                                     )
                                 }

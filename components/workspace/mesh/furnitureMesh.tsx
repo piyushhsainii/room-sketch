@@ -8,6 +8,7 @@ import { FURNITURE_SIZE_MULTIPLIER } from '../lib/custom-furniture'
 import { workspaceObjectBounds } from '../lib/workspace-object-bounds'
 import { SceneTextures } from '../texture/scene-textures'
 import { furnitureYaw } from '../lib/furniture-transform'
+import { useMirrorFaces } from '../lib/mirror-faces'
 import { sharedFurnitureTexture, retainFurnitureTextures } from '../lib/furniture-texture-library'
 import { applyFurnitureSurface, furnitureBodySurface, furnitureMaterialUrls, furnitureMaterialColor, FURNITURE_SURFACES } from '../lib/furniture-surface'
 
@@ -226,6 +227,7 @@ export function FurnitureMesh({
 }) {
     const itemTransparent = transparent || opacity < 1
     const groupRef = useRef<THREE.Group>(null)
+    useMirrorFaces(groupRef, f.type === 'mirror' || f.type === 'dressing_table', f.type + f.variant)
 
     const s = f.scale ?? 1
     const fp2 = getFurnitureFootprint(f.type, undefined);
@@ -692,7 +694,7 @@ export function FurnitureMesh({
                     </RoundedBox>
                     <mesh position={[0, 0, 0.023 * s]}>
                         <boxGeometry args={[0.64 * s, 0.84 * s, 0.01 * s]} />
-                        <meshStandardMaterial color="#EDF4F8" roughness={0.015} metalness={1} />
+                        <meshStandardMaterial name="mirror" color="#EDF4F8" roughness={0.015} metalness={1} />
                     </mesh>
                 </group>
             )}
@@ -1394,11 +1396,11 @@ export function FurnitureMesh({
                             ))}
                             {/* Mirror — freestanding oval on tabletop */}
                             <group position={[-0.28 * s, 0.75 * s, -0.18 * s]}>
-                                <mesh position={[0, 0.42 * s, 0]} rotation={[0, 0, 0]} castShadow>
+                                <mesh position={[0, 0.42 * s, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
                                     <cylinderGeometry args={[0.22 * s, 0.22 * s, 0.02 * s, 24]} />
-                                    <meshStandardMaterial color="#cfd6da" metalness={0.9} roughness={0.1} emissive="#a9c9d6" emissiveIntensity={0.05} />
+                                    <meshStandardMaterial name="mirror" color="#cfd6da" metalness={0.9} roughness={0.055} />
                                 </mesh>
-                                <mesh position={[0, 0.42 * s, -0.012 * s]} castShadow>
+                                <mesh position={[0, 0.42 * s, -0.012 * s]} rotation={[Math.PI / 2, 0, 0]} castShadow>
                                     <cylinderGeometry args={[0.235 * s, 0.235 * s, 0.015 * s, 24]} />
                                     <meshStandardMaterial color="#2b2b2b" metalness={0.6} roughness={0.35} />
                                 </mesh>
@@ -1459,11 +1461,11 @@ export function FurnitureMesh({
                             ))}
                             {/* Ornate arched mirror with carved crest */}
                             <group position={[0, 0.8 * s, -0.2 * s]}>
-                                <RoundedBox args={[0.02 * s, 0.7 * s, 0.5 * s]} radius={0.15 * s} smoothness={12} position={[0, 0.42 * s, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                                <RoundedBox args={[0.5 * s, 0.7 * s, 0.02 * s]} radius={0.01 * s} smoothness={4} position={[0, 0.42 * s, 0]} castShadow>
                                     <meshStandardMaterial color="#4A3A2E" roughness={0.7} />
                                 </RoundedBox>
-                                <RoundedBox args={[0.02 * s, 0.58 * s, 0.4 * s]} radius={0.13 * s} smoothness={12} position={[0.012 * s, 0.42 * s, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-                                    <meshStandardMaterial color="#cfd6da" metalness={0.85} roughness={0.15} emissive="#a9c9d6" emissiveIntensity={0.05} />
+                                <RoundedBox args={[0.4 * s, 0.58 * s, 0.02 * s]} radius={0.01 * s} smoothness={4} position={[0, 0.42 * s, 0.012 * s]} castShadow>
+                                    <meshStandardMaterial name="mirror" color="#cfd6da" metalness={0.95} roughness={0.055} />
                                 </RoundedBox>
                                 <mesh position={[0, 0.8 * s, 0]} castShadow>
                                     <sphereGeometry args={[0.05 * s, 12, 12]} />

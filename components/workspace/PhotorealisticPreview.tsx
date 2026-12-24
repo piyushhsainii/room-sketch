@@ -64,6 +64,7 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
     })
     if (stage) sources.push(stage)
     world.traverseVisible(object => {
+        if (object.userData.previewDaylight) return
         if (object instanceof THREE.DirectionalLight || object instanceof THREE.PointLight ||
             object instanceof THREE.SpotLight || object instanceof THREE.RectAreaLight) sources.push(object)
     })

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef } from "react"
+import { createContext, useContext, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import { EditorOpening, MATERIAL_REGISTRY } from "../lib/constants"
 import * as THREE from 'three'
@@ -124,6 +124,29 @@ function OuterFrame({
     )
 }
 
+// One extruded perimeter leaves the glass clear from both sides.
+function GlazedPanel({ width, height, itemOpacity, itemTransparent }: {
+    width: number; height: number; itemOpacity: number; itemTransparent: boolean
+}) {
+    const rim = Math.min(.035, width * .1, height * .1)
+    const args = useMemo(() => {
+        const x = width / 2, y = height / 2
+        const outline = new THREE.Shape()
+        outline.moveTo(-x,-y).lineTo(-x,y).lineTo(x,y).lineTo(x,-y).closePath()
+        const opening = new THREE.Path()
+        opening.moveTo(rim-x,rim-y).lineTo(x-rim,rim-y).lineTo(x-rim,y-rim).lineTo(rim-x,y-rim).closePath()
+        outline.holes.push(opening)
+        return [outline, { depth: .03, bevelEnabled: false }] as const
+    }, [width, height, rim])
+    return <>
+        <mesh position={[0,0,-.015]}>
+            <extrudeGeometry args={args} />
+            <FrameMaterial color={frameColor} roughness={.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
+        </mesh>
+        <WindowGlass width={width - 2 * rim} height={height - 2 * rim} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
+    </>
+}
+
 // ── Shared flat sash — a glazed rectangle behind a thin frame, used by
 // picture (static), single/double-hung (vertical slide), and sliding
 // (horizontal slide). No rotation — that's Phase 2's job. ──
@@ -142,13 +165,7 @@ function FlatSash({
             onPointerOver={interactive && onToggleOpen ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
-            <mesh>
-                <boxGeometry args={[width, height, 0.03]} />
-                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-            </mesh>
-            <group position={[0, 0, 0.02]}>
-                <WindowGlass width={width * 0.86} height={height * 0.86} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-            </group>
+            <GlazedPanel width={width} height={height} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
         </group>
     )
 }
@@ -275,13 +292,7 @@ function CasementSash({
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
             <group position={[width / 2, 0, 0]}>
-                <mesh>
-                    <boxGeometry args={[width * 0.98, height * 0.98, 0.03]} />
-                    <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                </mesh>
-                <group position={[0, 0, 0.025]}>
-                    <WindowGlass width={width * 0.85} height={height * 0.85} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                </group>
+                <GlazedPanel width={width} height={height} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                 <mesh position={[width * 0.35, 0, 0.035]} rotation={[0, 0, Math.PI / 2]}>
                     <cylinderGeometry args={[0.008, 0.008, 0.09, 8]} />
                     {mat('#B9B9B4', { metalness: 0.6, roughness: 0.3 }, itemOpacity, itemTransparent)}
@@ -324,13 +335,7 @@ function AwningSash({
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
             <group position={[0, -height / 2, 0]}>
-                <mesh>
-                    <boxGeometry args={[width * 0.98, height * 0.98, 0.03]} />
-                    <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                </mesh>
-                <group position={[0, 0, 0.025]}>
-                    <WindowGlass width={width * 0.85} height={height * 0.85} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                </group>
+                <GlazedPanel width={width} height={height} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                 {/* Extension arm hardware, hangs from the bottom edge */}
                 <mesh position={[width * 0.3, -height * 0.42, 0.03]} rotation={[Math.PI / 2, 0, 0]}>
                     <cylinderGeometry args={[0.006, 0.006, 0.14, 8]} />
@@ -372,13 +377,7 @@ function SlidingSash({
             onPointerOver={interactive && onToggleOpen ? () => { document.body.style.cursor = 'pointer' } : undefined}
             onPointerOut={interactive && onToggleOpen ? () => { document.body.style.cursor = 'auto' } : undefined}
         >
-            <mesh>
-                <boxGeometry args={[size[0], size[1], 0.03]} />
-                <FrameMaterial color={frameColor} roughness={0.5} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-            </mesh>
-            <group position={[0, 0, 0.02]}>
-                <WindowGlass width={size[0] * 0.84} height={size[1] * 0.84} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-            </group>
+            <GlazedPanel width={size[0]} height={size[1]} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
         </group>
     )
 }
@@ -504,14 +503,12 @@ function WindowGeometry({
             return (
                 <group position={basePos} rotation={groupRot}>
                     <OuterFrame width={frameWidth} height={frameHeight} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                    <group position={[0, 0, frameFrontZ]}>
-                        <WindowGlass width={innerW} height={innerH} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-                    </group>
+                    <FlatSash x={-half / 2} y={0} z={frameFrontZ} width={half} height={innerH} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
                     <SlidingSash
                         restX={half / 2}
-                        openOffset={paneW * 0.85}
+                        openOffset={-half * 0.85}
                         y={0}
-                        z={frameFrontZ + 0.015}
+                        z={frameFrontZ + 0.035}
                         size={paneSize}
                         isOpen={isOpen} openAmount={openAmount}
                         interactive={interactive}

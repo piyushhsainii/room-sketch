@@ -1,5 +1,6 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
+import { bathShell, bathTowel } from './bath-shell'
 import { staticFurnitureTemplate } from './static-furniture-template'
 import { REFERENCE_FURNITURE } from './reference-furniture-info'
 export { REFERENCE_FURNITURE } from './reference-furniture-info'
@@ -304,17 +305,14 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
             }
         }
     } else if (type === 'bathtub') {
-        const shape = new T.Shape(); shape.absellipse(0, 0, .82, .36, 0, Math.PI * 2, false, 0)
-        const hole = new T.Path(); hole.absellipse(0, 0, .73, .275, 0, Math.PI * 2, true, 0); shape.holes.push(hole)
-        const rim = new T.ExtrudeGeometry(shape, { depth: .46, steps: 1, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 3, curveSegments: 40 })
-        rim.rotateX(-Math.PI / 2); part(rim, 0, .08, 0, 'ceramic')
-        const base = cylinder(0, .08, 0, 1, .08, 'basin'); base.scale.set(.78, 1, .32)
-        const drain = cylinder(.48, .128, 0, .025, .006, 'metal')
+        part(bathShell(), 0, 0, 0, 'ceramic')
+        const drain = cylinder(.48, .122, 0, .025, .006, 'metal')
         drain.name = 'Drain'
-        for (const x of [.24,.4]) cylinder(x,.588,-.29,.021,.05,'metal')
-        faucet(.32, .48, -.29)
-        box(-.32, .57, .21, .32, .025, .32, 'pillow', .008)
-        box(-.32, .43, .365, .32, .28, .02, 'pillow', .008)
+        for (const x of [.24,.4]) cylinder(x,.588,-.33,.021,.05,'metal')
+        cylinder(.32,.62,-.33,.013,.12,'metal')
+        cylinder(.32,.68,-.255,.012,.15,'metal').rotation.x=Math.PI/2
+        cylinder(.32,.66,-.18,.012,.04,'metal')
+        part(bathTowel(),0,0,0,'pillow').material.side = T.DoubleSide
     } else if (type === 'toilet') {
         const foot = cylinder(0, .14, 0, 1, .28, 'ceramic'); foot.scale.set(.14, 1, .22)
         const bowl = part(new T.SphereGeometry(1, 32, 20), 0, .29, .035, 'ceramic'); bowl.scale.set(.205, .16, .28)

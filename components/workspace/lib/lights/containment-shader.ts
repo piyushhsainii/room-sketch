@@ -18,6 +18,12 @@ uniform vec4 fixtureSpotBounds[NUM_SPOT_LIGHTS];
 uniform vec4 fixtureSpotHeights[NUM_SPOT_LIGHTS];
 uniform vec4 fixtureSpotPlanes[NUM_SPOT_LIGHTS];
 #endif
+#if NUM_RECT_AREA_LIGHTS > 0
+uniform vec4 fixtureAreaBounds[NUM_RECT_AREA_LIGHTS];
+uniform vec4 fixtureAreaHeights[NUM_RECT_AREA_LIGHTS];
+uniform vec4 fixtureAreaPlanes[NUM_RECT_AREA_LIGHTS];
+uniform vec4 windowBounce[NUM_RECT_AREA_LIGHTS];
+#endif
 `
 
 export function containmentLightingChunk() {
@@ -34,7 +40,16 @@ export function containmentLightingChunk() {
         chunk = chunk.slice(0, start) + `if (fixtureVisibility(vFixtureWorldPosition, fixture${kind}Bounds[ i ], fixture${kind}Heights[ i ], fixture${kind}Planes[ i ])) {\n`
             + chunk.slice(start, end) + '\n}\n' + chunk.slice(end)
     }
-    return chunk
+    const area = 'RE_Direct_RectArea( rectAreaLight,'
+    if (!chunk.includes(area)) throw new Error('Three area lighting hook changed')
+    const start = chunk.indexOf(area)
+    const end = chunk.indexOf(';',start)+1
+    return chunk.slice(0,start) + `
+        if (fixtureVisibility(vFixtureWorldPosition, fixtureAreaBounds[ i ], fixtureAreaHeights[ i ], fixtureAreaPlanes[ i ])) {
+            ${chunk.slice(start,end)}
+            reflectedLight.indirectDiffuse += material.diffuseColor * rectAreaLight.color * windowBounce[ i ].rgb;
+        }
+    ` + chunk.slice(end)
 }
 
 /** One uniform bank per Canvas. No global ShaderChunk mutation, shadow passes,
@@ -42,8 +57,10 @@ export function containmentLightingChunk() {
 export class FixtureContainmentRuntime {
     private materials = new WeakSet<Material>()
     readonly uniforms = {
+        windowBounce: { value: [] as Vector4[] },
         fixturePointBounds: { value: [] as Vector4[] }, fixturePointHeights: { value: [] as Vector4[] }, fixturePointPlanes: { value: [] as Vector4[] },
         fixtureSpotBounds: { value: [] as Vector4[] }, fixtureSpotHeights: { value: [] as Vector4[] }, fixtureSpotPlanes: { value: [] as Vector4[] },
+        fixtureAreaBounds: { value: [] as Vector4[] }, fixtureAreaHeights: { value: [] as Vector4[] }, fixtureAreaPlanes: { value: [] as Vector4[] },
     }
     prepare(root: Object3D) {
         root.traverse(object => {
@@ -70,7 +87,7 @@ export class FixtureContainmentRuntime {
                     `)
                     shader.fragmentShader = declarations + shader.fragmentShader.replace('#include <lights_fragment_begin>', containmentLightingChunk())
                 }
-                material.customProgramCacheKey = () => key + ':fixture-containment-v1'
+                material.customProgramCacheKey = () => key + ':fixture-containment-v3'
                 material.needsUpdate = true
             }
         })
@@ -78,15 +95,21 @@ export class FixtureContainmentRuntime {
     sync(root: Object3D, camera: Camera) {
         const lights: Object3D[] = []
         root.traverseVisible(object => {
-            if ((object.type === 'PointLight' || object.type === 'SpotLight') && object.layers.test(camera.layers)) lights.push(object)
+            if ((object.type === 'PointLight' || object.type === 'SpotLight' || object.type === 'RectAreaLight') && object.layers.test(camera.layers)) lights.push(object)
         })
         // Exact WebGLLights ordering: shadows, then projection maps, stable traversal.
         lights.sort((a, b) => Number(b.castShadow) * 2 - Number(a.castShadow) * 2
             + Number('map' in b && !!b.map) - Number('map' in a && !!a.map))
-        const counts = { Point: 0, Spot: 0 }
+        const counts = { Point: 0, Spot: 0, Area: 0 }
         for (const light of lights) {
-            const kind = light.type === 'PointLight' ? 'Point' : 'Spot'
+            const kind = light.type === 'PointLight' ? 'Point' : light.type === 'SpotLight' ? 'Spot' : 'Area'
             const index = counts[kind]++
+            if (kind === 'Area') {
+                const tint = light.userData.previewDaylight && light.userData.bounce
+                const slot = this.uniforms.windowBounce.value[index] ??= new Vector4()
+                if (tint) slot.set(tint.r,tint.g,tint.b,0)
+                else slot.set(0,0,0,0)
+            }
             let owner: Object3D | null = light
             while (owner && !owner.userData.fixtureContainment) owner = owner.parent
             const domain: LightContainment = owner?.userData.fixtureContainment ?? UNCONTAINED

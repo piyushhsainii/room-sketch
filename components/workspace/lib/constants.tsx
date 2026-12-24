@@ -9,6 +9,7 @@ import { PlacedOutdoorObject } from "./outdoor-constants"
 import { PlacedStairs, RailingStyle, StairsType } from "./stairs-constants"
 import { WallType } from "./wall-constants"
 import { CUSTOM_ASSET_ENTRIES } from './custom-furniture'
+import { subwayMaterials, type SubwayId } from '../texture/subway-catalog'
 
 
 export type MaterialDomain = 'wall' | 'floor' | 'door' | 'furniture' | 'outdoor' | 'stairs' | 'window'
@@ -105,7 +106,7 @@ export const MATERIAL_REGISTRY: Record<string, MaterialDef> = {
     // ── Wood ─────────────────────────────────────────────────────────────
     wood: { color: '#C8A878', roughness: 0.6, metalness: 0, repeatScale: 1, category: 'wood', domains: ['furniture', 'floor', 'wall'], textureUrl: '/textures/Wood049_1K-JPG_Color.jpg', normalMapUrl: '/textures/Wood049_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Wood049_1K-JPG_Roughness.jpg' },
     'wood-oak': { color: '#D4B592', roughness: 0.5, metalness: 0, repeatScale: 1, category: 'wood', domains: ['floor', 'door', 'wall', 'stairs'], textureUrl: '/textures/Wood049_1K-JPG_Color.jpg', normalMapUrl: '/textures/Wood049_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Wood049_1K-JPG_Roughness.jpg' },
-    'wood-walnut': { color: '#5C4033', roughness: 0.4, metalness: 0, repeatScale: 1, category: 'wood', domains: ['floor', 'door', 'wall', 'stairs'], textureUrl: '/textures/Wood049_1K-JPG_Color.jpg', normalMapUrl: '/textures/Wood049_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Wood049_1K-JPG_Roughness.jpg' },
+    'wood-walnut': { color: '#5C4033', roughness: 0.4, metalness: 0, repeatScale: 1, category: 'wood', domains: ['floor', 'door', 'wall', 'stairs', 'furniture'], textureUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_Color.jpg', normalMapUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_Roughness.jpg' },
     'wood-slat-oak': { color: '#C8A878', roughness: 0.5, metalness: 0, repeatScale: 1, category: 'wood', domains: ['furniture', 'floor', 'door', 'wall', 'stairs'], textureUrl: '/textures/wood/Wood052_1K-JPG/Wood052_1K-JPG_Color.jpg', normalMapUrl: '/textures/wood/Wood052_1K-JPG/Wood052_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/wood/Wood052_1K-JPG/Wood052_1K-JPG_Roughness.jpg' },
     'wood-slat-dark': { color: '#4A3220', roughness: 0.55, metalness: 0, repeatScale: 1, category: 'wood', domains: ['furniture', 'floor', 'door', 'wall', 'stairs'], textureUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_Color.jpg', normalMapUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/wood/Wood066_1K-JPG/Wood066_1K-JPG_Roughness.jpg' },
     'wood-floor-herringbone': { color: '#C4A672', roughness: 0.55, metalness: 0, repeatScale: 1, category: 'wood', domains: ['floor', 'door', 'wall'], textureUrl: '/textures/wood/WoodFloor070_1K-JPG/WoodFloor070_1K-JPG_Color.jpg', normalMapUrl: '/textures/wood/WoodFloor070_1K-JPG/WoodFloor070_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/wood/WoodFloor070_1K-JPG/WoodFloor070_1K-JPG_Roughness.jpg' },
@@ -145,8 +146,8 @@ export const MATERIAL_REGISTRY: Record<string, MaterialDef> = {
     'marble-white-veined': { color: '#F0EEE8', roughness: 0.08, metalness: 0.08, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs'], textureUrl: '/textures/marble/Marble016_1K-JPG/Marble016_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Marble016_1K-JPG/Marble016_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Marble016_1K-JPG/Marble016_1K-JPG_Roughness.jpg' },
     'marble-veined': { color: '#E8E4DC', roughness: 0.1, metalness: 0.06, repeatScale: 1.5, category: 'marble-stone', domains: ['wall'], textureUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Color.jpg', normalMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/marble/Marble012_1K-JPG/Marble012_1K-JPG_Roughness.jpg' },
     // --- Marble022 variations (using existing textureUrl) ---
-    'marble-polished': { color: '#EAE6E0', roughness: 0.04, metalness: 0.15, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Marble022_1K-JPG_Roughness.jpg' },
-    'marble-honed': { color: '#EAE6E0', roughness: 0.35, metalness: 0.03, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Marble022_1K-JPG_Roughness.jpg' },
+    'marble-polished': { color: '#EAE6E0', roughness: 0.04, metalness: 0, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg' },
+    'marble-honed': { color: '#EAE6E0', roughness: 0.35, metalness: 0, repeatScale: 1, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg' },
     'marble-large-slab': { color: '#EAE6E0', roughness: 0.12, metalness: 0.1, repeatScale: 0.5, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Marble022_1K-JPG_Roughness.jpg' },
     'marble-tiled-small': { color: '#EAE6E0', roughness: 0.12, metalness: 0.1, repeatScale: 3, category: 'marble-stone', domains: ['floor', 'stairs', 'door'], textureUrl: '/textures/Marble022_1K-JPG_Color.jpg', normalMapUrl: '/textures/Marble022_1K-JPG_NormalGL.jpg', roughnessMapUrl: '/textures/Marble022_1K-JPG_Roughness.jpg' },
 
@@ -209,20 +210,22 @@ export const MATERIAL_REGISTRY: Record<string, MaterialDef> = {
 
     // ── Tile ─────────────────────────────────────────────────────────────
     tiles: {
-        color: '#D4D0C8', roughness: 0.3, metalness: 0, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'door', 'wall'], // was 20 — lower repeat count = larger, more visible tile squares
+        color: '#D4D0C8', roughness: 0.3, metalness: 0, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'door', 'wall'],
         textureUrl: '/textures/tiles/Tiles075_1K-JPG/Tiles075_1K-JPG_Color.jpg',
         normalMapUrl: '/textures/tiles/Tiles075_1K-JPG/Tiles075_1K-JPG_NormalGL.jpg',
         roughnessMapUrl: '/textures/tiles/Tiles075_1K-JPG/Tiles075_1K-JPG_Roughness.jpg',
     },
+    ...subwayMaterials,
+    'metal-brass': { label: 'Satin brass', color: '#E3B96F', roughness: 0.28, metalness: 1, repeatScale: 2, category: 'metal', domains: ['furniture', 'door'], normalMapUrl: '/textures/metal/Metal050A_1K-JPG/Metal050A_1K-JPG_NormalGL.jpg' },
     'tile-ceramic': {
-        color: '#F2F1EC', roughness: 0.25, metalness: 0.05, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'wall', 'door'], // was 0.5 — for THIS entry, 0.5 was actually stretching one texture across the whole surface almost unrepeated; bumped up slightly toward a visible grid too, adjust to taste
+        color: '#F2F1EC', roughness: 0.25, metalness: 0, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'wall', 'door'],
         textureUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_1K-JPG_Color.jpg',
         normalMapUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_1K-JPG_NormalGL.jpg',
         roughnessMapUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_Roughness.jpg',
     },
     'tile-travertine': {
         color: '#F2F1F0',
-        roughness: 0.25, metalness: 0.05, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'wall', "door"], // was 0.5, same note as tile-ceramic
+        roughness: 0.25, metalness: 0, repeatScale: 1, category: 'tile', domains: ['floor', 'stairs', 'wall', "door"],
         textureUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_1K-JPG_Color.jpg',
         normalMapUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_1K-JPG_NormalGL.jpg',
         roughnessMapUrl: '/textures/tiles/Tiles101_1K-JPG/Tiles101_Roughness.jpg',
@@ -1376,6 +1379,7 @@ export type FloorMaterial =
 
 // New WallMaterial union
 export type WallMaterial =
+    | SubwayId
     | 'paint' | 'wallpaper-stripe' | 'wallpaper-floral' | 'wallpaper-textured'
     | 'pvc-panel-groove' | 'pvc-panel-brick'
     | 'brick-red' | 'brick-white' | 'exposed-brick'

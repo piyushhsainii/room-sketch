@@ -81,7 +81,6 @@ const fragmentShader = /* glsl */`
             }
         }
         vec3 result = total / max(0.0001, totalWeight);
-
         if (history.a > 0.0) {
             // Early samples often miss indirect light. Tighten the bounds as
             // fresh rays establish the new view.
@@ -119,12 +118,39 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
     })
     const presentMaterial = new THREE.ShaderMaterial({
         vertexShader, depthTest: false, depthWrite: false,
-        uniforms: { tracedColor: { value: null } },
+        uniforms: {
+            tracedColor: { value: null }, quickFinish: { value: false },
+            depthGuide: material.uniforms.currentDepth, texel: material.uniforms.texel,
+        },
         fragmentShader: /* glsl */`
             varying vec2 uvScreen;
-            uniform sampler2D tracedColor;
+            uniform sampler2D tracedColor, depthGuide;
+            uniform bool quickFinish;
+            uniform vec2 texel;
             void main() {
                 gl_FragColor = texture2D(tracedColor, uvScreen);
+                // The first pass already limits fireflies. Filter its linear
+                // output instead of mixing noisy raw radiance back in.
+                if (quickFinish) {
+                    vec3 center = gl_FragColor.rgb;
+                    float depth = texture2D(depthGuide,uvScreen).r;
+                    float scale = 0.035 + dot(center, vec3(0.2126,0.7152,0.0722));
+                    vec3 sum = vec3(0.0);
+                    float norm = 0.0;
+                    for (int y=-3; y<=3; ++y) {
+                        for (int x=-3; x<=3; ++x) {
+                            vec2 offset = vec2(float(x),float(y));
+                            vec2 p = uvScreen + offset * texel;
+                            vec3 c = texture2D(tracedColor,p).rgb;
+                            vec3 delta = (c-center)/scale;
+                            float dz = abs(texture2D(depthGuide,p).r-depth);
+                            float weight = exp(-0.14*dot(offset,offset)-9.0*dot(delta,delta)-12000.0*dz);
+                            sum += weight*c;
+                            norm += weight;
+                        }
+                    }
+                    gl_FragColor.rgb = sum/max(norm,0.0001);
+                }
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
             }
@@ -171,6 +197,7 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
             updateDepth(camera)
             // A valid sampler is required even though this path doesn't read it.
             material.uniforms.sampleMap.value = previous.color.texture
+            presentMaterial.uniforms.quickFinish.value = false
             material.uniforms.reprojectOnly.value = true
             material.uniforms.historyWeight.value = 1
             drawFilter()
@@ -183,10 +210,11 @@ export function createTraceDisplay(renderer: THREE.WebGLRenderer, scene: THREE.S
             }
             hasHistory = false
         },
-        present(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, sampleCount: number, moving: boolean) {
+        present(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, sampleCount: number, moving: boolean, quickFinish = false) {
             updateDepth(camera)
             const uniforms = material.uniforms
             uniforms.sampleMap.value = target.texture
+            presentMaterial.uniforms.quickFinish.value = quickFinish
             uniforms.reprojectOnly.value = false
             uniforms.texel.value.set(1 / target.width, 1 / target.height)
             uniforms.radius.value = moving ? 1 : sampleCount < 48 ? 1.5 : 1

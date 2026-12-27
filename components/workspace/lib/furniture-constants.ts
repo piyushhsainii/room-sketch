@@ -89,6 +89,8 @@ export type PlacedFurniture = {
   heightScale?: number;
   targetHeight?: number;
   finishPalette?: { wood: string; upholstery: string; metal: string };
+  /** Optional millimetre dimensions, retained when the cabinet is resized. */
+  counterProfile?: { version: 1; radius: number; thickness: number; arched: boolean };
   modelParts?: ModelPart[];
   modelLabel?: string;
   workstation?: boolean;

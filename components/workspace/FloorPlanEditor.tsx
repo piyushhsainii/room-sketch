@@ -51,6 +51,7 @@ import { RoomTemplate, WallPreset } from './lib/presets'
 import { normalizeWallSegments, splitWallSegment } from './lib/wall-segments'
 import { DragKindEntry, DragOrigin, pastThreshold, runActiveDrag } from '@/lib/drag-controller'
 import { FloatingMenu } from '../ui/FloatingMenu'
+import { PresentationCamera } from './PresentationCamera'
 import { CameraViewPickerV2 } from '../ui/CameraViewPicker'
 import { CreatorMode } from './CreatorMode'
 import { deriveFlatPlan2D } from './lib/export/flatten2d'
@@ -4040,6 +4041,7 @@ export default function FloorPlanEditor({
                                         revisionHighlights={revisionHighlights}
                                         cutoutDrawInProgress={cutoutArmed}
                                     />
+                                    {!walkMode && !photorealistic && previewOpen && !playback && <PresentationCamera key={activeFloorId} scene={scene3DRef} views={fp.savedViews ?? []} />}
                                     {!walkMode && <InspectionToolbar mode={inspection} onMode={changeInspection}
                                         xrayOpacity={xrayOpacity} onXrayOpacity={setXrayOpacity}
                                         floors={inspectionChoices} visibleFloors={inspectionFloors} isolated={isolatedFloor && viewMode !== 'single'}

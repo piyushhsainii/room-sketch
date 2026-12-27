@@ -4,10 +4,19 @@ export type SceneQuality = 'performance' | 'balanced' | 'high'
 const key = 'roomsketch:scene-quality'
 const changed = 'roomsketch:scene-quality-changed'
 
-function read(): SceneQuality {
+export type QualityPreference = SceneQuality | 'auto'
+let effective: SceneQuality = 'balanced'
+const current = () => effective
+export function setAutomaticQuality(next: SceneQuality) {
+    if (effective === next || read() !== 'auto') return
+    effective = next
+    window.dispatchEvent(new Event(changed))
+}
+
+function read(): QualityPreference {
     try {
         const value = localStorage.getItem(key)
-        if (value === 'performance' || value === 'high') return value
+        if (value === 'auto' || value === 'performance' || value === 'high') return value
     } catch { /* The default also works when storage is blocked. */ }
     return 'balanced'
 }
@@ -22,10 +31,13 @@ function subscribe(listener: () => void) {
 }
 
 export function useSceneQuality() {
-    const quality = useSyncExternalStore(subscribe, read, () => 'balanced' as const)
-    const setQuality = (value: SceneQuality) => {
+    const preference = useSyncExternalStore(subscribe, read, () => 'balanced' as const)
+    const automatic = useSyncExternalStore(subscribe, current, () => 'balanced' as const)
+    const quality = preference === 'auto' ? automatic : preference
+    const setQuality = (value: QualityPreference) => {
+        effective = 'balanced'
         localStorage.setItem(key, value)
         window.dispatchEvent(new Event(changed))
     }
-    return [quality, setQuality] as const
+    return [quality, setQuality, preference] as const
 }

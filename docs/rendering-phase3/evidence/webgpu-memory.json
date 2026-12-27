@@ -1,0 +1,134 @@
+{
+  "p3-gpu-budget": {
+    "all": {
+      "samples": 104,
+      "dedicatedPeak": 858.328125,
+      "sharedPeak": 118.8671875,
+      "dedicatedMedian": 428.64453125
+    },
+    "orbit": {
+      "frames": 629,
+      "passes": 13838,
+      "median": 6.9000000059604645,
+      "p95": 7.299999997019768
+    },
+    "loading": {
+      "samples": 65,
+      "dedicatedPeak": 786.29296875,
+      "sharedPeak": 95.015625,
+      "dedicatedMedian": 411.76953125
+    },
+    "idle": {
+      "samples": 9,
+      "dedicatedPeak": 783.29296875,
+      "sharedPeak": 95.015625,
+      "dedicatedMedian": 783.29296875
+    },
+    "editing": {
+      "samples": 13,
+      "dedicatedPeak": 847.55859375,
+      "sharedPeak": 104.9765625,
+      "dedicatedMedian": 802.734375
+    },
+    "captureAndRetry": {
+      "samples": 9,
+      "dedicatedPeak": 858.328125,
+      "sharedPeak": 118.8671875,
+      "dedicatedMedian": 823.5859375
+    },
+    "orbitMemory": {
+      "samples": 8,
+      "dedicatedPeak": 841.11328125,
+      "sharedPeak": 80.796875,
+      "dedicatedMedian": 836.8359375
+    }
+  },
+  "p3-gpu-standby": {
+    "all": {
+      "samples": 103,
+      "dedicatedPeak": 893.7421875,
+      "sharedPeak": 119.33203125,
+      "dedicatedMedian": 409.61328125
+    },
+    "orbit": {
+      "frames": 631,
+      "passes": 13882,
+      "median": 6.9000000059604645,
+      "p95": 7.299999997019768
+    },
+    "loading": {
+      "samples": 64,
+      "dedicatedPeak": 779.54296875,
+      "sharedPeak": 98.7890625,
+      "dedicatedMedian": 326.0390625
+    },
+    "idle": {
+      "samples": 9,
+      "dedicatedPeak": 779.48046875,
+      "sharedPeak": 98.7890625,
+      "dedicatedMedian": 779.48046875
+    },
+    "editing": {
+      "samples": 13,
+      "dedicatedPeak": 842.31640625,
+      "sharedPeak": 108.4375,
+      "dedicatedMedian": 797.5234375
+    },
+    "captureAndRetry": {
+      "samples": 8,
+      "dedicatedPeak": 893.7421875,
+      "sharedPeak": 117.22265625,
+      "dedicatedMedian": 821.703125
+    },
+    "orbitMemory": {
+      "samples": 9,
+      "dedicatedPeak": 846.9765625,
+      "sharedPeak": 119.33203125,
+      "dedicatedMedian": 836.28515625
+    }
+  },
+  "p3-gpu-release": {
+    "all": {
+      "samples": 105,
+      "dedicatedPeak": 852.37109375,
+      "sharedPeak": 115.92578125,
+      "dedicatedMedian": 404.34375
+    },
+    "orbit": {
+      "frames": 629,
+      "passes": 13838,
+      "median": 6.9000000059604645,
+      "p95": 7.299999997019768
+    },
+    "loading": {
+      "samples": 65,
+      "dedicatedPeak": 785.3515625,
+      "sharedPeak": 87.0703125,
+      "dedicatedMedian": 395.375
+    },
+    "idle": {
+      "samples": 10,
+      "dedicatedPeak": 779.2890625,
+      "sharedPeak": 87.0703125,
+      "dedicatedMedian": 779.2890625
+    },
+    "editing": {
+      "samples": 12,
+      "dedicatedPeak": 842.24609375,
+      "sharedPeak": 95.078125,
+      "dedicatedMedian": 799.890625
+    },
+    "captureAndRetry": {
+      "samples": 9,
+      "dedicatedPeak": 852.37109375,
+      "sharedPeak": 115.92578125,
+      "dedicatedMedian": 821.69921875
+    },
+    "orbitMemory": {
+      "samples": 8,
+      "dedicatedPeak": 840.29296875,
+      "sharedPeak": 77.46484375,
+      "dedicatedMedian": 836.29296875
+    }
+  }
+}

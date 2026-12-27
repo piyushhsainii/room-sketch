@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker'
-import { ProceduralEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { PhysicalCamera, ProceduralEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
+import { normalizeLens } from './lib/camera-lens'
 import { createTraceDisplay } from './lib/trace-display'
+import { interiorView } from './lib/window-distance'
+import { traceParts } from './lib/trace-materials'
 import type { Scene3DHandle } from './3DScene'
 
 type Source = ReturnType<Scene3DHandle['pathTracingSource']>
 const previewSamples = 48
-const samples = 192
 const settleDelay = 240
 
 function matrixChanged(previous: THREE.Matrix4, next: THREE.Matrix4) {
@@ -36,9 +38,18 @@ function makeEnvironment() {
     environment.update()
     return environment
 }
-const maxEdge = 1080
 
-function makeScene({ world, model, stage }: Source, environment: THREE.Texture) {
+function syncAperture(camera: THREE.PerspectiveCamera, source: THREE.PerspectiveCamera) {
+    if (!(camera instanceof PhysicalCamera)) return
+    const { focusM } = normalizeLens(source.userData.roomSketchLens)
+    camera.focusDistance = focusM ?? 10
+    camera.fStop = focusM ? 2.8 : Infinity
+    camera.anamorphicRatio = 1
+    camera.apertureBlades = 0
+    camera.apertureRotation = 0
+}
+
+function makeScene({ world, model, stage, camera }: Source, environment: THREE.Texture) {
     const scene = new THREE.Scene()
     const sources: THREE.Object3D[] = []
     const materials = new Map<THREE.Material, THREE.Material>()
@@ -55,14 +66,19 @@ function makeScene({ world, model, stage }: Source, environment: THREE.Texture) 
     scene.background = world.background instanceof THREE.Color ? world.background.clone() : new THREE.Color('#e5e5e5')
     scene.environment = environment
     scene.environmentIntensity = 0.45
+    const distance = world.children.find(child => child.userData.windowDistance)
+    if (distance && interiorView(distance.userData.windowDistance, camera)) {
+        scene.background = environment
+        scene.backgroundIntensity = 1.6
+    }
 
     model?.traverseVisible(object => {
         if (object instanceof THREE.Mesh && object.renderOrder < 100 && !object.userData.workspaceTransformGuide &&
             !object.userData.workspaceIgnorePicking &&
             (Array.isArray(object.material) ? object.material : [object.material]).every(material =>
-                material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial)) sources.push(object)
+                material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial)) sources.push(...traceParts(object))
     })
-    if (stage) sources.push(stage)
+    if (stage) sources.push(...traceParts(stage))
     world.traverseVisible(object => {
         if (object.userData.previewDaylight) return
         if (object instanceof THREE.DirectionalLight || object instanceof THREE.PointLight ||
@@ -93,6 +109,11 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
     onExit?: () => void
 }) {
     const host = useRef<HTMLDivElement>(null)
+    const [cinematic, setCinematic] = useState(false)
+    const [quick, setQuick] = useState(false)
+    const quickRequested = useRef(false)
+    const samples = cinematic ? (quick ? 128 : 384) : 192
+    const requestedCinematic = useRef(false)
     const assetsPending = useRef(loadingAssets)
     useEffect(() => { assetsPending.current = loadingAssets }, [loadingAssets])
     const [progress, setProgress] = useState<number | null>(null)
@@ -123,6 +144,8 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
         let displayedSamples = 0
         let reportedSamples = -1
         let lastStatus = ''
+        let finalQuality: boolean | undefined
+        let firstSampleAt = 0
         const worldMatrix = new THREE.Matrix4()
         const projectionMatrix = new THREE.Matrix4()
 
@@ -227,16 +250,31 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                     fence = null
                 }
 
+                // Switch refinement settings only after the previous tile
+                // completes. Keep the WebGL context, BVH and texture atlas.
+                const qualityChanged = finalQuality !== requestedCinematic.current
+                if (qualityChanged) {
+                    finalQuality = requestedCinematic.current
+                    tracer.tiles.setScalar(finalQuality ? 4 : 8)
+                    tracer.bounces = finalQuality ? 7 : 4
+                    tracer.transmissiveBounces = finalQuality ? 8 : 4
+                    renderer.domElement.style.visibility = 'hidden'
+                }
+                const maxEdge = finalQuality ? 1920 : 1080
+                const fast = finalQuality && quickRequested.current
+                const samples = finalQuality ? (fast ? 128 : 384) : 192
+                if (settled && displayedSamples < samples) settled = false
                 const aspect = source.camera.aspect
                 const nextWidth = Math.max(1, Math.round(maxEdge * Math.min(1, aspect)))
                 const nextHeight = Math.max(1, Math.round(maxEdge * Math.min(1, 1 / aspect)))
                 const resized = nextWidth !== width || nextHeight !== height
-                const changed = resized || matrixChanged(worldMatrix, source.camera.matrixWorld) ||
+                const changed = qualityChanged || resized || matrixChanged(worldMatrix, source.camera.matrixWorld) ||
                     matrixChanged(projectionMatrix, source.camera.projectionMatrix)
                 if (changed) {
                     worldMatrix.copy(source.camera.matrixWorld)
                     projectionMatrix.copy(source.camera.projectionMatrix)
                     camera.copy(source.camera, false)
+                    syncAperture(camera, source.camera)
                     worldMatrix.decompose(camera.position, camera.quaternion, camera.scale)
                     camera.updateMatrixWorld(true)
                     if (resized) {
@@ -250,6 +288,7 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 const wasNavigating = navigating
                 navigating = false
                 if (changed) {
+                    firstSampleAt = 0
                     tracer.updateCamera()
                     settled = false
                     displayedSamples = 0
@@ -271,13 +310,17 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 if (count !== reportedSamples) {
                     reportedSamples = count
                     setProgress(count)
+                    if (count === 1) firstSampleAt = performance.now()
+                    const remaining = count >= 4 && firstSampleAt ?
+                        (performance.now()-firstSampleAt) * (samples-count) / (count-1) : 0
+                    const estimate = remaining > 60000 ? ' · about ' + Math.ceil(remaining/60000) + ' min left' : ''
                     report(count === samples ? 'Refinement complete' :
-                        count >= previewSamples ? 'Refining details' : 'Refining lighting')
+                        (count >= previewSamples ? 'Refining details' : 'Refining lighting') + estimate)
                 }
                 const refreshEvery = count < previewSamples ? 4 : 12
                 if (display && count > 0 && (displayedSamples === 0 ||
                     count - displayedSamples >= refreshEvery || count === previewSamples || count === samples)) {
-                    display.present(camera, tracer.target, count, false)
+                    display.present(camera, tracer.target, count, false, fast && count === samples)
                     renderer.domElement.style.visibility = 'visible'
                     displayedSamples = count
                 } else if (changed && !resized && display) {
@@ -303,7 +346,9 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 return
             }
             try {
-                camera = source.camera.clone()
+                camera = new PhysicalCamera()
+                camera.copy(source.camera, false)
+                syncAperture(camera, source.camera)
                 source.camera.getWorldPosition(camera.position)
                 source.camera.getWorldQuaternion(camera.quaternion)
                 camera.updateMatrixWorld()
@@ -336,9 +381,6 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 worker = new GenerateMeshBVHWorker() as GenerateMeshBVHWorker & { dispose(): void }
                 tracer = new WebGLPathTracer(renderer)
                 tracer.setBVHWorker(worker)
-                tracer.tiles.set(8, 8)
-                tracer.bounces = 4
-                tracer.transmissiveBounces = 4
                 tracer.textureSize.set(512, 512)
                 tracer.filterGlossyFactor = 0.25
                 tracer.rasterizeScene = false
@@ -371,6 +413,31 @@ export default function PhotorealisticPreview({ sceneRef, revision, loadingAsset
                 {progress !== null && <progress aria-label="Path tracing sample progress" value={progress} max={samples}
                     className="h-1.5 w-full accent-indigo-700" />}
             </div>
+            <label className="flex items-center gap-1" title="Restarts tracing with seven bounces. Takes longer and uses more GPU memory.">
+                <input type="checkbox" checked={cinematic} onChange={event => {
+                    requestedCinematic.current = event.target.checked
+                    setProgress(null)
+                    setCinematic(event.target.checked)
+                }} />
+                Cinematic · 1920 px · {quick ? 128 : 384} samples
+            </label>
+            {cinematic && <label className="flex items-center gap-1" title="Stop at 128 samples with edge-aware filtering. Uncheck to continue to 384.">
+                <input type="checkbox" checked={quick} disabled={!quick && (progress ?? 0) >= 128}
+                    onChange={event => {
+                        quickRequested.current = event.target.checked
+                        setQuick(event.target.checked)
+                    }} />
+                Fast denoise
+            </label>}
+            <button type="button" disabled={!progress} className="rounded-lg border border-neutral-200 px-3 py-1.5 disabled:opacity-50" onClick={() => {
+                const canvas = host.current?.querySelector('canvas')
+                if (!canvas || canvas.style.visibility !== 'visible') return
+                canvas.toBlob(async blob => {
+                    if (!blob) return
+                    const { downloadPNG } = await import('./lib/presentation-export')
+                    downloadPNG(blob, (cinematic ? 'RoomSketch-cinematic-' : 'RoomSketch-traced-') + canvas.width + 'x' + canvas.height)
+                }, 'image/png')
+            }}>Save traced PNG</button>
             <button type="button" onClick={onExit}
                 className="rounded-lg border border-neutral-200 px-3 py-1.5 font-medium hover:bg-neutral-100">
                 Return to Standard

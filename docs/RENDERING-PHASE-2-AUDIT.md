@@ -42,3 +42,21 @@ One paired High run at 900 × 620, DPR 1, on a GTX 1050 Ti measured 6.9 ms media
 - Keep Balanced p95 within 10% of the fresh baseline on each test device. Target 33.3 ms or less for single-room High at 1080p. Treat these as targets. The original three-floor run already exceeded 33.3 ms at p95.
 - Require paired visual review with lighting, material detail and reflection accuracy scored separately. Reject any new blocker in geometry, persistence or capture. Brightness alone cannot measure realism.
 - Deliver the capture pairs, raw timings, ranked issues with reproduction steps and a decision for each experiment. Keep WebGPU opt-in until it passes fallback tests and improves a documented bottleneck or visible defect. Roll back through renderer selection without rewriting saved projects.
+
+## Three-floor lighting benchmark
+
+The same furnished three-floor view ran at 1920 x 1080 in Chrome on a GTX 1050 Ti. The orbit benchmark measures browser frame intervals.
+
+| Balanced overview | Median | p95 | Draw calls per rendered frame |
+| --- | ---: | ---: | ---: |
+| Original 16 active fixture lights | 34.7 ms | 41.6 ms | 2,122 |
+| Fixture illumination disabled for diagnosis | 13.9 ms | 20.9 ms | 2,122 |
+| Eight active fixture lights distributed across floors | 28.0 ms | 35.1 ms | 2,122 |
+
+The eight-light budget applies to Balanced full-building views. The renderer continues to draw the fixtures. Some fixtures contribute less illumination because the budget reserves slots across floors and rooms. The remaining gap from 20.9 ms is measurable. The earlier resolution and edge-filter experiments were removed after they failed to improve p95.
+
+## Live WebGPU editor verification
+
+The opt-in editor draws the live camera, geometry, controls, and lights through Three.js WebGPU. The render pipeline uses GTAO and screen-space reflections at half resolution, with bloom, exposure, color grading and ACES output. Screen-space reflections depend on visible geometry. WebGL still handles the standard editor, Creator shots and path tracing.
+
+An isolated Chrome run at 1920 × 1080 mounted FloorPlanEditor with a bathroom draft. Select → Move changed the tub X position from 4.48 m to 3.97 m. The panel exported a 2,405,297-byte PNG. Injecting a device-loss event and choosing Retry restored the same position. A simulated adapter failure allowed a return to WebGL. The test used a disposable draft. The earlier WebGL frame intervals are separate from these WebGPU checks.

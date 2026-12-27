@@ -99,8 +99,8 @@ export default function RootLayout({
         />
         <GalleryProvider>{children}</GalleryProvider>
         {posthogConfig() && <ProductAnalytics />}
+        <Analytics />
       </body>
-      <Analytics />
     </html>
   );
 }

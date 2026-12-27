@@ -28,6 +28,7 @@ export function mirrorSelector() {
     const frustum = new Frustum(), clip = new Matrix4(), bounds = new Sphere()
     const size = new Vector3(), x = new Vector3(), y = new Vector3(), normal = new Vector3()
     const toEye = new Vector3(), eye = new Vector3()
+    let previous: Mesh | undefined
     return (faces: Set<Mesh>, camera: Camera, result: Matrix4) => {
         camera.updateWorldMatrix(true, false)
         eye.setFromMatrixPosition(camera.matrixWorld)
@@ -56,12 +57,13 @@ export function mirrorSelector() {
             if (distance < .02 || distance > 12) continue
             const area = normal.crossVectors(x, y).length()
             const facing = normal.normalize().dot(toEye) / distance
-            const score = area * facing / (distance * distance)
+            const score = area * facing / (distance * distance) * (previous === face ? 1.15 : 1)
             if (score <= best) continue
             selected = face
             best = score
             result.makeBasis(x, y, normal).setPosition(bounds.center.addScaledVector(normal, .0006))
         }
+        previous = selected
         return selected
     }
 }

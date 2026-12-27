@@ -33,7 +33,8 @@ export function glassMat(
     // transmission without multiplying it by the navigation alpha.
     return <meshPhysicalMaterial color={color} ior={1.48} metalness={0} envMapIntensity={enhanced ? 1.7 : 1.25}
         thickness={enhanced ? .008 : 0} attenuationColor={color} attenuationDistance={.12}
-        userData={enhanced ? { pathTracingGlass: { transmission, opacity: itemOpacity, transparent: itemOpacity < 1, depthWrite: true } } : {}}
+        vertexColors={enhanced} forceSinglePass
+        userData={enhanced ? { pathTracingGlass: { transmission, opacity: itemOpacity, transparent: itemOpacity < 1, depthWrite: true, vertexColors: false } } : {}}
         clearcoat={finish === 'frosted' ? .15 : .7} clearcoatRoughness={roughness}
         transparent opacity={opacity * itemOpacity} roughness={roughness}
         side={THREE.DoubleSide} depthWrite={false} />

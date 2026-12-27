@@ -7,7 +7,7 @@ export const grades = {
     Cinematic: [1.04, 1, .96, 1.12, .87],
 }
 export const visualDefaults = {
-    daylight: true, bounce: true, landscape: true, mirrors: true, glass: true, ao: true, adaptive: true,
+    daylight: true, bounce: true, mirrors: true, probes: false, glass: true, ao: true, adaptive: true,
     autoExposure: false, exposure: 1.04, bloom: .08, grade: 'Natural' as keyof typeof grades,
 }
 export type VisualSettings = typeof visualDefaults

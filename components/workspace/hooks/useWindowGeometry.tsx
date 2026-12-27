@@ -1,13 +1,10 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { mat } from "../windows/materials";
-import { WindowGlass } from "../objects/windows-glass";
-
-
+import { WindowGlass, WindowProfile } from "../objects/windows-glass";
 
 const bayStoneColor = '#C9C4B6'
-const bayGlassFrame = '#EDEAE2'
 
 function approach(current: React.MutableRefObject<number>, target: number, delta: number, speed = 8) {
     const diff = target - current.current
@@ -26,12 +23,7 @@ export function BayPanel({
     interactive?: boolean; onToggleOpen?: () => void
     itemOpacity: number; itemTransparent: boolean
 }) {
-    const stoneT = 0.06
-    const sashT = 0.03
-    const glassW = width - stoneT * 2 - sashT * 2
-    const glassH = height - stoneT * 2 - sashT * 2
-    const frameHalfGap = 0.02
-
+    const rim = Math.min(.09, width * .25, height * .25)
     const panelGroupRef = useRef<THREE.Group>(null)
     const frac = useRef(0)
     const maxAngle = hingeSign * (Math.PI / 2.2)
@@ -44,40 +36,15 @@ export function BayPanel({
         if (panelGroupRef.current) panelGroupRef.current.rotation.y = v * maxAngle
     })
 
-    function frameFace(z: number) {
-        return (
-            <group position={[0, 0, z]}>
-                <mesh position={[-width / 2 + stoneT / 2, 0, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[stoneT, height, 0.05]} />
-                    {mat(bayStoneColor, { roughness: 0.75 }, itemOpacity, itemTransparent)}
-                </mesh>
-                <mesh position={[width / 2 - stoneT / 2, 0, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[stoneT, height, 0.05]} />
-                    {mat(bayStoneColor, { roughness: 0.75 }, itemOpacity, itemTransparent)}
-                </mesh>
-                <mesh position={[0, height / 2 - stoneT / 2, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[width - stoneT * 2, stoneT, 0.05]} />
-                    {mat(bayStoneColor, { roughness: 0.75 }, itemOpacity, itemTransparent)}
-                </mesh>
-                <mesh position={[0, -height / 2 + stoneT / 2, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[width - stoneT * 2, stoneT, 0.05]} />
-                    {mat(bayStoneColor, { roughness: 0.75 }, itemOpacity, itemTransparent)}
-                </mesh>
-                {/* removed: the full-size opaque center box that was covering the glass */}
-            </group>
-        )
-    }
     const inner = (
         <>
-            {frameFace(frameHalfGap)}
-            {frameFace(-frameHalfGap)}
-
-            <group position={[0, 0, 0]}>
-                <WindowGlass width={glassW} height={glassH} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
-            </group>
-
+            <mesh castShadow receiveShadow>
+                <WindowProfile width={width} height={height} rim={rim} depth={.09} />
+                {mat(bayStoneColor, { roughness: 0.75 }, itemOpacity, itemTransparent)}
+            </mesh>
+            <WindowGlass width={width - 2 * rim} height={height - 2 * rim} itemOpacity={itemOpacity} itemTransparent={itemTransparent} />
             {isDoor && (
-                <mesh position={[-hingeSign * (width / 2 - stoneT - 0.05), 0, frameHalfGap + sashT / 2 + 0.02]}>
+                <mesh position={[-hingeSign * (width / 2 - rim / 2), 0, .05]}>
                     <boxGeometry args={[0.015, height * 0.22, 0.015]} />
                     {mat('#8A8A82', { metalness: 0.6, roughness: 0.3 }, itemOpacity, itemTransparent)}
                 </mesh>
@@ -101,16 +68,8 @@ export function BayPanel({
     )
 }
 
-export function useBayCapGeometry(bayW: number, frontW: number, sideW: number, projectDepth: number, sideAngle: number, thickness: number, overhang: number) {
-    return useMemo(() => {
-        const cosA = Math.cos(sideAngle)
-        const sinA = Math.sin(sideAngle)
-
-        const leftOuterX = -frontW / 2 - sideW * cosA
-        const leftOuterZ = -projectDepth + sideW * sinA
-        const rightOuterX = frontW / 2 + sideW * cosA
-        const rightOuterZ = -projectDepth + sideW * sinA
-
+export function useBayCapGeometry(bayW: number, frontW: number, projectDepth: number, thickness: number, overhang: number) {
+    const geometry = useMemo(() => {
         const cx = 0
         const cz = 0
         function push(x: number, z: number) {
@@ -119,16 +78,11 @@ export function useBayCapGeometry(bayW: number, frontW: number, sideW: number, p
             return [x + (dx / len) * overhang, z + (dz / len) * overhang] as const
         }
 
-        const clampedLeftX = Math.min(leftOuterX, -(bayW / 2))
-        const clampedRightX = Math.max(rightOuterX, bayW / 2)
-
         const pts = [
-            push(clampedLeftX, 0),
-            push(clampedLeftX, leftOuterZ),
+            push(-bayW / 2, 0),
             push(-frontW / 2, -projectDepth),
             push(frontW / 2, -projectDepth),
-            push(clampedRightX, rightOuterZ),
-            push(clampedRightX, 0),
+            push(bayW / 2, 0),
         ]
 
         const shape = new THREE.Shape()
@@ -140,6 +94,8 @@ export function useBayCapGeometry(bayW: number, frontW: number, sideW: number, p
         geo.rotateX(-Math.PI / 2)
         geo.computeVertexNormals()
         return geo
-    }, [bayW, frontW, sideW, projectDepth, sideAngle, thickness, overhang])
+    }, [bayW, frontW, projectDepth, thickness, overhang])
+    useEffect(() => () => geometry.dispose(), [geometry])
+    return geometry
 }
 

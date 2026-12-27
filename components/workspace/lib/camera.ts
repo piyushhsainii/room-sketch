@@ -6,6 +6,7 @@ export type CameraView = {
   position: [number, number, number];
   target: [number, number, number];
   isPreset?: boolean;
+  lens?: import("./camera-lens").CameraLens;
 };
 
 export function getBuiltInViews(fp: FloorPlanState): CameraView[] {

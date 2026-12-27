@@ -111,3 +111,15 @@
 @keyframes backdrop-out { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 480px) { .dialogActions .button { flex: 1; padding-inline: var(--pc-space-2); } }
 @media (prefers-reduced-motion: reduce) { .dialog, .dialog *, .dialog::backdrop, .menu, .menu * { animation: none !important; transition: none !important; } }
+
+.recent .gallery { gap: 14px; }
+.recent .card {
+  --pc-page: #fff;
+  --pc-card: #efeeec;
+  --pc-primary: #1c1c1a;
+  --pc-border: #1c1c1a24;
+  --pc-radius-card: 18px;
+  --pc-title: 600 15px/20px var(--pc-font);
+  min-height: 225px;
+}
+.recent .card .title { font-size: 15px; line-height: 20px; }

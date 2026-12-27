@@ -49,7 +49,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
     onChange?: (update: (current: FloorPlanState) => FloorPlanState) => void
     onTransformActivity?: (active: boolean) => void
 }) {
-    const { gl, camera, size } = useThree()
+    const { gl, camera, size, invalidate } = useThree()
     useEffect(() => () => onTransformActivity?.(false), [onTransformActivity])
     const [selection, setSelection] = useState<Pick | null>(null)
     const [mode, setMode] = useState<FurnitureTab>('catalog')
@@ -101,6 +101,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
             return pickObject(geometry.current, activeFloor.current, raycaster)
         }
         function clearHover() {
+            if (hovered.current) invalidate()
             hovered.current = null
             canvas.style.cursor = ''
         }
@@ -120,7 +121,9 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
                 clearHover()
                 return
             }
-            hovered.current = pick(event)
+            const next = pick(event)
+            if (next?.object !== hovered.current?.object) invalidate()
+            hovered.current = next
             canvas.style.cursor = hovered.current ? 'pointer' : ''
         }
         function onUp(event: PointerEvent) {
@@ -151,7 +154,7 @@ export function InteractiveScene({ geometry, activeFloor, panelPortal, fp, selec
             canvas.removeEventListener('pointercancel', onCancel)
             onCancel()
         }
-    }, [activeFloor, camera, geometry, gl, onSelect, selectedId])
+    }, [activeFloor, camera, geometry, gl, invalidate, onSelect, selectedId])
 
     useEffect(() => {
         const closeOnEscape = (event: KeyboardEvent) => {
@@ -272,7 +275,7 @@ function ObjectGizmo({ object, mode, furniture, outdoor, stairs, roomHeight, onC
     onChange: UpdateFloor
     onDrag: (dragging: boolean) => void
 }) {
-    const { camera, gl, controls, scene } = useThree()
+    const { camera, gl, controls, scene, invalidate } = useThree()
     const orbit = controls as { enabled: boolean } | null
     const events = useRef({ onChange, onDrag })
     useLayoutEffect(() => { events.current = { onChange, onDrag } }, [onChange, onDrag])
@@ -311,6 +314,7 @@ function ObjectGizmo({ object, mode, furniture, outdoor, stairs, roomHeight, onC
         control.setSize(0.75)
         control.showX = control.showZ = mode !== 'rotate'
         control.showY = mode !== 'translate' || !!furniture
+        invalidate()
         let dragging = false
         let changed = false
 
@@ -392,6 +396,8 @@ function ObjectGizmo({ object, mode, furniture, outdoor, stairs, roomHeight, onC
             helper.updateMatrixWorld(true)
         }
         canvas.addEventListener('pointerdown', syncFurnitureAxes, true)
+        const redraw = () => invalidate()
+        control.addEventListener('change', redraw)
         control.addEventListener('mouseDown', begin)
         control.addEventListener('objectChange', preview)
         control.addEventListener('mouseUp', finish)
@@ -401,9 +407,10 @@ function ObjectGizmo({ object, mode, furniture, outdoor, stairs, roomHeight, onC
             canvas.removeEventListener('pointerdown', syncFurnitureAxes, true)
             canvas.removeEventListener('pointercancel', cancel)
             scene.remove(pivot, helper)
+            invalidate()
             control.dispose()
         }
-    }, [camera, furniture, gl, mode, object, orbit, outdoor, roomHeight, scene, stairs])
+    }, [camera, furniture, gl, invalidate, mode, object, orbit, outdoor, roomHeight, scene, stairs])
 
     return null
 }

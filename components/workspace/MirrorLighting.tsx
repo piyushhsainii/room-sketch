@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, type ReactNode, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { CircleGeometry, Matrix4, Mesh, PlaneGeometry, type Scene, type Camera } from 'three'
+import { CircleGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, type Scene, type Camera } from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { useVisualSettings } from './hooks/useVisualSettings'
 import type { SceneQuality } from './hooks/useSceneQuality'
@@ -15,11 +15,19 @@ import { EnhancedGlass } from './PreviewGlassMaterial'
 function reflectionPass(scene: Scene, edge: number, adaptive: boolean, invalidate: () => void) {
     const rectangle = new PlaneGeometry(1, 1), disc = new CircleGeometry(.5, 24)
     const mirror = new Reflector(rectangle, {
-        color: 0xb7b9bc, textureWidth: edge, textureHeight: edge, multisample: 0,
+        color: 0xf6f8fa, textureWidth: edge, textureHeight: edge, multisample: 0,
     })
+    // Apply a neutral reflectance in linear space before preview tone mapping.
+    if (mirror.material instanceof ShaderMaterial) {
+        mirror.material.fragmentShader = mirror.material.fragmentShader.replace(
+            'blendOverlay( base.rgb, color )',
+            'base.rgb * color * 0.92',
+        )
+    }
     mirror.visible = mirror.matrixAutoUpdate = false
     mirror.raycast = () => {}
     mirror.userData.workspaceIgnorePicking = true
+    mirror.userData.previewMirror = true
     const capture = mirror.onBeforeRender
     const eye = new Matrix4(), projection = new Matrix4(), plane = new Matrix4()
     let dirty = true, lastMove = -Infinity, dragging = false, still = false
@@ -54,7 +62,9 @@ function reflectionPass(scene: Scene, edge: number, adaptive: boolean, invalidat
             if (!face) { mirror.visible = false; return }
             const shape = face.geometry.boundingBox!
             const round = shape.max.y - shape.min.y < shape.max.z - shape.min.z
-            mirror.geometry = round ? disc : rectangle
+            // Mounted mirrors already have a centered unit outline. Borrow
+            // that cached geometry so the reflection follows the curved rim.
+            mirror.geometry = face.userData.archedMirror ? face.geometry : round ? disc : rectangle
             mirror.visible = true
             mirror.matrix.copy(matrix)
             mirror.matrixWorldNeedsUpdate = true
@@ -73,7 +83,6 @@ type Props = {
     quality: SceneQuality
     revision: unknown
     lighting: unknown
-    backdrop?: unknown
     transforming: RefObject<boolean>
     children: ReactNode
 }
@@ -83,7 +92,7 @@ export function selectViewMirror(scene: Scene, camera: Camera) {
     selectors.get(scene)?.(camera, true)
 }
 
-export function MirrorLighting({ quality, revision, lighting, backdrop, transforming, children }: Props) {
+export function MirrorLighting({ quality, revision, lighting, transforming, children }: Props) {
     const [settings] = useVisualSettings()
     const { loaded } = useSceneAssetProgress()
     const scene = useThree(state => state.scene)
@@ -101,7 +110,7 @@ export function MirrorLighting({ quality, revision, lighting, backdrop, transfor
     useLayoutEffect(() => {
         runtime.pass?.markDirty()
         invalidate()
-    }, [runtime, revision, lighting, backdrop, loaded, settings, invalidate])
+    }, [runtime, revision, lighting, loaded, settings, invalidate])
     function select(camera: Camera, capturing = false) {
         if (!enabled) return
         const face = faces.size && 'isPerspectiveCamera' in camera

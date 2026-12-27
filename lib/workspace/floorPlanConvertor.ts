@@ -1,3 +1,4 @@
+import { normalizeLens } from "@/components/workspace/lib/camera-lens";
 // ─────────────────────────────────────────────────────────────────────────
 // CHANGES IN THIS PASS (see chat for full rationale):
 //
@@ -364,6 +365,7 @@ function floorStateToSceneFields(
       label: v.label,
       position: v.position,
       target: v.target,
+      ...(v.lens && {lens: normalizeLens(v.lens)}),
     })),
   };
 }
@@ -753,6 +755,7 @@ function convertSingleFloorJSON(
       label: v.label,
       position: v.position,
       target: v.target,
+      ...(v.lens && {lens: normalizeLens(v.lens)}),
     })),
   };
 

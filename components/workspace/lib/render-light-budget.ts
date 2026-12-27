@@ -20,7 +20,7 @@ function spreadZones(zones: Map<string, { id: string; priority: number }[]>) {
 /** Bound shader light counts while reserving illumination for rooms, outdoor
  * zones and coves. Fixture-array order must not leave the rest of a mansion
  * dark just because its garage has many ceiling lights. */
-export function resolveRealLightIds(floors: readonly Floor[], activeFloorId: string, quality: SceneQuality) {
+export function resolveRealLightIds(floors: readonly Floor[], activeFloorId: string, quality: SceneQuality, limit = REAL_LIGHT_LIMITS[quality]) {
     const queues = [...floors]
         .sort((a, b) => Number(b.id === activeFloorId) - Number(a.id === activeFloorId) || a.order - b.order)
         .map(floor => {
@@ -50,7 +50,7 @@ export function resolveRealLightIds(floors: readonly Floor[], activeFloorId: str
                 extra: { general: ordered.general.slice(zones.general.size), outdoor: ordered.outdoor.slice(zones.outdoor.size), cove: ordered.cove.slice(zones.cove.size) },
             }
         })
-    const result = new Set<string>(), limit = REAL_LIGHT_LIMITS[quality]
+    const result = new Set<string>()
     for (const phase of ['coverage', 'extra'] as const) {
         const indices: Record<Layer, number[]> = { general: queues.map(() => 0), outdoor: queues.map(() => 0), cove: queues.map(() => 0) }
         const nextFloor: Record<Layer, number> = { general: 0, outdoor: 0, cove: 0 }

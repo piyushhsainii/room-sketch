@@ -1,5 +1,7 @@
 "use client";
 
+import { WebGPUReviewPanel } from './WebGPUReviewPanel';
+
 import { AnimatePresence } from 'motion/react'
 import dynamic from 'next/dynamic'
 import { ACESFilmicToneMapping, Plane, Raycaster, Vector2, Vector3 } from 'three';
@@ -110,7 +112,12 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
         }
         setPreparation(current=>current.busy===state.busy?current:{busy:state.busy});
     },[]);
-    const [requestedQuality] = useSceneQuality();
+    const gpuFrame = useRef<import('./WebGPUReview').GPUFrame | null>(null)
+    const [gpuReview, setGpuReview] = useState<ReturnType<Scene3DHandle['pathTracingSource']> | null>(null);
+    const restorePreview = useCallback(() => {
+        if (typeof sceneRef === 'object') sceneRef?.current?.restorePreview()
+    }, [sceneRef])
+    const [requestedQuality, , preference] = useSceneQuality();
     const optimize = useContext(SceneRenderOptimizations);
     const [degraded, setDegraded] = useState(false);
     const quality = degraded ? 'performance' : requestedQuality;
@@ -121,7 +128,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
     const loadingAssets=assetProgress.active;
     const initialAssets = !rendered && loadingAssets;
     const initialLoaded = rendered ? 0 : assetProgress.loaded;
-    const frameLoop = sceneProps.walkMode || sceneProps.interactiveMode || process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === '0' ? "always" : "demand";
+    const frameLoop = sceneProps.walkMode || process.env.NEXT_PUBLIC_EDITOR_DEMAND_RENDERING === '0' ? "always" : "demand";
     const height = sceneProps.activeFp.roomHeight;
     const multipleFloors = sceneProps.viewMode !== 'single' && sceneProps.floors.filter(f => f.visible).length > 1;
     const { activeFp, floors, sceneConfig, viewMode, activeFloorId, showTextures, roof, walkMode, designed } = sceneProps
@@ -168,7 +175,7 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
                     <ScenePreparation key={attempt} onError={onError} onProgress={onPreparation} assets={initialAssets} loaded={initialLoaded} revision={shaderRevision} frameLoop={frameLoop} suspended={suspended} prewarmShaders={prewarmShaders}>
                     <FurnitureSuspended.Provider value={suspended}>
                     <Scene3D ref={sceneRef} panelPortal={panelPortal} quality={quality} {...sceneProps} renderView={renderView} showLightControls={showLightControls} allowFurnitureBatches={!photorealistic && sceneProps.allowFurnitureBatches !== false} />
-                    <PreviewEffects quality={photorealistic ? 'performance' : quality} capture={capture} />
+                    <PreviewEffects auto={preference === 'auto' && !degraded && !photorealistic && !suspended} multipleFloors={multipleFloors} gpuFrame={gpuFrame} quality={photorealistic ? 'performance' : quality} capture={capture} />
                     </FurnitureSuspended.Provider>
                     <FirstSceneFrame onReady={() => setRendered(true)} />
                     </ScenePreparation>
@@ -182,6 +189,14 @@ function FloorPreview({ sceneRef, suspended = false, photorealistic, onExitPhoto
             {sceneProps.inspection && <div key={sceneProps.inspection} aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[#EFEFEC] opacity-0 motion-safe:animate-[inspection-fade_300ms_ease-out]" />}
             <style>{'@keyframes inspection-fade { from { opacity: .62 } to { opacity: 0 } }'}</style>
+            {rendered && !suspended && !photorealistic && typeof sceneRef === 'object' && sceneRef && !gpuReview &&
+                <button className="absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-md border bg-white px-3 py-1 text-xs" type="button"
+                    onClick={() => {
+                        const source = sceneRef.current?.pathTracingSource()
+                        if (source) setGpuReview(source)
+                    }}>WebGPU editor</button>}
+            {gpuReview && !suspended && !photorealistic &&
+                <WebGPUReviewPanel floor={activeFp} source={gpuReview} frame={gpuFrame} restorePreview={restorePreview} onClose={() => setGpuReview(null)} />}
             <div ref={panelPortal} className="pointer-events-none absolute inset-0" />
             {(sceneProps.onChangeFloor || sceneProps.onChangeObject) && !photorealistic && <button
                 type="button" aria-label="Show light icons" aria-pressed={showLightControls}

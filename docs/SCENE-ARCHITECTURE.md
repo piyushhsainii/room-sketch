@@ -1,6 +1,6 @@
 # RoomSketch scene architecture
 
-RoomSketch stores editable floor plans and lighting settings. The editor builds a Three.js scene from them. Standard uses WebGL rasterization and Photorealistic uses progressive WebGL path tracing. The reference bathtub now uses signed distance fields (SDFs) to generate a mesh. WebGPU runs in a [separate comparison](RENDERING-PHASE-2-AUDIT.md#first-implementation).
+RoomSketch stores editable floor plans and lighting settings. The editor builds a Three.js scene from them. Standard uses WebGL rasterization and Photorealistic uses progressive WebGL path tracing. The reference bathtub now uses signed distance fields (SDFs) to generate a mesh. The opt-in [WebGPU editor](RENDERING-PHASE-2-AUDIT.md#live-webgpu-editor-verification) draws the same editable model and camera.
 
 ## Current data flow
 
@@ -52,7 +52,7 @@ flowchart TD
     D --> E
     E --> F[Renderer selection]
     F --> G[Standard · WebGL]
-    F -. optional prototype .-> H[Realistic · WebGPU]
+    F -. optional editor .-> H[Realistic · WebGPU]
     F --> I[Cinematic · existing WebGL path tracer]
 ~~~
 

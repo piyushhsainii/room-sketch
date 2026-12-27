@@ -53,7 +53,6 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
   const [activeFeature, setActiveFeature] = useState<ActiveFeature>("3d_viewer");
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<"newest" | "oldest" | "name">("newest");
   const quickStartRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const projectMutation = useRef(0);
@@ -197,8 +196,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
           <DashboardHeader
             count={projects.length}
             loading={projectsLoading}
-            sortMode={sortMode}
-            onSortChange={setSortMode}
+            error={projectsError}
             onNewProject={handleNewProject}
           />
           <div ref={quickStartRef}>
@@ -243,7 +241,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
       style={{
         display: "flex",
         minHeight: "100vh",
-        background: CLAY.canvas,
+        background: activeFeature === "3d_viewer" ? "#fff" : CLAY.canvas,
         fontFamily: CLAY.font,
       }}
     >
@@ -271,7 +269,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
           display: none;
         }
         .ra-content-pad {
-          padding: 28px 36px 40px;
+          width: min(91%, 1200px); margin: 0 auto; padding-bottom: 96px;
         }
 
         @media (max-width: 860px) {
@@ -291,7 +289,7 @@ export default function DashboardClient({ initialUser }: DashboardClientProps) {
             display: flex;
           }
           .ra-content-pad {
-            padding: 18px 16px 28px;
+            padding-bottom: 100px;
           }
         }
       `}</style>

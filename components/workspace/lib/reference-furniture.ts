@@ -11,9 +11,9 @@ const finishes = {
     clay: ['#ad573d', .85, 0], linen: ['#eee4d2', .9, 0], leaf: ['#456340', .6, 0],
     glass: ['#a9ced3', .12, .1], mirror: ['#ccd8d9', .06, .88], steel: ['#a8a8a3', .32, .58],
     wood: ['#b29a78', .64, 0], upholstery: ['#656b5c', .94, 0], metal: ['#383a35', .32, .75],
-    stone: ['#eee9df', .3, .04], ceramic: ['#f3f0e9', .19, .02], cabinet: ['#858b79', .58, 0],
-    seam: ['#45493e', .85, 0], pillow: ['#c2b49b', .95, 0], seat: ['#c2b49b', .95, 0], brass: ['#a39570', .28, .72],
-    basin: ['#d7d4cb', .25, .03], black: ['#202726', .22, .18], book: ['#d0c5ad', .8, 0],
+    stone: ['#eee9df', .3, .04], ceramic: ['#f3f0e9', .17, 0], cabinet: ['#858b79', .58, 0],
+    seam: ['#45493e', .85, 0], pillow: ['#c2b49b', .95, 0], seat: ['#c2b49b', .95, 0], brass: ['#d3ad6a', .24, 1],
+    basin: ['#e4e0d9', .22, 0], black: ['#202726', .22, .18], book: ['#d0c5ad', .8, 0],
 } as const
 type Finish = keyof typeof finishes
 
@@ -22,8 +22,33 @@ function rounded(w: number, h: number, d: number, radius: number) {
         new RoundedBoxGeometry(w, h, d, radius > .04 ? 3 : 1, radius)
 }
 
-export function referenceFurnitureTemplate(type: string): T.Object3D {
-    const cached = cache.get(type)
+// Follow the ceramic from the contact patch over the rolled lip to the drain.
+// A single surface replaces the two flat caps, so the bowl can catch light inside.
+function vesselBasin() {
+    const profile = [
+        [0, 0], [.115, 0], [.135, .003], [.15, .012], [.17, .035],
+        [.187, .071], [.19, .083], [.188, .09], [.183, .092],
+        [.178, .089], [.175, .077], [.159, .042], [.139, .022],
+        [.117, .015], [.024, .011], [0, .011],
+    ]
+    return new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 40)
+}
+
+// Both the silvered mesh and its live planar reflection use this outline.
+function mirrorArch(inset = 0) {
+    const r = .5 - inset
+    const shape = new T.Shape()
+    shape.moveTo(-r, -r)
+    shape.lineTo(r, -r)
+    shape.lineTo(r, 0)
+    shape.absarc(0, 0, r, 0, Math.PI, false)
+    shape.closePath()
+    return shape
+}
+
+export function referenceFurnitureTemplate(type: string, wallMounted = false): T.Object3D {
+    const key = type === 'mirror' && wallMounted ? 'mirror:mounted' : type
+    const cached = cache.get(key)
     if (cached) return cached
     if (!REFERENCE_FURNITURE.has(type)) throw new Error(`Unsupported reference furniture: ${type}`)
     const root = new T.Group()
@@ -52,6 +77,7 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
         for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) cylinder(x, h / 2, z, radius, h, finish, radius * .8)
     }
     function faucet(x: number, y: number, z: number) {
+        cylinder(x, y + .004, z, .026, .008, 'metal', .023)
         cylinder(x, y + .12, z, .013, .24, 'metal')
         const spout = cylinder(x, y + .24, z + .065, .012, .13, 'metal'); spout.rotation.x = Math.PI / 2
         cylinder(x, y + .22, z + .13, .012, .04, 'metal')
@@ -166,7 +192,19 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
             box(0,y,.25,.22,.012,.03,'brass')
         }
     } else if (type === 'dressing_table' || type === 'mirror') {
-        if (type === 'mirror') {
+        if (type === 'mirror' && wallMounted) {
+            // A raised metal lip around a recessed silver plane. The back
+            // closes the frame when viewed through a cutaway wall.
+            const rim = mirrorArch(.003)
+            rim.holes.push(mirrorArch(.019))
+            part(new T.ExtrudeGeometry(rim, {
+                depth: .075, bevelThickness: .004, bevelSize: .003, bevelSegments: 2, curveSegments: 24,
+            }), 0, 0, 0, 'metal')
+            part(new T.ShapeGeometry(mirrorArch(.003), 24).rotateY(Math.PI), 0, 0, 0, 'metal')
+            const face = part(new T.ShapeGeometry(mirrorArch(), 24), 0, 0, .064, 'mirror')
+            face.scale.set(.964, .964, 1)
+            face.userData.archedMirror = true
+        } else if (type === 'mirror') {
             box(0,.91,0,.67,1.76,.055,'wood').rotation.x=-.09
             box(0,.91,.032,.608,1.69,.018,'mirror').rotation.x=-.09
             for (const x of sides) box(x*.24,.62,-.208,.04,1.31,.05,'wood').rotation.x=.29
@@ -308,11 +346,32 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
         part(bathShell(), 0, 0, 0, 'ceramic')
         const drain = cylinder(.48, .122, 0, .025, .006, 'metal')
         drain.name = 'Drain'
-        for (const x of [.24,.4]) cylinder(x,.588,-.33,.021,.05,'metal')
-        cylinder(.32,.62,-.33,.013,.12,'metal')
-        cylinder(.32,.68,-.255,.012,.15,'metal').rotation.x=Math.PI/2
-        cylinder(.32,.66,-.18,.012,.04,'metal')
+        for (const x of [.24,.4]) {
+            cylinder(x,.573,-.33,.024,.01,'metal',.022)
+            cylinder(x,.592,-.33,.014,.038,'metal')
+            cylinder(x,.612,-.33,.005,.065,'metal').rotation.z=Math.PI/2
+        }
+        // Continuous curved brass spout, with separate collars at each end.
+        cylinder(.32,.573,-.33,.026,.012,'metal',.021)
+        const bend = new T.CatmullRomCurve3([
+            [0,-.33],[.064,-.33],[.104,-.319],[.115,-.29],
+            [.115,-.21],[.108,-.185],[.085,-.18],
+        ].map(([y,z]) => new T.Vector3(0,y,z)))
+        const spout = new T.TubeGeometry(bend, 24, .012, 12)
+        spout.computeBoundingBox()
+        // Keep the authored top elevation used by surface placement.
+        part(spout, .32, .692 - spout.boundingBox!.max.y, 0, 'metal')
+        cylinder(.32,.645,-.18,.014,.015,'metal')
         part(bathTowel(),0,0,0,'pillow').material.side = T.DoubleSide
+        // Slatted bridge seated on the two flat lips, clear of the towel
+        // and mixer. The candle and tray stay below the faucet elevation.
+        for (let i=-1; i<=1; i++) box(.035+i*.066,.577,0,.062,.024,.76,'wood',.007)
+        for (const z of [-.337,.337]) box(.035,.595,z,.194,.012,.018,'wood')
+        cylinder(.035,.626,.206,.038,.074,'stone')
+        cylinder(.035,.664,.206,.032,.003,'ceramic')
+        cylinder(.035,.67,.206,.0015,.01,'metal')
+        box(.035,.599,-.18,.116,.02,.166,'stone',.008)
+        box(.035,.624,-.18,.072,.03,.105,'ceramic',.014)
     } else if (type === 'toilet') {
         const foot = cylinder(0, .14, 0, 1, .28, 'ceramic'); foot.scale.set(.14, 1, .22)
         const bowl = part(new T.SphereGeometry(1, 32, 20), 0, .29, .035, 'ceramic'); bowl.scale.set(.205, .16, .28)
@@ -324,14 +383,18 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
         box(0, .42, 0, .78, .48, .44, 'wood')
         box(0,.19,0,.73,.04,.4,'metal')
         for (const y of [.3, .51]) {
-            box(0, y, .23, .75, .19, .024, 'wood')
-            box(0, y + .04, .25, .34, .009, .018, 'metal', .003)
+            box(0, y, .23, .75, .19, .024, 'wood', .006)
+            part(new RoundedBoxGeometry(.34, .009, .018, 1, .003), 0, y + .04, .25, 'metal')
         }
         box(0, .685, 0, .82, .05, .48, 'stone')
-        const bowl = cylinder(0, .75, .015, .155, .09, 'ceramic', .19)
+        const bowl = part(vesselBasin(), 0, .71, .015, 'ceramic')
         bowl.name = 'Vessel basin'
-        cylinder(0, .798, .015, .16, .008, 'basin')
-        faucet(.24, .71, -.12)
+        cylinder(0, .721, .015, .022, .003, 'metal')
+        // Matching soap dish on the dry end of the counter.
+        box(-.298,.718,.058,.122,.016,.092,'wood',.008)
+        box(-.298,.741,.058,.086,.03,.054,'stone',.012)
+        // Keep the stem outside the rim and the spout over the cavity.
+        faucet(.115, .71, -.17)
     } else {
         const upper = type === 'kitchen_cabinet_wall', island = type === 'kitchen_island'
         const w = island ? 1.8 : type === 'kitchen_stove' ? .65 : 1.0, h = upper ? .72 : .9, d = upper ? .34 : island ? .85 : .62
@@ -356,7 +419,8 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
         const n = island ? 3 : 2
         for (let i = 0; i < n; i++) {
             const x = (i - (n - 1) / 2) * w / n
-            box(x, h / 2 + .025, d / 2, w / n - .012, h - .11, .025, upper ? 'stone' : 'cabinet', .005)
+            // Ease only exposed doors. Repeated flutes and trim stay on the box path.
+            box(x, h / 2 + .025, d / 2, w / n - .012, h - .11, .025, upper ? 'stone' : 'cabinet', .006)
             if (type === 'kitchen_stove') continue
             for (const sign of sides) {
                 box(x+sign*(w/n/2-.032),h/2+.025,d/2+.015,.036,h-.13,.012,upper?'stone':'cabinet',.003)
@@ -388,6 +452,6 @@ export function referenceFurnitureTemplate(type: string): T.Object3D {
     center.y = bounds.min.y
     for (const child of template.children) child.position.sub(center)
     template.rotation.y = Math.PI
-    cache.set(type, template)
+    cache.set(key, template)
     return template
 }

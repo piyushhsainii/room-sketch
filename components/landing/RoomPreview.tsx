@@ -2,18 +2,22 @@
 
 import { Armchair, ArrowUpRight, Box, DraftingCompass, Moon, Play, Ruler, Sun, X } from "lucide-react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 import { isWaitlistMode } from "@/lib/flags";
 import apartment from "./apartment.json";
 import { launchVideo } from "./launchVideo";
 import styles from "./RoomHero.module.css";
+const LiveApartment = dynamic(() => import("./LiveApartment"), { ssr: false, loading: () => <div className={styles.stage}>Loading 3D…</div> });
 
 export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode }) {
   const [flat, setFlat] = useState(false);
   const [furnished, setFurnished] = useState(true);
   const [measured, setMeasured] = useState(true);
   const [night, setNight] = useState(false);
+  const [live, setLive] = useState(false);
+  if (live) return <div className={styles.preview}><LiveApartment close={() => setLive(false)} /></div>;
   const finish = `${night ? "night" : "day"}${furnished ? "" : "-empty"}.webp`;
 
   return (
@@ -53,11 +57,14 @@ export function RoomPreview({ plan, model }: { plan: ReactNode; model: ReactNode
           <span aria-hidden="true">{night ? "Daylight" : "Night lighting"}</span>
         </button>
       </div>
+      <div className={styles.links}>
+      <button className={styles.edit} onClick={() => setLive(true)}><Box size={16}/> Explore 3D</button>
       {!isWaitlistMode && (
         <Link href="/projects/new?template=apartment" prefetch={false} className={styles.edit}>
           Edit this plan <ArrowUpRight size={15} />
         </Link>
       )}
+      </div>
     </div>
   );
 }

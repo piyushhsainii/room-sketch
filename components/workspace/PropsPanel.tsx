@@ -1,3 +1,5 @@
+import { CounterControls } from './CounterControls'
+import { supportsCounter } from './lib/counter-profile'
 import { VelocityRange } from "@/components/ui/VelocityRange"
 import { FurnitureInspector, TextureSize } from './FurnitureFinish'
 import { curtainIsOpen, isCurtain } from './lib/curtain-placement'
@@ -315,6 +317,9 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                                         : shape ? (shape.label || 'Area')
                                             : 'Wall Segment'
 
+    const counterControls = furniture && supportsCounter(furniture) && <CounterControls key={furniture.id} item={furniture}
+        onChange={counterProfile => patchFurniture({ counterProfile })} />
+
     const customControls = furniture && customAsset && <Card>
                     <SectionLabel>Custom GLB</SectionLabel>
                     {customAsset === 'custom_model' && <>
@@ -363,6 +368,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     )}
         </>}
         styleOptions={<>
+                    {counterControls}
                     {VARIANT_TYPES.has(furniture.type) && (
                         <PropField label="Style">
                             <div style={{ display: 'flex', gap: SPACE.xxs }}>
@@ -1549,6 +1555,7 @@ export function PropsPanel({ fp, selectedId, onChange, onDelete, sceneConfig, on
                     </div>
                 </div>
 
+                {counterControls}
                 {customControls}
 
                 <Card>

@@ -10,7 +10,7 @@ export function furnitureBatches(items: PlacedFurniture[], enabled: boolean) {
     const groups = new Map<string, PlacedFurniture[]>()
     for (const item of items) {
         if (!FURNITURE_MODELS[item.type]?.hasLevels || item.forceProcedural || item.variant || item.workstation ||
-            item.materialId || item.materialTint || item.finishPalette || item.partMaterials ||
+            item.materialId || item.materialTint || item.counterProfile || item.finishPalette || item.partMaterials ||
             !Number.isFinite(item.scale) || item.scale <= 0) {
             singles.push(item)
             continue

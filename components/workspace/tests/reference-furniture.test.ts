@@ -1,6 +1,43 @@
 import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { REFERENCE_FURNITURE, referenceFurnitureTemplate } from '../lib/reference-furniture'
 
+test('vanity keeps its footprint and has an open ceramic bowl with an upward facing floor', () => {
+    const vanity = referenceFurnitureTemplate('commode')
+    const size = new Box3().setFromObject(vanity).getSize(new Vector3())
+    expect(size.x).toBeCloseTo(.82, 5)
+    expect(size.y).toBeCloseTo(.792, 5)
+    expect(size.z).toBeCloseTo(.499, 5)
+    expect(vanity.children).toHaveLength(4)
+    const bowl = vanity.getObjectByName('Vessel basin') as Mesh
+    const { position, normal } = bowl.geometry.attributes
+    const floor = new Vector3()
+    let rim = 0, inside = false
+    for (let i = 0; i < position.count; i++) {
+        const point = new Vector3().fromBufferAttribute(position, i)
+        rim = Math.max(rim, point.y)
+        if (normal.getY(i) > .98 && Math.hypot(point.x, point.z) < .03) floor.copy(point)
+        if (normal.getX(i) * point.x + normal.getZ(i) * point.z < -.12) inside = true
+    }
+    expect(inside).toBe(true)
+    expect(floor.y).toBeCloseTo(.011, 5)
+    expect(rim - floor.y).toBeCloseTo(.081, 5)
+    expect(position.count / 3).toBeLessThanOrEqual(1200)
+})
+
+test('cabinet door bevels share the cabinet finish without subdividing every piece of trim', () => {
+    const cabinet = referenceFurnitureTemplate('kitchen_cabinet_base')
+    const doors = cabinet.children.find(node => node instanceof Mesh && node.material.name === 'cabinet') as Mesh
+    const { position, normal } = doors.geometry.attributes
+    // The door extends past the carcass in +Z. Its rounded edges have oblique normals.
+    let beveled = false
+    for (let i = 0; i < position.count; i++) {
+        if (position.getZ(i) > .31 && normal.getZ(i) > .3 && normal.getZ(i) < .95) beveled = true
+    }
+    expect(beveled).toBe(true)
+    expect(position.count / 3).toBeLessThanOrEqual(420)
+    expect(cabinet.children).toHaveLength(4)
+})
+
 test.each([...REFERENCE_FURNITURE])('%s has finite grounded geometry, bounded draw calls, and reusable templates', type => {
     const model = referenceFurnitureTemplate(type)
     const bounds = new Box3().setFromObject(model), size = bounds.getSize(new Vector3())

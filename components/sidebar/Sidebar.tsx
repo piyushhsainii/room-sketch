@@ -221,9 +221,9 @@ function SidebarNavItem({ label, icon, isActive, onClick }: { label: string; ico
       onMouseLeave={() => setHovered(false)}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%", height: 40,
-        padding: "0 12px", borderRadius: 12, border: `1px solid ${CLAY.border}`,
-        background: isActive || hovered ? CLAY.surfaceChip : "transparent",
-        color: isActive ? CLAY.textPrimary : CLAY.textMuted,
+        padding: "0 12px", borderRadius: 12, border: "none",
+        background: isActive || hovered ? "#efeeec" : "transparent",
+        color: isActive ? "#1c1c1a" : "#595854",
         fontSize: 13, fontWeight: isActive ? 500 : 400, cursor: "pointer",
         fontFamily: CLAY.font,
         boxShadow: "none",
@@ -231,7 +231,7 @@ function SidebarNavItem({ label, icon, isActive, onClick }: { label: string; ico
         textAlign: "left",
       }}
     >
-      <span style={{ display: "inline-flex", width: 15, height: 15, flexShrink: 0 }}>{icon}</span>
+      <span style={{ display: "inline-flex", width: 15, height: 15, flexShrink: 0, color: isActive ? "#a23e15" : "inherit" }}>{icon}</span>
       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
     </button>
   );

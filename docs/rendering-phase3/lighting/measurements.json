@@ -1,0 +1,437 @@
+{
+  "perf-refresh": {
+    "batched/draws.json": {
+      "frames": 244,
+      "submittedDraws": 176168,
+      "perFrame": 722
+    },
+    "batched/orbit.json": {
+      "frames": 244,
+      "passes": 3660,
+      "median": 21.700000017881393,
+      "p95": 39.099999994039536
+    },
+    "batched/repeat-1.json": {
+      "frames": 249,
+      "passes": 3735,
+      "median": 18.399999976158142,
+      "p95": 63.79999998211861
+    },
+    "batched/repeat-2.json": {
+      "frames": 237,
+      "passes": 3555,
+      "median": 25.80000001192093,
+      "p95": 34.10000002384186
+    },
+    "batched/repeat-3.json": {
+      "frames": 225,
+      "passes": 3375,
+      "median": 22.099999994039536,
+      "p95": 53.5
+    },
+    "batched/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "batched/warm.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/draws.json": {
+      "frames": 219,
+      "submittedDraws": 444351,
+      "perFrame": 2029
+    },
+    "individual/orbit.json": {
+      "frames": 219,
+      "passes": 3285,
+      "median": 26.200000017881393,
+      "p95": 72.2999999821186
+    },
+    "individual/repeat-1.json": {
+      "frames": 228,
+      "passes": 3420,
+      "median": 22.200000017881393,
+      "p95": 65.09999999403954
+    },
+    "individual/repeat-2.json": {
+      "frames": 252,
+      "passes": 3780,
+      "median": 21.69999998807907,
+      "p95": 50.5
+    },
+    "individual/repeat-3.json": {
+      "frames": 257,
+      "passes": 3855,
+      "median": 21.799999982118607,
+      "p95": 35.60000002384186
+    },
+    "individual/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/warm.json": {
+      "frames": 0,
+      "passes": 0
+    }
+  },
+  "perf-reverse": {
+    "batched/draws.json": {
+      "frames": 141,
+      "submittedDraws": 101802,
+      "perFrame": 722
+    },
+    "batched/orbit.json": {
+      "frames": 141,
+      "passes": 2115,
+      "median": 35.30000001192093,
+      "p95": 92.69999998807907
+    },
+    "batched/repeat-1.json": {
+      "frames": 174,
+      "passes": 2610,
+      "median": 28.099999994039536,
+      "p95": 68.19999998807907
+    },
+    "batched/repeat-2.json": {
+      "frames": 249,
+      "passes": 3735,
+      "median": 22.700000017881393,
+      "p95": 62.5
+    },
+    "batched/repeat-3.json": {
+      "frames": 191,
+      "passes": 2865,
+      "median": 30,
+      "p95": 64.7999999821186
+    },
+    "batched/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "batched/warm.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/draws.json": {
+      "frames": 142,
+      "submittedDraws": 288118,
+      "perFrame": 2029
+    },
+    "individual/orbit.json": {
+      "frames": 142,
+      "passes": 2130,
+      "median": 34.5,
+      "p95": 78.5
+    },
+    "individual/repeat-1.json": {
+      "frames": 147,
+      "passes": 2205,
+      "median": 30.599999994039536,
+      "p95": 46.5
+    },
+    "individual/repeat-2.json": {
+      "frames": 170,
+      "passes": 2550,
+      "median": 23.900000005960464,
+      "p95": 50.19999998807907
+    },
+    "individual/repeat-3.json": {
+      "frames": 156,
+      "passes": 2340,
+      "median": 34.30000001192093,
+      "p95": 89.7000000178814
+    },
+    "individual/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/warm.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "peakDedicatedMiB": 3222.4921875,
+    "peakSharedMiB": 1814.55078125
+  },
+  "perf-graph": {
+    "batched/draws.json": {
+      "frames": 229,
+      "submittedDraws": 165338,
+      "perFrame": 722
+    },
+    "batched/orbit.json": {
+      "frames": 229,
+      "passes": 3435,
+      "median": 23.599999994039536,
+      "p95": 58.099999994039536
+    },
+    "batched/repeat-1.json": {
+      "frames": 222,
+      "passes": 3330,
+      "median": 26.5,
+      "p95": 37
+    },
+    "batched/repeat-2.json": {
+      "frames": 226,
+      "passes": 3390,
+      "median": 22.30000001192093,
+      "p95": 50.39999997615814
+    },
+    "batched/repeat-3.json": {
+      "frames": 235,
+      "passes": 3525,
+      "median": 23.700000017881393,
+      "p95": 38
+    },
+    "batched/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "batched/warm.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/draws.json": {
+      "frames": 225,
+      "submittedDraws": 456525,
+      "perFrame": 2029
+    },
+    "individual/orbit.json": {
+      "frames": 226,
+      "passes": 3390,
+      "median": 24.30000001192093,
+      "p95": 64.2999999821186
+    },
+    "individual/repeat-1.json": {
+      "frames": 244,
+      "passes": 3660,
+      "median": 20.5,
+      "p95": 44.69999998807907
+    },
+    "individual/repeat-2.json": {
+      "frames": 249,
+      "passes": 3735,
+      "median": 19.30000001192093,
+      "p95": 38
+    },
+    "individual/repeat-3.json": {
+      "frames": 253,
+      "passes": 3795,
+      "median": 19.700000017881393,
+      "p95": 36
+    },
+    "individual/steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "individual/warm.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "peakDedicatedMiB": 3185.87109375,
+    "peakSharedMiB": 1833.51953125
+  },
+  "finish-gl": {
+    "profile.json": {
+      "label": "finish-gl",
+      "build_id": "dev",
+      "cases": [
+        {
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "floors": 1,
+          "rendered_frames": 602,
+          "p50_ms": 7,
+          "p95_ms": 14,
+          "average_draws": 154.0764119601329,
+          "average_instanced_draws": 2,
+          "average_offscreen_draws": 153.0764119601329,
+          "steady_offscreen_draws": 155,
+          "average_triangles": 38603.15282392027,
+          "peak_textures": 35,
+          "programs": 36,
+          "point_lights": 0,
+          "spot_lights": 0,
+          "context_losses": 0,
+          "heap_mb": 156.41485786437988,
+          "width": 1920,
+          "height": 1080,
+          "quality": "high",
+          "bathroom": true,
+          "instancing": true,
+          "walls": true,
+          "input_moves": 159,
+          "assets": {
+            "pending": 0,
+            "fallbacks": []
+          },
+          "models": []
+        },
+        {
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "floors": 1,
+          "rendered_frames": 496,
+          "p50_ms": 13.799999999999272,
+          "p95_ms": 14.099999999998545,
+          "average_draws": 666,
+          "average_instanced_draws": 9,
+          "average_offscreen_draws": 665,
+          "steady_offscreen_draws": 665,
+          "average_triangles": 53129,
+          "peak_textures": 40,
+          "programs": 35,
+          "point_lights": 9,
+          "spot_lights": 0,
+          "context_losses": 0,
+          "heap_mb": 167.67154121398926,
+          "width": 1920,
+          "height": 1080,
+          "quality": "balanced",
+          "bathroom": false,
+          "instancing": true,
+          "walls": true,
+          "input_moves": 159,
+          "assets": {
+            "pending": 0,
+            "fallbacks": []
+          },
+          "models": []
+        },
+        {
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti (0x00001C82) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "floors": 3,
+          "rendered_frames": 377,
+          "p50_ms": 14,
+          "p95_ms": 21,
+          "average_draws": 711,
+          "average_instanced_draws": 138,
+          "average_offscreen_draws": 710,
+          "steady_offscreen_draws": 710,
+          "average_triangles": 134538,
+          "peak_textures": 42,
+          "programs": 38,
+          "point_lights": 8,
+          "spot_lights": 0,
+          "context_losses": 0,
+          "heap_mb": 193.70362949371338,
+          "width": 1920,
+          "height": 1080,
+          "quality": "balanced",
+          "bathroom": false,
+          "instancing": true,
+          "walls": true,
+          "input_moves": 149,
+          "assets": {
+            "pending": 0,
+            "fallbacks": []
+          },
+          "models": [],
+          "shadow_refresh_after_edit": true
+        }
+      ]
+    }
+  },
+  "finish-gpu": {
+    "ao-off.json": {
+      "frames": 1,
+      "passes": 21
+    },
+    "editing.json": {
+      "frames": 112,
+      "passes": 2454,
+      "median": 7.700000017881393,
+      "p95": 124.89999997615814
+    },
+    "orbit.json": {
+      "frames": 568,
+      "passes": 12496,
+      "median": 7.799999982118607,
+      "p95": 10.300000011920929
+    },
+    "reset.json": {
+      "frames": 5,
+      "passes": 1048,
+      "median": 1006,
+      "p95": 3868.2999999821186
+    },
+    "steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "warm.json": {
+      "frames": 0,
+      "passes": 0
+    }
+  },
+  "final-graph": {
+    "ao-off.json": {
+      "frames": 1,
+      "passes": 21
+    },
+    "editing.json": {
+      "frames": 128,
+      "passes": 2806,
+      "median": 6.9000000059604645,
+      "p95": 29.30000001192093
+    },
+    "orbit.json": {
+      "frames": 630,
+      "passes": 13860,
+      "median": 6.9000000059604645,
+      "p95": 7.300000011920929
+    },
+    "reset.json": {
+      "frames": 5,
+      "passes": 1048,
+      "median": 1007.5999999940395,
+      "p95": 2051.4000000059605
+    },
+    "steady.json": {
+      "frames": 0,
+      "passes": 0
+    },
+    "warm.json": {
+      "frames": 0,
+      "passes": 0
+    }
+  },
+  "finish-trace": {
+    "cinematic.json": [
+      {
+        "sample": 1,
+        "seconds": 40.7
+      },
+      {
+        "sample": 4,
+        "seconds": 46.273
+      },
+      {
+        "sample": 48,
+        "seconds": 123.697
+      },
+      {
+        "sample": 128,
+        "seconds": 253.591
+      }
+    ]
+  },
+  "denoise-final": {
+    "cinematic.json": [
+      {
+        "sample": 1,
+        "seconds": 34.671
+      },
+      {
+        "sample": 4,
+        "seconds": 39.739
+      },
+      {
+        "sample": 48,
+        "seconds": 117.76
+      },
+      {
+        "sample": 128,
+        "seconds": 249.849
+      }
+    ]
+  }
+}

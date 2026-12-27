@@ -3,6 +3,21 @@ import { mirrorSelector } from '../lib/mirror-faces'
 import { referenceFurnitureTemplate } from '../lib/reference-furniture'
 import { glassMat } from '../windows/materials'
 
+test('a small change in projected area keeps the current mirror until another clearly dominates', () => {
+    const select = mirrorSelector(), output = new Matrix4()
+    const camera = new PerspectiveCamera(60, 1, .01, 100)
+    const a = new Mesh(new BoxGeometry(1, 1, .01), new MeshStandardMaterial())
+    const b = a.clone()
+    const faces = new Set([a, b])
+    a.position.z = -2
+    b.position.z = -2.1
+    expect(select(faces, camera, output)).toBe(a)
+    b.position.z = -1.95
+    expect(select(faces, camera, output)).toBe(a)
+    b.position.z = -1.5
+    expect(select(faces, camera, output)).toBe(b)
+})
+
 test('one reflection goes to the larger visible surface and respects inspection/LOD visibility', () => {
     const select = mirrorSelector(), output = new Matrix4()
     const camera = new PerspectiveCamera(60, 1, .01, 100)
@@ -42,6 +57,23 @@ test.each(['mirror', 'dressing_table'])('%s has a front-facing reflection even u
     const normal = new Vector3().setFromMatrixColumn(output, 2)
     expect(normal.z).toBeLessThan(-.98)
     expect(normal.dot(new Vector3().setFromMatrixColumn(output, 1))).toBeCloseTo(0)
+})
+
+test('a mounted mirror keeps a unit arched reflection and leaves the easel intact', () => {
+    const mounted = referenceFurnitureTemplate('mirror', true)
+    expect(mounted).not.toBe(referenceFurnitureTemplate('mirror'))
+    expect(mounted.children).toHaveLength(2)
+    const face = mounted.children.find(child => child.userData.archedMirror) as Mesh
+    const camera = new PerspectiveCamera(60, 1, .01, 100)
+    camera.position.set(0, .5, -2)
+    camera.lookAt(0, .5, 0)
+    const transform = new Matrix4()
+    expect(mirrorSelector()(new Set([face]), camera, transform)).toBe(face)
+    expect(face.geometry.boundingBox!.getSize(new Vector3()).toArray()).toEqual([1, 1, 0])
+    const p = face.geometry.attributes.position
+    for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > 0) expect(Math.hypot(p.getX(i), p.getY(i))).toBeCloseTo(.5, 5)
+    }
 })
 
 test('enhanced windows stay outside the transmission queue until path tracing', () => {

@@ -17,7 +17,7 @@ test('finish presets preserve distinct grains and reflectance', () => {
 
 test('subway variants round-trip as wall material IDs with two tiles across one repeat', () => {
     const walls = getMaterialsFor('wall')
-    expect(subwayTiles.size).toBe(32)
+    expect(subwayTiles.size).toBe(48)
     for (const [key, option] of subwayTiles) {
         expect(subwayId(option)).toBe(key)
         expect(walls.some(m => m.id === key)).toBe(true)
@@ -34,6 +34,8 @@ test('glaze, beveled edges and grout use separate standard PBR channels', () => 
     const { data, width } = maps.roughnessMap.image
     if (!data || !maps.normalMap.image.data) throw new Error('Missing generated pixels')
     const pixel = (x: number, y: number) => (y * width + x) * 4
+    expect(data[pixel(0, 64)]).toBe(0)
+    expect(data[pixel(128, 64)]).toBe(255)
     expect(data[pixel(0, 64) + 1]).toBeGreaterThan(200) // grout
     expect(data[pixel(128, 64) + 1]).toBeLessThan(60) // glaze
     expect(data[pixel(128, 192) + 1]).toBeGreaterThan(200) // staggered seam

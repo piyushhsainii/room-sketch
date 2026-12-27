@@ -1,15 +1,17 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import EditorPreview from './EditorPreview'
 import type { Scene3DHandle } from './3DScene'
 import type { DesignDocument } from '@/mcp/document'
 import { getFloorContentBounds } from '@/lib/helpers'
 import type { CameraView } from './lib/camera'
 import type { ReviewView } from './lib/workspace-review-views'
-import { SceneRenderOptimizations } from './lib/render-policy'
+import { OverviewWallBatches, SceneRenderOptimizations } from './lib/render-policy'
 
-type Input = { document: DesignDocument; floor: string; view: ReviewView; benchmarkLegacy?: boolean; benchmarkDisableFurnitureBatches?: boolean }
+const BenchmarkEditor = lazy(() => import('./FloorPlanEditor'))
+
+type Input = { benchmarkEditor?: boolean; document: DesignDocument; floor: string; view: ReviewView; benchmarkLegacy?: boolean; benchmarkDisableFurnitureBatches?: boolean; benchmarkDisableWallBatches?: boolean }
 
 export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchmark?: boolean }) {
     const [input, setInput] = useState<Input | null>(null)
@@ -30,23 +32,35 @@ export function WorkspaceReviewCanvas({ allowBenchmark = false }: { allowBenchma
                 !!viewport.current?.querySelector('[data-scene-rendered="true"][data-scene-preparing="false"]'),
             assets: () => scene.current?.reviewAssets(),
             capture: () => camera && scene.current?.renderReview(camera),
+            oblique: () => allowBenchmark && camera && scene.current?.flyTo(camera),
         }
         const target = window as Window & { roomSketchReview?: typeof bridge }
         target.roomSketchReview = bridge
         return () => { delete target.roomSketchReview }
-    }, [camera])
+    }, [camera, allowBenchmark])
 
     if (!input || !floor) return null
     const plan = input.document.projectFloorPlan
     const exterior = input.view === 'exterior'
     const interior = input.view === 'eye_level'
+    if (allowBenchmark && input.benchmarkEditor) {
+        return <main ref={viewport} className="fixed inset-0">
+            <Suspense fallback={null}>
+                <BenchmarkEditor initialView="3d" initialProjectFloorPlan={plan}
+                    initialSceneConfig={input.document.sceneConfig} />
+            </Suspense>
+        </main>
+    }
     return <main ref={viewport} className="fixed inset-0 overflow-hidden bg-[#e5e5e5]">
         <SceneRenderOptimizations.Provider value={!allowBenchmark || !input.benchmarkLegacy}>
+        <OverviewWallBatches.Provider value={allowBenchmark && input.benchmarkDisableWallBatches !== undefined
+            ? !input.benchmarkDisableWallBatches : undefined}>
         <EditorPreview key={input.floor + input.view} sceneRef={scene} exportRootRef={root} floors={plan.floors}
             activeFloorId={floor.id} activeFp={floor.state} sceneConfig={input.document.sceneConfig}
             viewMode={exterior ? 'stacked-full' : 'single'} showUnderlay={false}
             inspection={interior || exterior ? 'solid' : 'cutaway'} roof={exterior ? plan.roof : undefined}
             allowFurnitureBatches={!allowBenchmark || !input.benchmarkDisableFurnitureBatches} designed={!!plan.styleProfile} cutoutDrawInProgress={false} />
+        </OverviewWallBatches.Provider>
         </SceneRenderOptimizations.Provider>
     </main>
 }

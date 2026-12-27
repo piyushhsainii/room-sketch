@@ -1,3 +1,6 @@
+import { FurnitureQuality } from '../lib/furniture-quality'
+import { counterDimensions } from '../lib/counter-profile'
+import { counterTemplate } from '../lib/counter-geometry'
 import { referenceFitHeight } from '../lib/reference-furniture-info'
 import { useContext, useEffect, useLayoutEffect, useMemo } from 'react'
 import * as T from 'three'
@@ -8,9 +11,10 @@ import { referenceFurnitureTemplate } from '../lib/reference-furniture'
 import { useMirrorFaces } from '../lib/mirror-faces'
 import { EnhancedGlass } from '../PreviewGlassMaterial'
 import { furnitureYaw } from '../lib/furniture-transform'
-import { furnitureGrain, applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
+import { furnitureGrain, oakRoughness, applyFurnitureSurface, furnitureBodySurface, furnitureMaterialColor, furnitureMaterialUrls } from '../lib/furniture-surface'
 import { getMaterialsFor } from '../texture/universalMaterials'
 import { SceneTextures } from '../texture/scene-textures'
+import { bathFinish } from '../texture/bath-finish'
 import { resolvedFurnitureHeight } from '../lib/furniture-dimensions'
 import { useTextureMaterialProps } from './furnitureMesh'
 
@@ -26,8 +30,18 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
     const override = f.materialId ? materials.get(f.materialId) : undefined
     const repeat = furnitureRepeat(override, f.textureSize)
     const { textures } = useTextureMaterialProps(furnitureMaterialUrls(override, f.materialTint), repeat, repeat)
+    const quality = useContext(FurnitureQuality)
+    const { w, d } = getFurnitureFootprintFor(f)
+    const wallMounted = f.type === 'mirror' && (f.heightOffset ?? 0) > 0 && d <= .15
+    const heightForCounter = f.counterProfile ? resolvedFurnitureHeight(f) : 0
+    const { type, counterProfile, variant, forceProcedural } = f
+    const counter = useMemo(() => {
+        const spec = counterDimensions({ type, counterProfile, variant, forceProcedural }, w, d, heightForCounter)
+        return spec && counterTemplate(spec, quality === 'performance')
+    }, [w, d, heightForCounter, type, counterProfile, variant, forceProcedural, quality])
+    useLayoutEffect(() => counter?.retain(), [counter])
     const { object, size, ownedMaterials } = useMemo(() => {
-        const object = referenceFurnitureTemplate(f.type).clone(true)
+        const object = (counter?.model ?? referenceFurnitureTemplate(f.type, wallMounted)).clone(true)
         const finishes = new Set<string>()
         object.traverse(node => {
             if (node instanceof T.Mesh) finishes.add(node.material.userData.furnitureSurface ?? node.material.name)
@@ -53,6 +67,19 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
                     applyFurnitureSurface(material, surface, f.finishPalette, showTextures)
                     if (showTextures && surface !== 'metal') material.map = furnitureGrain(surface)
                 }
+                if (quality === 'high' && showTextures && surface === 'wood') {
+                    material.roughness = 1
+                    material.roughnessMap = oakRoughness()
+                    material.normalScale.setScalar(.34)
+                }
+                if (quality === 'high' && showTextures) {
+                    const name = original.name
+                    if (name === 'stone' && !material.map) material.map = bathFinish(name)
+                    if ((name === 'brass' || name === 'metal' || name === 'steel' || name === 'ceramic') && !material.roughnessMap) {
+                        material.roughnessMap = bathFinish(name)
+                        material.roughness = 1
+                    }
+                }
                 if (override && (surface ?? original.name) === target) {
                     material.map = material.normalMap = material.roughnessMap = null
                     Object.assign(material, textures)
@@ -69,11 +96,10 @@ export function ReferenceFurnitureMesh({ f, opacity = 1, transparent = false, in
             node.material = clones.get(original)!
         })
         return { object, size: new T.Box3().setFromObject(object).getSize(new T.Vector3()), ownedMaterials: [...clones.values()] }
-    }, [f.type, f.finishPalette, f.materialTint, showTextures, override, textures, opacity, transparent, coatedShower, inspectGlass])
+    }, [counter, quality, wallMounted, f.type, f.finishPalette, f.materialTint, showTextures, override, textures, opacity, transparent, coatedShower, inspectGlass])
     useMirrorFaces(object, f.type === 'mirror' || f.type === 'dressing_table')
     useEffect(() => () => ownedMaterials.forEach(material => material.dispose()), [ownedMaterials])
     useEffect(() => { invalidate() }, [object, invalidate])
-    const { w, d } = getFurnitureFootprintFor(f)
     // Place countertop accessories above the anchor, without shrinking the cabinet.
     const height = resolvedFurnitureHeight(f, size.y)
     const verticalScale = height / referenceFitHeight(f.type, size.y)

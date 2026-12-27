@@ -9,7 +9,7 @@ export const glazes = {
 
 export const tileOptions = {
     glaze: Object.keys(glazes) as (keyof typeof glazes)[],
-    finish: ['gloss', 'satin'],
+    finish: ['gloss', 'satin', 'matte'],
     bond: ['staggered', 'stacked'],
     width: [200, 300],
 } as const
@@ -34,7 +34,7 @@ for (const glaze of tileOptions.glaze) {
                 subwayTiles.set(id, tile)
                 subwayMaterials[id] = {
                     label: `Subway · ${glaze} · ${finish} · ${bond} · ${width} mm`,
-                    color: glazes[glaze], roughness: finish === 'gloss' ? 0.18 : 0.38, metalness: 0,
+                    color: glazes[glaze], roughness: { gloss: .18, satin: .38, matte: .68 }[finish], metalness: 0,
                     repeatScale: 1000 / (width * 2), // 2 columns × 4 rows per square repeat
                     category: 'tile', domains: ['wall'],
                 }

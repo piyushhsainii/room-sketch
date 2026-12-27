@@ -1,6 +1,7 @@
 import { LinearFilter, LinearMipmapLinearFilter, DataTexture, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
 import type { MeshStandardMaterial, Texture } from 'three'
 import type { PlacedFurniture } from './furniture-constants'
+import { finishNoise } from '../texture/finish-noise'
 
 export type FurnitureSurface = 'wood' | 'upholstery' | 'metal'
 
@@ -67,6 +68,27 @@ export function applyFurnitureGlazing(material: MeshStandardMaterial, mirror = f
 // Small, shared normal maps add a material response without downloading assets.
 // Neutral normal vectors and restrained amplitudes keep detail below furniture scale.
 const detailMaps = new Map<FurnitureSurface, DataTexture>()
+let oakVariation: DataTexture | undefined
+
+/** A small linear roughness texture sharing the oak albedo's UVs and grain phase. */
+export function oakRoughness() {
+    if (!oakVariation) {
+        const grain = furnitureGrain('wood')
+        const pixels = new Uint8Array(grain.image.data!.length)
+        for (let i = 0; i < pixels.length; i += 4) {
+            pixels[i + 1] = 122 + (238 - grain.image.data![i])
+            pixels[i + 3] = 255
+        }
+        oakVariation = new DataTexture(pixels, grain.image.width, grain.image.height)
+        oakVariation.wrapS = oakVariation.wrapT = RepeatWrapping
+        oakVariation.generateMipmaps = true
+        oakVariation.minFilter = LinearMipmapLinearFilter
+        oakVariation.magFilter = LinearFilter
+        oakVariation.needsUpdate = true
+    }
+    return oakVariation
+}
+
 const grains = new Map<FurnitureSurface, DataTexture>()
 export function furnitureGrain(surface: FurnitureSurface) {
     surfaceDetail(surface)
@@ -78,19 +100,23 @@ function surfaceDetail(surface: FurnitureSurface) {
     if (map) return map
     const size = 128, data = new Uint8Array(size * size * 4)
     const tones = new Uint8Array(data.length)
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const offset = (y * size + x) * 4
-        const u = x * Math.PI * 2 / size, v = y * Math.PI * 2 / size
-        const grain = Math.sin(v*19 + 2*Math.sin(u) + .75*Math.sin(3*u + 5*v))
-        const pores = Math.sin(v*46 + Math.cos(u*4)) * Math.cos(u*5 + v)
-        const weave = (x % 4 < 2) === (y % 4 < 2) ? 1 : -1
-        data[offset] = 128 + Math.round(surface === 'wood' ? 5*pores : 19*weave*Math.sin(32*u))
-        data[offset + 1] = 128 + Math.round(surface === 'wood' ? 17*grain+8*pores : -19*weave*Math.sin(32*v))
-        const value = surface === 'wood' ? 238 + grain*10 + pores*6 : 246 + weave*7
-        tones.fill(Math.round(value), offset, offset + 3)
-        tones[offset + 3] = 255
-        data[offset + 2] = 255
-        data[offset + 3] = 255
+    const grainRow = finishNoise(size, surface === 'wood' ? 9 : 48, 64, 0x5fa834)
+    for (let y = 0; y < size; y++) {
+        const fibers = grainRow(y)
+        for (let x = 0; x < size; x++) {
+            const offset = (y * size + x) * 4
+            const u = x * Math.PI * 2 / size, v = y * Math.PI * 2 / size
+            const grain = Math.sin(v*19 + 2*Math.sin(u) + .75*Math.sin(3*u + 5*v))
+            const pores = .55 * Math.sin(v*46 + Math.cos(u*4)) * Math.cos(u*5 + v) + .8 * fibers[x]
+            const weave = ((x % 4 < 2) === (y % 4 < 2) ? 1 : -1) * (1 + fibers[x] * .24)
+            data[offset] = 128 + Math.round(surface === 'wood' ? 5*pores : 19*weave*Math.sin(32*u))
+            data[offset + 1] = 128 + Math.round(surface === 'wood' ? 17*grain+8*pores : -19*weave*Math.sin(32*v))
+            const value = surface === 'wood' ? 238 + grain*10 + pores*5 : 244 + weave*6 + fibers[x]*3
+            tones.fill(Math.round(value), offset, offset + 3)
+            tones[offset + 3] = 255
+            data[offset + 2] = 255
+            data[offset + 3] = 255
+        }
     }
     const albedo = new DataTexture(tones, size, size, RGBAFormat)
     albedo.wrapS = albedo.wrapT = RepeatWrapping

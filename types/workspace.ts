@@ -130,6 +130,7 @@ export type SceneJSON = {
   wall_decor?: PlacedWallDecor[];
   segment_openings?: SceneSegmentOpening[]; // NEW
   saved_views?: {
+    lens?: import("../components/workspace/lib/camera-lens").CameraLens;
     id: string;
     label: string;
     position: [number, number, number];

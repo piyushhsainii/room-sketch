@@ -8,6 +8,7 @@ import { MaterialDef, } from '../texture/materials-registry'
 import { wallTextureFaceSize } from '../lib/wall-texture'
 import { subwayTiles } from '../texture/subway-catalog'
 import { subwayMaps } from '../texture/subway-maps'
+import { FurnitureQuality } from '../lib/furniture-quality'
 
 interface WallMatProps {
     runStart?: number
@@ -409,6 +410,7 @@ function ProceduralWallMaterial({ mat, repeatX, repeatY, offsetX, offsetY, ...ma
     offsetY: number
 } & ComponentProps<'meshStandardMaterial'>) {
     const showTextures = useContext(SceneTextures)
+    const highQuality = useContext(FurnitureQuality) === 'high'
     const tile = subwayTiles.get(mat)
     const textures = useMemo(() => {
         if (!showTextures) return null
@@ -425,6 +427,12 @@ function ProceduralWallMaterial({ mat, repeatX, repeatY, offsetX, offsetY, ...ma
         textures?.normalMap?.dispose()
         textures?.roughnessMap?.dispose()
     }, [textures])
+    if (highQuality && tile?.finish === 'gloss' && textures?.map && textures.roughnessMap) {
+        return <meshPhysicalMaterial onUpdate={refreshMaterialTransparency} {...materialProps}
+            color="#ffffff" roughness={1} clearcoat={.34} clearcoatMap={textures.roughnessMap} clearcoatRoughness={.78}
+            map={textures.map} normalMap={textures.normalMap} roughnessMap={textures.roughnessMap}
+            clearcoatNormalMap={textures.normalMap} clearcoatRoughnessMap={textures.roughnessMap} />
+    }
     return <meshStandardMaterial key={textures?.normalMap ? 'glazed' : textures?.map ? 'mapped' : 'solid'} onUpdate={refreshMaterialTransparency} {...materialProps}
         color={tile ? (showTextures ? '#FFFFFF' : WALL_MAT_DEFS[mat].color) : materialProps.color}
         roughness={tile ? (showTextures ? 1 : WALL_MAT_DEFS[mat].roughness) : materialProps.roughness}

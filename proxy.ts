@@ -1,6 +1,7 @@
 // PATH: proxy.ts (project root, or src/proxy.ts if using a src/ layout)
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
+import { authorizationDeadline } from "@/lib/auth/authorization-deadline";
 import { authReturnPath } from "@/lib/auth/return-path";
 import { redirectResponse } from "@/lib/auth/redirect-response";
 
@@ -37,7 +38,8 @@ export async function proxy(request: NextRequest) {
   // server-side reads), not a UX gate, so it shouldn't be dev-skipped.
   let session;
   try {
-    session = await updateSession(request);
+    const check = updateSession(request);
+    session = await (path === "/mcp/authorize" ? authorizationDeadline(check) : check);
   } catch {
     session = { supabaseResponse: NextResponse.next({ request }), user: null, unavailable: true };
   }
@@ -51,7 +53,7 @@ export async function proxy(request: NextRequest) {
         status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" },
       });
     }
-    if (isPrivatePath(pathname) || pathname === "/dashboard" || pathname === "/login") {
+    if (isPrivatePath(pathname) || pathname === "/dashboard" || pathname === "/login" || pathname === "/mcp/authorize") {
       return new NextResponse(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unable to check your session</title></head><body style="margin:0;background:#f5f5f5;color:#171717;font-family:system-ui"><main style="max-width:30rem;margin:15vh auto;padding:2rem"><h1>Unable to check your session</h1><p>Sign-in is temporarily unavailable. Please try again in a moment.</p><p><a href="">Try again</a> &middot; <a href="/projects/new">Open the draft editor</a> &middot; <a href="/">Go home</a></p></main></body></html>`, {
         status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" },
       });

@@ -22,7 +22,7 @@ export function ConsentForm({ action, input, native, children }: {
       if (Date.now() >= deadline) { setPhase('timeout'); return; }
       try {
         const response = await fetch(`${action.replace(/\/consent$/, '/completion')}?id=${receipt}`, {
-          cache: 'no-store', signal: controller.signal,
+          cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
         });
         if (response.ok && (await response.json()).complete && !controller.signal.aborted) {
           setPhase('complete');
@@ -58,7 +58,7 @@ export function ConsentForm({ action, input, native, children }: {
     form.set('completion', 'true');
     try {
       const response = await fetch(action, {
-        method: 'POST', headers: { Accept: 'application/json' }, body: form,
+        method: 'POST', headers: { Accept: 'application/json' }, body: form, signal: AbortSignal.timeout(15000),
       });
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error();
       const result = await response.json();
